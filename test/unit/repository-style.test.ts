@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { parse } from "yaml"
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
@@ -45,5 +46,16 @@ describe("the repository style", () => {
     expect(ci).toMatch(/docs:\s*\n(?:.*\n)*?\s*runs-on:\s*boxd-public/)
     expect(ci).toContain("mkdocs build --strict")
     expect(ci).toMatch(/needs:\s*\[docs\]/)
+  })
+
+  test("publishes the site only on a push to master", () => {
+    const workflow = parse(read(".github/workflows/docs.yml")) as {
+      readonly on?: { readonly push?: { readonly branches?: readonly string[] } }
+      readonly jobs?: Record<string, { readonly needs?: string; readonly if?: string }>
+    }
+    expect(workflow.on?.push?.branches).toContain("master")
+    expect(workflow.jobs?.["build"]?.if).toBeUndefined()
+    expect(workflow.jobs?.["deploy"]?.needs).toBe("build")
+    expect(workflow.jobs?.["deploy"]?.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
   })
 })
