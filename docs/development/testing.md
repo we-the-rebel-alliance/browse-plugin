@@ -1,0 +1,45 @@
+# Testing
+
+The plugin has four local suites and one conformance gate. `npm run check` is the gate CI runs.
+
+| Command | Covers |
+|---|---|
+| `npm run typecheck` | TypeScript, with no emit. |
+| `npm run bundle` | esbuild writes the committed `dist/index.js` and `dist/tui.js`. |
+| `npm run test` | Unit tests: handlers, options, manifest, scope and the provider's pure parts. |
+| `npm run test:pack` | The packed tarball and its files. |
+| `npm run test:skills` | Every `skills/*/SKILL.md` registers on the real 2.4.1 host. |
+| `npm run test:parity` | The 18 MCP tool names, both skills, five commands, status and report, every agent's rules and the local identity. |
+| `npm run test:host` | The plugin in a real OpenCode 2.4.1 host. It is slow and needs the pinned binary. |
+| `npm run test:managed` | Managed mode's download and pairing checks. It uses the network and is slow. |
+| `npm run drift` | Compares the manifest's pass-through tools with the pinned fixture. |
+| `npm run bin:ensure` | Fetches and verifies the pinned binary into `.cache/bin`. |
+| `npx plugin-kit check` | Conformance T0 and T1, docs drift, forbidden patterns and no bundled kit. |
+
+## The checks in order
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run test:host
+```
+
+`npm run check` starts with `bin:ensure`, so the pinned binary is present for the pack and host checks. It then runs the
+typecheck, the bundle, the unit suite, the pack test, the skills and parity host tests, `plugin-kit check` and
+`npm run docs:check`.
+
+`npm run bundle` writes the committed `dist/`. A source change without a fresh bundle fails CI at
+`npm run bundle && git diff --exit-code -- dist`.
+
+## What the unit suite holds
+
+- `test/unit/codes.test.ts` keeps one code table in both directions: every code the source raises is declared, and every
+  declared code is documented.
+- `test/unit/repository-style.test.ts` keeps the README's sections, the MkDocs site and the docs job that `ci` needs.
+- The other unit tests cover the manifest, the options, the scope narrowing and the report builder.
+
+## A new browser tool
+
+The browse server adds tools, not this repository. When a new release lists one, add it to `capabilities.methods`, run
+`npm run drift` and refresh `test/fixtures/live-tools.json` from the release's `tools/list`, then run `npm run docs` and
+`npm run check`.

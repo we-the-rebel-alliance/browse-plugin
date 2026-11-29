@@ -1,0 +1,24 @@
+/* Browse shares the standard Material palette and keeps only the small refinements its pages need. */
+:root {
+  --md-primary-fg-color: #4b4b4b;
+  --md-accent-fg-color: #f59e0b;
+}
+
+.md-typeset code {
+  border-radius: 0.2rem;
+  padding: 0.1rem 0.3rem;
+}
+
+.md-typeset table:not([class]) {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.md-typeset table:not([class]) th {
+  background-color: var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .mermaid {
+  overflow-x: auto;
+}

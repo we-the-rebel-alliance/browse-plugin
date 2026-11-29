@@ -14,8 +14,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
+      - run: .venv/bin/mkdocs build --strict
+
   ci:
     name: ci
+    needs: [docs]
     # The org's public self-hosted runner, named directly.
     # Every step is user-space (`npm ci`, the pinned binary download, `chmod`, the check), so the job runs there unchanged.
     runs-on: boxd-public

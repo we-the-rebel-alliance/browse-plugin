@@ -1,0 +1,57 @@
+# Errors
+
+Every failure starts with a code: `CODE: What happened. Next step: What to do.` The contract's codes come from
+plugin-contract; browse adds its own for the binary, relay, extension and managed browser.
+
+## The contract's codes
+
+| Code | Meaning |
+|---|---|
+| `NEEDS_SIGN_IN` | the account is not signed in |
+| `SCOPE_MISSING` | the call needs a scope the person has not confirmed |
+| `ACCOUNT_REQUIRED` | the plugin serves several accounts and the call names none |
+| `ACCOUNT_UNKNOWN` | the call names an alias the plugin does not serve |
+| `ACCOUNT_MISMATCH` | the item belongs to another account |
+| `CURSOR_INVALID` | the cursor is malformed, or belongs to another source, account or scope |
+| `CURSOR_EXPIRED` | the provider no longer keeps the history the cursor names |
+| `RATE_LIMITED` | the provider asked the plugin to slow down |
+| `BUDGET_EXCEEDED` | the read would cost more than the person allows |
+| `SOURCE_DISABLED` | the person turned this source or action off |
+| `TOO_LARGE` | the answer is larger than the source's maxBytes |
+| `INPUT_INVALID` | the input does not match the method's schema |
+| `SOURCE_UNKNOWN` | the plugin declares no such source |
+| `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
+| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PLAN_INVALID` | the plan is missing, or belongs to another method |
+| `PLAN_USED` | the plan was already used by an earlier commit |
+| `GRANT_INVALID` | the action grant did not verify, or was already spent |
+| `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
+| `OPTIONS_INVALID` | the plugin's options do not match their schema |
+| `UNAVAILABLE` | the provider could not be reached |
+
+## Browse's own codes
+
+| Code | Meaning |
+|---|---|
+| `SERVER_NOT_REGISTERED` | the `browse` MCP server could not be registered; restart OpenCode |
+| `SERVER_LEGACY` | an older `opencode-browser` server is still configured; remove that entry and restart |
+| `BINARY_MISSING` | the pinned binary is not installed; run `/browse-install` |
+| `BINARY_UNVERIFIED` | the binary does not match its pinned SHA-256 or its file mode; reinstall it |
+| `UNSUPPORTED_PLATFORM` | this platform has no pinned binary; set `path` to your own |
+| `SCOPE_LOST` | the pinned session is missing or no longer has the configured scope; run `/browse-doctor` |
+| `SCOPE_UNREACHABLE` | the pinned session could not be created or repaired; pair the browser, then run `/browse-doctor` |
+| `RELAY_FAILED` | the browse relay reported an error; run `/browse-doctor` |
+| `RELAY_NOT_OURS` | the relay on the port belongs to another installation, so it is left alone |
+| `RELAY_STOP_FAILED` | the relay could not be stopped; see `/browse-doctor` |
+| `STATUS_UNAVAILABLE` | the status report could not be read; restart OpenCode |
+| `DOCTOR_FAILED` | the vendor doctor exited non-zero; fix its first failing check |
+| `NOT_INSTALLED` | there is no pinned binary to identify the relay; reinstall the plugin |
+| `CHROMIUM_MISSING` | managed mode's Chrome for Testing is not installed; run `/browse-install-browser` |
+| `CHROMIUM_INVALID` | the Chrome for Testing download is not the pinned file; reinstall it |
+| `CHROMIUM_BRANDED` | the named Chromium is a branded build managed mode does not run; set `chromiumPath` to a Chromium build |
+| `CHROMIUM_UNSUPPORTED` | this platform has no pinned Chrome for Testing; set `chromiumPath` |
+| `CHROMIUM_DOWNLOAD_FAILED` | the Chrome for Testing download failed; try again |
+| `CHROMIUM_EXTRACT_FAILED` | the Chrome for Testing archive could not be extracted; try again |
+| `CHROMIUM_UNVERIFIED` | the Chrome for Testing download does not match its pin; reinstall it |
+| `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
+| `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |

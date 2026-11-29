@@ -1,89 +1,114 @@
-# Browse plugin
+# Browse
 
-Drive the person's real Chromium browser from OpenCode: their tabs, logins and extensions, with a hand-back for
-logins, 2FA and payments. The plugin registers the pinned `browse` MCP server, verifies its binary, and optionally runs
-a separate Chromium with its own profile (managed mode).
+[![ci](https://github.com/we-the-rebel-alliance/browse-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/we-the-rebel-alliance/browse-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/browse-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/browse-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/browse-plugin/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Browse gives an OpenCode agent the person's own Chromium browser through the browse extension: their tabs, logins and
+2FA. The plugin pins the `browse` MCP server, verifies its binary, and can run a separate Chromium with its own profile
+when the person wants isolation.
 
 An unofficial plugin. It is not affiliated with OpenCode or with the browse product's vendor.
 
-## Requirements
+## What it does
 
-- OpenCode `>=2.4.1 <2.5.0` (tested on `2.4.1`).
-- macOS (arm64 or x64) or Linux (x64 or arm64) for the pinned binary.
-- The browse extension, paired once, for real mode. Managed mode pairs its own copy.
+- **Drives the browser the person already uses.** Their tabs, their logins and their extensions, through the browse
+  extension. They can watch or take over at any time.
+- **Runs a separate Chromium when asked.** Managed mode starts its own Chromium with its own profile, signed out of
+  every site, and stops it when the plugin unloads.
+- **Keeps an agent inside one session.** A pinned session can be read-only and limited to named origins, so the tools
+  cannot leave it.
+- **Captures what happened.** Network traffic, video and the server's flight recorder are available as the browse
+  server's own tools.
+- **Stops at the private steps.** The agent hands logins, 2FA and payments to the person.
+- **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension and
+  the one next step.
 
-## Install
+## Highlights
 
-This repository's first release on plugin-contract is `v0.0.0`. Once it is tagged:
+- The person's real profile, with no separate automation account.
+- One pinned binary, checked against its release SHA-256 at startup and at every use.
+- A pinned session with an allowed-origin list and read-only input.
+- Managed mode with a pinned Chrome for Testing, checked the same way.
+- Three access levels: `all`, `ask-changes` and `read-only`.
+- The browse server's 18 tools are classified in the manifest, so each agent's rules ask or deny truthfully.
+- No accounts, no OAuth and no credential held by the plugin.
+- The plugin reads and reports; the browse server writes.
+
+## 30-second start
 
 ```sh
 opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0
+opencode
 ```
 
-The binary is downloaded and verified on first use at `access: "all"` (the default), or with `/browse-install` at any
-access level (about 115-135 MB). Managed mode's pinned Chrome for Testing is downloaded with `/browse-install-browser`
-(about 195-210 MB).
+On first use, `/browse-status` names the one next step. `/browse-doctor` prints the `browse pair` command; pair the
+extension once, then ask the agent to open a page. The binary is downloaded and verified on first use at `access: "all"`,
+or with `/browse-install` at any level (about 115 to 135 MB). Managed mode's Chrome for Testing is downloaded with
+`/browse-install-browser` (about 195 to 210 MB).
 
-## Sign in
+## Documentation
 
-Browse is local: it signs in to nothing. There are no accounts, no OAuth and no `/connect` entry, and it never asks for
-the browser profile's own logins. In real mode, pair the browse extension once: `/browse-doctor` prints the `browse pair`
-command to run, and its next step says whether the extension is connected. Managed mode pairs its own copy.
+- **Getting started:** [installation](https://we-the-rebel-alliance.github.io/browse-plugin/getting-started/installation/)
+  and [quick start](https://we-the-rebel-alliance.github.io/browse-plugin/getting-started/quick-start/).
+- **Guides:** [the person's browser](https://we-the-rebel-alliance.github.io/browse-plugin/guides/real-browser/),
+  [managed browser](https://we-the-rebel-alliance.github.io/browse-plugin/guides/managed-browser/),
+  [sessions and scope](https://we-the-rebel-alliance.github.io/browse-plugin/guides/sessions/),
+  [captures and recording](https://we-the-rebel-alliance.github.io/browse-plugin/guides/recording/) and
+  [troubleshooting](https://we-the-rebel-alliance.github.io/browse-plugin/guides/troubleshooting/).
+- **Reference:** [capabilities](https://we-the-rebel-alliance.github.io/browse-plugin/capabilities/),
+  [configuration](https://we-the-rebel-alliance.github.io/browse-plugin/configuration/),
+  [errors](https://we-the-rebel-alliance.github.io/browse-plugin/reference/errors/),
+  [access](https://we-the-rebel-alliance.github.io/browse-plugin/reference/access/),
+  [commands](https://we-the-rebel-alliance.github.io/browse-plugin/reference/commands/),
+  [security](https://we-the-rebel-alliance.github.io/browse-plugin/reference/security/),
+  [accounts](https://we-the-rebel-alliance.github.io/browse-plugin/accounts/) and
+  [automations](https://we-the-rebel-alliance.github.io/browse-plugin/automations/).
+- **Development:** [architecture](https://we-the-rebel-alliance.github.io/browse-plugin/development/architecture/),
+  [testing](https://we-the-rebel-alliance.github.io/browse-plugin/development/testing/),
+  [CI](https://we-the-rebel-alliance.github.io/browse-plugin/development/ci/) and
+  [release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
 
-## What it does
+## Development
 
-- **Real mode** (default) drives the browser the person already uses, through the browse extension: their tabs, their
-  logins, their extensions. They can watch or take over at any time.
-- **Managed mode** (`"browser": "managed"`) runs a separate Chromium with its own profile, started by the plugin and
-  stopped when it unloads. It starts signed out of every site.
-- **A pinned session** (`"scope"`) pins the server to one session, so its tools cannot reach another; the tools that
-  could leave it are off, and `execute` asks unless the pinned session is read-only.
-- **The pinned binary** is the only executable this plugin runs. It is checked against its release's SHA-256 at startup
-  and at every use; a person's own `path` is reported unverified and untested.
+Node 24 and Bun 1.4.4, the Bun inside stock OpenCode 2.4.1.
 
-The browse server's 18 tools do the work: `execute` runs Playwright code on a session's page, the `session_*` tools
-manage named sessions, `settings` reads or changes browse's own settings, and `network`, `recording`, `flight_recorder`,
-`secrets_list`, `secrets_status`, `secrets_run` and `secrets_refresh` capture traffic, record video and use stored
-credentials. The plugin adds two reads of its own: `status` (the contract's short answer) and `report` (the diagnostic
-report the status dialog shows). `browse_status` is the plugin's `status`: the server's own `status` tool has the same
-effective name on OpenCode 2.4.1, so `report` carries the relay, extension and browser details.
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run test:host
+```
 
-## Access
+`npm run check` fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit, pack, skills and
+parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts the plugin in a real OpenCode 2.4.1
+host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with a source change.
 
-`access` is `all` (the default), `ask-changes` or `read-only`:
+Build the documentation site the way CI does:
 
-| Level | Reads | Everything else |
-|---|---|---|
-| `all` | runs | runs |
-| `ask-changes` | runs | asks first |
-| `read-only` | runs | off |
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r docs/requirements.txt
+.venv/bin/mkdocs build --strict
+```
 
-The plugin's methods follow the same table: `status` and `report` are reads. The 18 browser tools are classified in the
-manifest — `execute`, `secrets_run` and `secrets_refresh` are admin, the captures are export, the session and settings
-changes are write, the deletions are delete, `session_allowlist` is share — so `ask-changes` asks before each of them
-and `read-only` turns them off. An agent's own rules and the person's rules still win. A tool the server adds later is
-not in this manifest until the plugin's next release; it follows the agent's own rules.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
-plugin never patches it behind the person's back.
+## Release
 
-## Options
+The lead cuts a tag with `npx plugin-kit release <version>` on a master commit that CI passed. The release workflow
+publishes the package tarball, the conformance report, `SHA256SUMS`, the four native `browse-<platform>.gz` files,
+`LICENSE.browse` and a tag-time `native.json` on
+[GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The steps are in
+[release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
 
-Every option is optional, and the generated table with titles and descriptions is in
-[Configuration](docs/configuration.md).
+## Licence
 
-| Option | Default | Meaning |
-|---|---|---|
-| `access` | `all` | `all`, `ask-changes` or `read-only`, as above. |
-| `allowUntestedHost` | `false` | Start on an OpenCode release outside `>=2.4.1 <2.5.0`. |
-| `path` | none | A browse binary to run instead of the pinned release; reported unverified and untested. |
-| `browser` | `real` | `real` uses the person's browser through the extension; `managed` runs a separate Chromium. |
-| `chromiumPath` | none | A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. |
-| `headless` | `false` | Run the managed browser headless; headed by default so the person can watch. |
-| `verifyBinary` | `true` | Check the pinned binary's SHA-256 before running it. |
-| `scope` | none | Pin the server to one session (`session`, `allowedOrigins`, `readOnly`). |
+MIT. See [LICENSE](LICENSE).
 
-## Capabilities
+## Reference
+
+### Capabilities
 
 <!-- generated:capabilities -->
 ### Methods
@@ -125,7 +150,7 @@ None.
 None.
 <!-- /generated:capabilities -->
 
-## Errors
+### Errors
 
 <!-- generated:errors -->
 | Code | Meaning |
@@ -153,7 +178,7 @@ None.
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
 
-Browse's own codes:
+### Browse's own codes
 
 | Code | Meaning |
 |---|---|
@@ -179,33 +204,3 @@ Browse's own codes:
 | `CHROMIUM_UNVERIFIED` | the Chrome for Testing download does not match its pin; reinstall it |
 | `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
 | `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |
-
-## Troubleshooting
-
-- **Start here.** `/browse-status` shows the binary, relay, extension, scope and the one next step; `/browse-doctor`
-  runs the vendor doctor, repairs the pinned session and prints the pairing command.
-- **`browse_status` is the plugin's `status`.** The server's own `status` tool has the same effective name on OpenCode
-  2.4.1; read `browse_report` for the relay, extension and connected-browser detail.
-- **The binary is missing or unverified.** Run `/browse-install`, then restart OpenCode. On a platform with no pinned
-  build, set `path` to a browse binary you built or trust (reported unverified).
-- **The relay is stopped.** The first browser call starts it. If the extension is not connected, pair it with the
-  `Pair:` command `/browse-doctor` prints; an extension that is out of date says so in `status`.
-- **A `browse` MCP entry is a conflict.** If `mcp.servers.browse` in your config is not this plugin's command, its tools
-  are denied: remove or rename the entry, then restart OpenCode. An older `opencode-browser` entry is denied for the same
-  reason.
-- **Managed mode will not start.** `/browse-install-browser` downloads and verifies the pinned Chrome for Testing;
-  `chromiumPath` uses your own Chromium (branded Google Chrome is refused). The managed profile starts signed out.
-- **Recording needs ffmpeg.** An agent-opened tab records through CDP and needs `ffmpeg` on `PATH`; a tab the person
-  lends records through the toolbar button and needs nothing.
-
-## Docs
-
-- [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract): the manifest, doors, access, status and
-  bus semantics this plugin implements
-- [Capabilities](docs/capabilities.md)
-- [Configuration](docs/configuration.md)
-- [Accounts](docs/accounts.md): browse signs in to nothing
-- [Automations](docs/automations.md): browse has no events source
-- [Architecture](docs/architecture.md)
-- [Security](docs/security.md)
-- [CHANGELOG](CHANGELOG.md)
