@@ -22,8 +22,9 @@ The step order keeps a stale bundle and a broken docs site ahead of the slower s
 
 ## The `docs` workflow
 
-`.github/workflows/docs.yml` publishes the site to GitHub Pages on a push to `master`. It builds with the same pinned
-`docs/requirements.txt`, configures Pages, uploads the site and deploys it. It also runs by hand.
+`.github/workflows/docs.yml` publishes the site to GitHub Pages only on a push to `master`. It builds with the same
+pinned `docs/requirements.txt`, configures Pages, uploads the site and deploys it. A manual run builds the site and
+stops.
 
 ## The `release` workflow
 
