@@ -103,6 +103,7 @@ nav:
       - Captures and recording: guides/recording.md
       - Troubleshooting: guides/troubleshooting.md
   - Reference:
+      - Contract: reference/contract.md
       - Capabilities: capabilities.md
       - Configuration: configuration.md
       - Errors: reference/errors.md
