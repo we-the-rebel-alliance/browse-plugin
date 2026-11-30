@@ -1,5 +1,5 @@
-// The repository reads to the repository style: the README's sections, an MkDocs site and the docs job the required
-// `ci` check needs. The rules live in principles/how-we-work/repository-style.md.
+// The repository reads to the repository style: the README's sections, the contract it states, an MkDocs site and the
+// docs job the required `ci` check needs. The rules live in principles/how-we-work/repository-style.md.
 import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -9,7 +9,8 @@ import { parse } from "yaml"
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
 
-const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
 
 function prose(text: string): string {
   return text
@@ -22,6 +23,25 @@ function headings(text: string): string[] {
   return [...prose(text).matchAll(/^##\s+(.+)$/gm)].map((match) => match[1]!.trim().toLowerCase())
 }
 
+/** The README's five contract lines, each with the text that opens it. */
+function contractLines(text: string): { label: string; body: string }[] {
+  return [...text.matchAll(/^- \*\*(For|Not for|Publishes|Consumes|Run by):\*\*[ \t]*(.*)$/gm)].map((match) => ({ label: match[1]!, body: match[2]!.trim() }))
+}
+
+/** The README's contract section, from its heading to the next one. */
+function contractSection(text: string): string {
+  const start = text.search(/^## Contract$/m)
+  if (start === -1) return ""
+  const rest = text.slice(start + "## Contract".length)
+  const end = rest.search(/^## /m)
+  return end === -1 ? rest : rest.slice(0, end)
+}
+
+/** Whether one line of the text carries every value, so a pin is stated in one row or sentence. */
+function namesPin(text: string, values: readonly string[]): boolean {
+  return text.split("\n").some((line) => values.every((value) => line.includes(value)))
+}
+
 describe("the repository style", () => {
   test("the README carries the standard's sections, in order", () => {
     const found = headings(read("README.md"))
@@ -31,6 +51,48 @@ describe("the repository style", () => {
       expect({ section, found: index > at }).toEqual({ section, found: true })
       at = index
     }
+  })
+
+  test("the README states the contract, right after What it does, with the standard's five lines", () => {
+    const found = headings(read("README.md"))
+    expect(found.indexOf("contract")).toBe(found.indexOf("what it does") + 1)
+    const lines = contractLines(contractSection(read("README.md")))
+    expect(lines.map((line) => line.label)).toEqual(CONTRACT)
+    for (const line of lines) expect({ label: line.label, said: line.body !== "" }).toEqual({ label: line.label, said: true })
+  })
+
+  test("the docs site carries the contract page, under Reference, with the same five sections", () => {
+    const file = "docs/reference/contract.md"
+    expect({ file, present: existsSync(join(ROOT, file)) }).toEqual({ file, present: true })
+    const nav = (parse(read("mkdocs.yml")) as { readonly nav?: readonly Record<string, unknown>[] }).nav ?? []
+    const reference = nav.map((entry) => entry["Reference"]).find((value) => value !== undefined)
+    expect(reference).toContainEqual({ Contract: "reference/contract.md" })
+    const sections = [...read(file).matchAll(/^##\s+(.+)$/gm)].map((match) => match[1]!.trim())
+    expect(sections).toEqual(CONTRACT)
+  })
+
+  test("the contract names the pins the lock file and the manifests hold", () => {
+    const lock = JSON.parse(read("package-lock.json")) as { readonly packages: Record<string, { readonly version: string; readonly resolved: string }> }
+    const contract = lock.packages["node_modules/@we-the-rebel-alliance/plugin-contract"]
+    expect(contract).toBeDefined()
+    const commit = contract!.resolved.split("#")[1] ?? ""
+    expect(commit).toMatch(/^[a-f0-9]{40}$/)
+    const browse = JSON.parse(read("manifest/browse.json")) as { readonly version: string }
+    const extension = JSON.parse(read("manifest/extension.json")) as { readonly version: string }
+    const chromium = JSON.parse(read("manifest/chromium.json")) as { readonly version: string }
+
+    const page = read("docs/reference/contract.md")
+    expect(namesPin(page, ["`plugin-contract`", `v${contract!.version}`, commit])).toBe(true)
+    expect(namesPin(page, ["the browse MCP server", browse.version])).toBe(true)
+    expect(namesPin(page, ["the browse extension", extension.version])).toBe(true)
+    expect(namesPin(page, ["Chrome for Testing", chromium.version])).toBe(true)
+
+    const readme = contractSection(read("README.md"))
+    expect(readme).toContain(`plugin-contract v${contract!.version}`)
+    expect(readme).toContain(commit.slice(0, 8))
+    expect(readme).toContain(`the browse MCP server ${browse.version}`)
+    expect(readme).toContain(`the browse extension ${extension.version}`)
+    expect(readme).toContain(`Chrome for Testing ${chromium.version}`)
   })
 
   test("the docs site is present, on Material, and pinned", () => {

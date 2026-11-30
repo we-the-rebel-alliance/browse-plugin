@@ -25,6 +25,22 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension and
   the one next step.
 
+## Contract
+
+- **For:** giving an OpenCode agent the person's own Chromium browser through the browse extension, with their tabs,
+  logins and 2FA, or a separate managed Chromium with its own profile when they want isolation.
+- **Not for:** reading a page fetched over HTTP, which `tavily-plugin` does with web search, page reading and citations,
+  or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
+- **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
+  `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
+  plugin-contract v0.0.0), `conformance.json` (plugin-contract v0.0.0), `SHA256SUMS` (sha256sum format), the four
+  `browse-<platform>.gz` native files (browse 0.0.15), `LICENSE.browse` and `native.json` (schema 1).
+- **Consumes:** plugin-contract v0.0.0 at commit `f7f0e011`; the browse MCP server 0.0.15, the browse extension 0.0.15
+  and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
+  2.4.1.
+- **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
+  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.0 line.
+
 ## Highlights
 
 - The person's real profile, with no separate automation account.
@@ -57,7 +73,8 @@ or with `/browse-install` at any level (about 115 to 135 MB). Managed mode's Chr
   [sessions and scope](https://we-the-rebel-alliance.github.io/browse-plugin/guides/sessions/),
   [captures and recording](https://we-the-rebel-alliance.github.io/browse-plugin/guides/recording/) and
   [troubleshooting](https://we-the-rebel-alliance.github.io/browse-plugin/guides/troubleshooting/).
-- **Reference:** [capabilities](https://we-the-rebel-alliance.github.io/browse-plugin/capabilities/),
+- **Reference:** [contract](https://we-the-rebel-alliance.github.io/browse-plugin/reference/contract/),
+  [capabilities](https://we-the-rebel-alliance.github.io/browse-plugin/capabilities/),
   [configuration](https://we-the-rebel-alliance.github.io/browse-plugin/configuration/),
   [errors](https://we-the-rebel-alliance.github.io/browse-plugin/reference/errors/),
   [access](https://we-the-rebel-alliance.github.io/browse-plugin/reference/access/),

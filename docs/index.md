@@ -10,6 +10,7 @@ safer, or when an agent should stay inside one session and one set of origins.
 
 ## Start here
 
+- [Contract](reference/contract.md) says what Browse is for, what it publishes and consumes, and who runs it.
 - [Installation](getting-started/installation.md) installs the plugin and the pinned binary.
 - [Quick start](getting-started/quick-start.md) pairs the extension and opens the first page.
 - [The person's browser](guides/real-browser.md) explains real mode and the hand-back.
