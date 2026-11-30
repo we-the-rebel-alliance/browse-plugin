@@ -17,8 +17,8 @@ plugin has no account and holds no credential of its own.
 - **Publishing the browse CLI's tarballs.** [`browse-binaries`](https://github.com/we-the-rebel-alliance/browse-binaries)
   mirrors the vendor's four tarballs byte for byte. This repository consumes the pinned executable and publishes the
   gzipped binaries it runs.
-- **Running a service.** There is no server, database or environment of ours. The plugin, the `browse` MCP server and
-  any managed Chromium run on the person's machine, and the extension runs in their browser.
+- **Running a service.** There is no server or database of ours. The plugin, the `browse` MCP server and any managed
+  Chromium run on the person's machine, and the extension runs in the browser the plugin drives.
 
 ## Publishes
 
@@ -50,11 +50,11 @@ again at every use when `verifyBinary` is on.
 
 ## Run by
 
-The OpenCode hosts that install it:
+- a person's own OpenCode, which installs a release tag with
+  `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v<version>`;
+- the managed host, at the release `deploy` pins: v0.0.5 in `envs/prod.yaml` and `envs/staging.yaml`, in the `plugins:`
+  block its snapshot is built from. That is the line before this repository restarted at 0.0.0, and the hosted pin moves
+  to this repository's 0.0.0 line in its own change.
 
-- a person's own OpenCode, with `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v<version>`;
-- an app that hosts OpenCode for its people, which installs the same tag.
-
-It is not `deploy`'s. No environment pins it, there is no service to apply and no release operator step. The `browse`
-MCP server, the relay and any managed Chromium run on the person's machine, and the extension runs in the browser the
-plugin drives.
+The `browse` MCP server, the relay and any managed Chromium run on the person's machine, and the extension runs in the
+browser the plugin drives.

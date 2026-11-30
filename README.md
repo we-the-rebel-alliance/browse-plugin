@@ -38,7 +38,8 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Consumes:** plugin-contract v0.0.0 at commit `f7f0e011`; the browse MCP server 0.0.15, the browse extension 0.0.15
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.1.
-- **Run by:** the OpenCode hosts that install it, a person's own OpenCode and an app that hosts OpenCode. Not `deploy`.
+- **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
+  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.0 line.
 
 ## Highlights
 
