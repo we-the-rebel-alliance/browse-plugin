@@ -5,6 +5,9 @@ name: release
 # platform gzips, verifies them against manifest/native.json and attests them; only `publish` holds a contents write
 # token, so repository and dependency code never runs with one. The release carries the packed tarball, the conformance report,
 # SHA256SUMS, the four browse-<platform>.gz files, LICENSE.browse and the tag-time native.json.
+#
+# SHA256SUMS names each file by its bare name, and the workflow checks the files against it, so a person who downloads the
+# Release can run `sha256sum -c SHA256SUMS` in the download folder.
 
 on:
   push:
@@ -54,6 +57,8 @@ jobs:
           npm pack --pack-destination "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
           sha256sum ./*.tgz conformance.json > SHA256SUMS
+      - name: Check the files against SHA256SUMS
+        run: (cd "$RUNNER_TEMP/release" && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
