@@ -11,7 +11,7 @@ Set `scope` to pin the server to one session:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.1",
       "options": {
         "scope": {
           "session": "research",
