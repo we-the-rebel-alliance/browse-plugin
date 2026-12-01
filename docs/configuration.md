@@ -21,13 +21,13 @@ that work.
 A signed-in browser, everything allowed:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0" }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.1" }] }
 ```
 
 Ask before every change:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0", "options": { "access": "ask-changes" } }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.1", "options": { "access": "ask-changes" } }] }
 ```
 
 Pin the server to one session, read-only, on two sites:
@@ -36,7 +36,7 @@ Pin the server to one session, read-only, on two sites:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.1",
       "options": { "scope": { "session": "research", "readOnly": true, "allowedOrigins": ["github.com", "*.wikipedia.org"] } }
     }
   ]
@@ -49,7 +49,7 @@ Managed mode, headed, with a Chromium you built yourself:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.1",
       "options": { "browser": "managed", "chromiumPath": "/Applications/Chromium.app/Contents/MacOS/Chromium" }
     }
   ]

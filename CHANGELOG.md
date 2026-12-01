@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.1 (2026-11-30)
+
+- The README states the contract: what browse is for and not for, what its releases publish and consume, and who runs
+  it. The documentation carries the same contract in full.
+- The README and the documentation site follow the repository style, with getting-started, guide and reference pages.
+
 ## 0.0.0 (2026-11-25)
 
 The first release on plugin-contract v0.

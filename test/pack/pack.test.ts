@@ -122,8 +122,9 @@ describe("the tarball", () => {
   test("the release manifest covers every platform and pins the upstream binaries", () => {
     const native = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/manifest/native.json"], { encoding: "utf8" }))
     const pin = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/manifest/browse.json"], { encoding: "utf8" }))
+    const pkg = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/package.json"], { encoding: "utf8" }))
     expect(native.repository).toBe("we-the-rebel-alliance/browse-plugin")
-    expect(native.tag).toBe("v0.0.0")
+    expect(native.tag).toBe(`v${pkg.version}`)
     expect(Object.keys(native.modules.browse).sort()).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64-gnu", "linux-x64-gnu"])
     for (const [platform, entry] of Object.entries(native.modules.browse) as [string, { executable: { sha256: string; bytes: number } }][]) {
       expect(entry.executable.sha256).toBe(pin.targets[platform].sha256)
