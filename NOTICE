@@ -89,7 +89,7 @@ The local bundle fingerprints and the upstream `v0.0.15` lock identify the Solid
 This NOTICE does not claim to enumerate every module in the vendor build. The same lock names `@opencode/ui` 2.2.5;
 this checkout does not prove which of its modules are bundled, so it is not attributed separately here.
 
-## @we-the-rebel-alliance/plugin-contract 0.0.0 (MIT), in dist/index.js
+## @we-the-rebel-alliance/plugin-contract 0.1.1 (MIT), in dist/index.js
 
 `dist/index.js` bundles **@we-the-rebel-alliance/plugin-contract**
 (https://github.com/we-the-rebel-alliance/plugin-contract), the register, manifest and access rules every method goes
