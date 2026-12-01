@@ -12,8 +12,9 @@ must point at a commit whose `dist/` is current.
 
 `.github/workflows/release.yml` has three jobs:
 
-- `check` re-runs `npm run check` on the tag with a read-only token, then packs the tarball and writes the conformance
-  report and `SHA256SUMS`.
+- `check` re-runs `npm run check` on the tag with a read-only token, then packs the tarball, writes the conformance
+  report and `SHA256SUMS`, and checks the files against the sums. Each sum names its file by bare name, so
+  `sha256sum -c SHA256SUMS` passes in the folder a person downloads.
 - `native` runs `scripts/build-native.mjs` at the tag and checks every asset against `manifest/native.json` with
   `scripts/verify-native.mjs`. It attests the gzips and `LICENSE.browse`.
 - `publish` holds the only contents write token. It creates the GitHub Release with the packed tarball,
