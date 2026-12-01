@@ -254,6 +254,9 @@
     "test:skills": "bun test ./test/host/skills.test.ts",
     "test:parity": "bun test ./test/host/parity.test.ts"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
+  },
   "devDependencies": {
     "@opencode/client": "2.4.1",
     "@opencode/plugin": "2.4.1",
