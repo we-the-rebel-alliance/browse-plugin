@@ -89,12 +89,12 @@ describe("the contract's doors", () => {
       const status = await host.call("status", {})
       expect(status.ok).toBe(true)
       if (status.ok) {
-        expect(status.output).toMatchObject({ name: "browse", version: "0.0.1", accounts: [], state: "ready" })
+        expect(status.output).toMatchObject({ name: "browse", version: "0.0.2", accounts: [], state: "ready" })
         expect(typeof (status.output as { nextStep?: unknown }).nextStep).toBe("string")
       }
       const report = await host.call("report", {})
       expect(report.ok).toBe(true)
-      if (report.ok) expect(report.output).toMatchObject({ version: "0.0.1", mode: "real", unguardedAgents: [] })
+      if (report.ok) expect(report.output).toMatchObject({ version: "0.0.2", mode: "real", unguardedAgents: [] })
       // The manifest declares every method `accounts: none`. The RPC envelope validates the input against the method's
       // schema before the register sees it, so an account field is refused as `rpc.invalid_input`; the register's own
       // refusal for the same field is `INPUT_INVALID`. Either way the call does not run.

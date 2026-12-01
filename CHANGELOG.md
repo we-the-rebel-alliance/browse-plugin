@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2 (2026-12-01)
+
+- The plugin runs on plugin-contract 0.1.1, whose event envelope records the status read.
+- The dependency tree is past GHSA-ghv9-86vm-4v8m: `overrides` takes `cross-spawn` to ^7.1.2, and every path to it is a
+  development dependency, so the plugin's own code is unchanged.
+
 ## 0.0.1 (2026-11-30)
 
 - The README states the contract: what browse is for and not for, what its releases publish and consume, and who runs

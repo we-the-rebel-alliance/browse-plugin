@@ -59,7 +59,7 @@ describe("parity with v0.0.5 on the real host", () => {
       const status = await host.call("status", {})
       expect(status.ok).toBe(true)
       if (status.ok) {
-        expect(status.output).toMatchObject({ name: "browse", version: "0.0.1", accounts: [] })
+        expect(status.output).toMatchObject({ name: "browse", version: "0.0.2", accounts: [] })
         expect((status.output as { state?: string }).state).toMatch(/^(ready|needs_sign_in|error)$/)
       }
       let report = await host.call("report", {})
@@ -70,7 +70,7 @@ describe("parity with v0.0.5 on the real host", () => {
       }
       expect(report.ok).toBe(true)
       if (report.ok) {
-        expect(report.output).toMatchObject({ version: "0.0.1", mode: "real" })
+        expect(report.output).toMatchObject({ version: "0.0.2", mode: "real" })
         expect((report.output as { tools?: number }).tools).toBe(19)
         expect((report.output as { recording?: unknown }).recording).toBeDefined()
         expect((report.output as { binary?: unknown }).binary).toBeDefined()
