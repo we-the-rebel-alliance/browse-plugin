@@ -1,6 +1,6 @@
 // One code table, and a README that lists it. Every `CODE: message` this plugin writes is in the table (the contract's
 // own codes excepted), and every code in the table is documented for the person who meets it.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

@@ -1,6 +1,6 @@
 // The manifest is the source of truth: the contract validates it, the package name derives from the plugin name, and
 // the 18 pass-through tools the browse server lists are exactly the ones the methods table classifies.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -33,7 +33,7 @@ const CLASSES: Readonly<Record<string, string>> = {
   session_allowlist: "share",
 }
 
-const methods = () => pkg.capabilities["methods"] as Record<string, { class: string; accounts?: string }>
+const methods = () => pkg.capabilities.methods as Record<string, { class: string; accounts?: string }>
 
 describe("the capabilities manifest", () => {
   test("is the contract's, valid and hashed from the installed package", () => {
@@ -50,20 +50,20 @@ describe("the capabilities manifest", () => {
 
   test("names one plugin, one namespace and one RPC id", () => {
     expect(pkg.name).toBe("@we-the-rebel-alliance/browse-plugin")
-    expect((pkg.capabilities["plugin"] as { name: string }).name).toBe("browse")
+    expect((pkg.capabilities.plugin as { name: string }).name).toBe("browse")
   })
 
   test("keeps the namespace line within the fixed-context budget, on one line", () => {
-    const summary = (pkg.capabilities["plugin"] as { summary: string }).summary
+    const summary = (pkg.capabilities.plugin as { summary: string }).summary
     expect(summary.length).toBeLessThanOrEqual(400)
     expect(summary).not.toMatch(/[\r\n]/)
   })
 
   test("declares no accounts, no sources, no actions and no bus events", () => {
     expect("accounts" in pkg.capabilities).toBe(false)
-    expect(pkg.capabilities["sources"]).toEqual([])
-    expect(pkg.capabilities["actions"]).toEqual([])
-    expect(pkg.capabilities["events"]).toEqual({})
+    expect(pkg.capabilities.sources).toEqual([])
+    expect(pkg.capabilities.actions).toEqual([])
+    expect(pkg.capabilities.events).toEqual({})
   })
 
   test("classifies every tool the browse server lists, and nothing else", () => {
@@ -73,8 +73,8 @@ describe("the capabilities manifest", () => {
   })
 
   test("declares its own two methods as reads, with no account", () => {
-    expect(methods()["status"]).toEqual({ class: "read", accounts: "none" })
-    expect(methods()["report"]).toEqual({ class: "read", accounts: "none" })
+    expect(methods().status).toEqual({ class: "read", accounts: "none" })
+    expect(methods().report).toEqual({ class: "read", accounts: "none" })
   })
 
   test("declares the same tool names the pinned fixture recorded", () => {
@@ -84,10 +84,10 @@ describe("the capabilities manifest", () => {
   })
 
   test("keeps the access and host options the contract requires", () => {
-    const options = pkg.capabilities["options"] as { properties: Record<string, { enum?: string[]; default?: unknown }> }
-    expect(options.properties["access"]?.enum).toEqual(["all", "ask-changes", "read-only"])
-    expect(options.properties["access"]?.default).toBe("all")
-    expect(options.properties["allowUntestedHost"]?.default).toBe(false)
+    const options = pkg.capabilities.options as { properties: Record<string, { enum?: string[]; default?: unknown }> }
+    expect(options.properties.access?.enum).toEqual(["all", "ask-changes", "read-only"])
+    expect(options.properties.access?.default).toBe("all")
+    expect(options.properties.allowUntestedHost?.default).toBe(false)
     expect(Object.keys(options.properties)).toContain("scope")
     expect(Object.keys(options.properties)).not.toContain("accounts")
   })

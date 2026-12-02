@@ -5,23 +5,26 @@ master commit that CI passed.
 
 ## The tag
 
-The tag names the package's version. A `v0.0.0` tag must match `"version": "0.0.0"` in `package.json`, and the tag
-must point at a commit whose `dist/` is current.
+The tag names the package's version. A `v0.0.6` tag must match `"version": "0.0.6"` in `package.json`, and the tag must
+point at a commit on `master` whose `dist/` is current. The organisation's reusable release workflow checks the tag and
+the version before it publishes anything; the committed `dist/` is what CI checked on that commit.
 
 ## What the workflow publishes
 
 `.github/workflows/release.yml` has three jobs:
 
-- `check` re-runs `npm run check` on the tag with a read-only token, then packs the tarball, writes the conformance
-  report and `SHA256SUMS`, and checks the files against the sums. Each sum names its file by bare name, so
-  `sha256sum -c SHA256SUMS` passes in the folder a person downloads.
-- `native` runs `scripts/build-native.mjs` at the tag and checks every asset against `manifest/native.json` with
-  `scripts/verify-native.mjs`. It attests the gzips and `LICENSE.browse`.
-- `publish` holds the only contents write token. It creates the GitHub Release with the packed tarball,
-  `conformance.json`, `SHA256SUMS`, the four `browse-<platform>.gz` files, `LICENSE.browse` and the tag-time
-  `native.json`.
+- `native` builds the four `browse-<platform>.gz` files with `scripts/build-native.mjs` at the tag, checks every asset
+  against `manifest/native.json` with `scripts/verify-native.mjs`, attests the gzips and licence, and uploads them as an
+  artifact. It runs before the Release exists, so a build that does not match the committed pin publishes nothing.
+- `release` calls `reusable-plugin-release.yml`, which creates a non-draft GitHub Release from the committed `dist/`
+  with the packed tarball, `plugin-kit`'s conformance report and `SHA256SUMS`. Each sum names its file by bare name, so
+  `sha256sum -c SHA256SUMS` passes in the folder a person downloads. The reusable holds the only contents write token
+  for the release files.
+- `attach` adds the four native files, `LICENSE.browse` and the tag-time `native.json` to the Release that `release`
+  created. There is no owner upload.
 
-There is no owner upload. The release carries exactly the files the workflow built and verified.
+Nothing is published to npm. Releases are unsigned by default (decision 0034): no signing key is needed, and a person
+checks the files against `SHA256SUMS`.
 
 ## After the release
 

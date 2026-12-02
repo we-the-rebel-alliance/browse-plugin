@@ -1,8 +1,8 @@
 # AGENTS.md: Browse plugin (`browse`)
 
 For agents working in this repository. Read it fully before changing anything. The plugin follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md) and
-[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md); where this file
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md) and
+[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where this file
 is silent, they decide.
 
 ## What this plugin is
@@ -26,7 +26,9 @@ OpenCode and reports its state. There are no accounts, no sources and no actions
 | Command | Does |
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | fetch and verify the pinned binary, then typecheck, bundle, unit, pack, the skills and parity host tests, `npx plugin-kit check` (conformance T0/T1, docs drift, forbidden patterns, no bundled kit), then `npm run docs:check` |
+| `npm run lint` | Biome over the source, tests and scripts; the extension's built files in `managed-extension/` and the vendor licence in `vendor/` are out of scope |
+| `npm test` | the unit suite, on Node through Vitest |
+| `npm run check` | lint, fetch and verify the pinned binary, then typecheck, bundle, unit, pack, the skills and parity host tests, `npx plugin-kit check` (conformance T0/T1, docs drift, forbidden patterns, no bundled kit), then `npm run docs:check` |
 | `npm run bundle` | builds `dist/index.js` and `dist/tui.js` with esbuild; the committed `dist/` must match |
 | `npm run docs` | regenerates the generated doc sections from the manifest |
 | `npm run docs:check` | fails when a generated section does not match the manifest |

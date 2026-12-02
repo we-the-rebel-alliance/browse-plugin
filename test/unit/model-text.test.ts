@@ -1,6 +1,6 @@
 // The model-facing text: the namespace line and both skills. It stays inside the fixed-context budget and gives the
 // Code Mode call shape; host neutrality itself is the kit's `forbidden` check, which runs in `plugin-kit check`.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

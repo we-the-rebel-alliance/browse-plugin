@@ -1,6 +1,6 @@
 // The guard every test and script that runs the pinned binary keeps: an isolated HOME and XDG dirs, and a port that is
 // never browse's default 19988. A test relay on 19988 would collide with a user's own relay and extension.
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "vitest"
 import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { assertIsolatedBrowseEnv, assertNoRelayLeft, VENDOR_DEFAULT_PORT } from "../support/relays.js"

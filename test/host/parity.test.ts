@@ -12,6 +12,7 @@ import { ReportRpc } from "../../src/report.js"
 
 const repo = fileURLToPath(new URL("../../", import.meta.url))
 const fixture = JSON.parse(readFileSync(join(repo, "test", "fixtures", "live-tools.json"), "utf8")) as { tools: { name: string }[] }
+const pkg = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")) as { version: string }
 const oldTools = fixture.tools.map((tool) => tool.name).sort()
 const oldCommands = ["browse-status", "browse-doctor", "browse-install", "browse-install-browser", "browse-stop-relay"]
 const shipped = (): string[] =>
@@ -59,7 +60,7 @@ describe("parity with v0.0.5 on the real host", () => {
       const status = await host.call("status", {})
       expect(status.ok).toBe(true)
       if (status.ok) {
-        expect(status.output).toMatchObject({ name: "browse", version: "0.0.2", accounts: [] })
+        expect(status.output).toMatchObject({ name: "browse", version: pkg.version, accounts: [] })
         expect((status.output as { state?: string }).state).toMatch(/^(ready|needs_sign_in|error)$/)
       }
       let report = await host.call("report", {})
@@ -70,7 +71,7 @@ describe("parity with v0.0.5 on the real host", () => {
       }
       expect(report.ok).toBe(true)
       if (report.ok) {
-        expect(report.output).toMatchObject({ version: "0.0.2", mode: "real" })
+        expect(report.output).toMatchObject({ version: pkg.version, mode: "real" })
         expect((report.output as { tools?: number }).tools).toBe(19)
         expect((report.output as { recording?: unknown }).recording).toBeDefined()
         expect((report.output as { binary?: unknown }).binary).toBeDefined()

@@ -47,11 +47,12 @@ function mcpClient(child) {
   let buffer = ""
   child.stdout.on("data", (chunk) => {
     buffer += chunk.toString("utf8")
-    let index
-    while ((index = buffer.indexOf("\n")) !== -1) {
+    let index = buffer.indexOf("\n")
+    while (index !== -1) {
       const line = buffer.slice(0, index).trim()
       buffer = buffer.slice(index + 1)
       if (line) messages.push(JSON.parse(line))
+      index = buffer.indexOf("\n")
     }
   })
   child.stderr.on("data", () => {})

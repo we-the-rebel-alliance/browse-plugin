@@ -1,7 +1,7 @@
 // The MCP wrapper the plugin registers: given the pin it must match (`--pinned`), it re-verifies the released binary at
 // every spawn, so a changed file is refused, and it never hands off to another `browse` on the machine (browse's
 // supervisor is off). No browser, relay or extension is touched: the fake "binary" is a Node script that answers on stdio.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"

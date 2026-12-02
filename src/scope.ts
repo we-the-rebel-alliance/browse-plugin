@@ -81,7 +81,11 @@ export async function applyScopeNarrowing(
     await ctx.agent.transform((editor) => {
       for (const agent of editor.list()) {
         const permissions = agent.permissions as PermissionRule[]
-        if (insertScopeRules(permissions, generated, additions)) editor.update(agent.id, (target) => void (target.permissions = permissions))
+        if (insertScopeRules(permissions, generated, additions)) {
+          editor.update(agent.id, (target) => {
+            target.permissions = permissions
+          })
+        }
       }
     })
     report(undefined)

@@ -1,7 +1,9 @@
-# Kept so actionlint accepts the workflows: older versions (before 1.7.12) do not know GitHub's macOS 26 runner labels,
-# and none knows the org runner label `boxd-public`.
+# Kept so a local actionlint run accepts the workflows: the org's four runner labels are not GitHub's. The reusable
+# actionlint workflow writes its own list, so CI does not read this file.
 self-hosted-runner:
   labels:
     - boxd-public
+    - boxd-windows
+    - boxd-deploy
     - macos-26
     - macos-26-intel

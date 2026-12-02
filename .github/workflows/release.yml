@@ -1,72 +1,31 @@
 name: release
 
-# Publishes the tag's build. The lead cuts the tag with `npx plugin-kit release <version>` on a master commit CI passed.
-# The `check` job re-runs the full check on that commit with a read-only token; the `native` job builds the tag's four
-# platform gzips, verifies them against manifest/native.json and attests them; only `publish` holds a contents write
-# token, so repository and dependency code never runs with one. The release carries the packed tarball, the conformance report,
-# SHA256SUMS, the four browse-<platform>.gz files, LICENSE.browse and the tag-time native.json.
+# A tag `v<package.json version>` on a master commit makes a non-draft GitHub Release. The organisation's reusable
+# workflow creates it from the committed `dist/`, with the packed package, `plugin-kit`'s conformance report and
+# bare-filename `SHA256SUMS`, and it checks the tag is on master and names the package's version.
 #
-# SHA256SUMS names each file by its bare name, and the workflow checks the files against it, so a person who downloads the
-# Release can run `sha256sum -c SHA256SUMS` in the download folder.
+# The `native` job builds the browse binary's release files from the pin and checks them against the committed
+# `manifest/native.json` before any Release exists; `attach` adds exactly those verified files to the Release the
+# reusable created. The reusable has no input for extra assets, so this repository keeps the two steps that carry them.
+#
+# Releases are unsigned by default (decision 0034): no signing key is needed, and `sha256sum -c SHA256SUMS` is the
+# check a person runs. Only the owner decides a release; an agent never pushes a tag on its own.
 
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*"
 
-permissions: {}
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  check:
-    name: check the tag
-    runs-on: boxd-public
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.4
-          no-cache: true
-      - name: Fetch the contract over HTTPS
-        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
-      - run: npm ci --ignore-scripts
-      # dist/ is committed: the tag must carry the same build its sources make.
-      - name: The committed dist/ is current
-        run: npm run bundle && git diff --exit-code -- dist
-      - run: chmod +x bin/mcp.mjs
-      - run: npm run check
-      - name: The tag names this package's version
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          test "v${version}" = "$TAG"
-      - name: Pack, conformance report and sums
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/release"
-          npx plugin-kit check --json > "$RUNNER_TEMP/release/conformance.json"
-          npm pack --pack-destination "$RUNNER_TEMP/release"
-          cd "$RUNNER_TEMP/release"
-          sha256sum ./*.tgz conformance.json > SHA256SUMS
-      - name: Check the files against SHA256SUMS
-        run: (cd "$RUNNER_TEMP/release" && sha256sum -c SHA256SUMS)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-files
-          path: ${{ runner.temp }}/release
-          if-no-files-found: error
-
   native:
-    name: build and verify the native files
+    name: build the native files
     runs-on: boxd-public
     timeout-minutes: 40
     permissions:
@@ -97,9 +56,18 @@ jobs:
           path: ${{ runner.temp }}/native-files
           if-no-files-found: error
 
-  publish:
-    name: publish the release
-    needs: [check, native]
+  release:
+    name: release
+    needs: native
+    permissions:
+      contents: write
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public
+
+  attach:
+    name: attach the native files
+    needs: [release, native]
     runs-on: boxd-public
     timeout-minutes: 10
     permissions:
@@ -107,24 +75,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-files
-          path: ${{ runner.temp }}/release-files
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
           name: native-files
           path: ${{ runner.temp }}/native-files
-      - name: Create the GitHub release
+      - name: Upload the native files to the Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/release-files"
-          native="$RUNNER_TEMP/native-files"
-          gh release create "${GITHUB_REF_NAME}" ./*.tgz conformance.json SHA256SUMS \
-            "$native/browse-darwin-arm64.gz" \
-            "$native/browse-darwin-x64.gz" \
-            "$native/browse-linux-arm64-gnu.gz" \
-            "$native/browse-linux-x64-gnu.gz" \
-            "$native/LICENSE.browse" \
-            "$native/native.json" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "${GITHUB_REF_NAME}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/native-files/* --repo "$GITHUB_REPOSITORY"

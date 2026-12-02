@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { renderDoctor } from "../../src/commands.js"
 
 const host = { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: true }

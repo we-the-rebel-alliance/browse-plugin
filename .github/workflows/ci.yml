@@ -1,35 +1,39 @@
 name: ci
 
+# The plugin gate is the organisation's reusable workflow, pinned to the commit it reviewed: `plugin` runs the
+# canonical check, docs, actionlint and the OpenCode install smoke test. `suite` runs the tests the reusable does not:
+# the pack, skills and parity suites need Bun and the pinned browse binary, which `npm run bin:ensure` fetches.
+# `ci` is the one required check, and it passes only when `plugin` and `suite` passed.
+#
+# A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`. The `ci` job
+# below is the one the branch ruleset requires.
+#
+# It runs locally too: npm ci --ignore-scripts && npm run check && npm run test:host
+
 on:
-  push:
-    branches: [master]
   pull_request:
-  workflow_dispatch:
+  push:
+    branches:
+      - master
+  merge_group:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
-  docs:
-    name: docs
-    runs-on: boxd-public
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
-      - run: .venv/bin/mkdocs build --strict
+  plugin:
+    name: plugin
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public
+      install: true
 
-  ci:
-    name: ci
-    needs: [docs]
-    # The org's public self-hosted runner, named directly.
-    # Every step is user-space (`npm ci`, the pinned binary download, `chmod`, the check), so the job runs there unchanged.
+  suite:
+    name: suite
     runs-on: boxd-public
     timeout-minutes: 40
     steps:
@@ -39,22 +43,39 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4 # the Bun inside stock OpenCode 2.4.1
           no-cache: true
-      - name: Fetch the contract over HTTPS
-        # The contract is a public repository, and an older lock records its GitHub dependency over ssh; a runner has no key.
-        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - run: npm ci --ignore-scripts
-      # dist/ is committed: a source change without a rebundle fails here, before the rest of the gate.
-      - name: The committed dist/ is current
-        run: npm run bundle && git diff --exit-code -- dist
       # Some self-hosted runners check out with core.fileMode off; the packaged wrapper must stay executable.
       - name: Restore the MCP wrapper's executable bit
         run: chmod +x bin/mcp.mjs
-      # The plugin's own typecheck, bundle, unit and pack tests, then plugin-kit check (conformance T0/T1, docs drift,
-      # forbidden patterns, no bundled kit).
-      - run: npm run check
+      # The pack, skills and parity suites run the plugin in a real OpenCode 2.4.1 host, and need the binary `npm run
+      # check` would have fetched.
+      - run: npm run bin:ensure
+      - run: npm run test:pack
+      - run: npm run test:skills
+      - run: npm run test:parity
+
+  # The one check the branch rule requires (`ci`): it passes only when every job above passed.
+  ci:
+    name: ci
+    if: always()
+    needs: [plugin, suite]
+    runs-on: boxd-public
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "The jobs ended: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "A job did not pass: $result"
+              exit 1
+            fi
+          done

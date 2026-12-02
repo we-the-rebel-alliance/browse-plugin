@@ -1,6 +1,6 @@
 // `/browse-stop-relay`: it stops only the relay this installation's binary started, through browse's own shutdown,
 // and says why when the relay on the port is someone else's. No token appears in any message.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { formatRelayStop, relayOwnership, type RelayVersion, type RelayStop } from "../../src/provider/relay.js"
 import { registerStopRelayCommand } from "../../src/commands.js"
 
@@ -35,10 +35,10 @@ describe("formatRelayStop", () => {
     expect(formatRelayStop({ state: "stopped" }, 23456)).toBe("The browse relay on 127.0.0.1:23456 is stopped. The next tool call starts a new one when it needs the browser.")
     expect(formatRelayStop({ state: "not_running" }, 23456)).toBe("No browse relay is running on 127.0.0.1:23456.")
     const refused = formatRelayStop({ state: "refused", reason: "the relay runs browse 0.0.13, not the pinned 0.0.14" }, 23456)
-    expect(refused).toStartWith("RELAY_NOT_OURS: the relay runs browse 0.0.13, not the pinned 0.0.14.")
+    expect(refused.startsWith("RELAY_NOT_OURS: the relay runs browse 0.0.13, not the pinned 0.0.14.")).toBe(true)
     expect(refused.match(/Next step:/g)).toHaveLength(1)
     const failed = formatRelayStop({ state: "failed" }, 23456)
-    expect(failed).toStartWith("RELAY_STOP_FAILED:")
+    expect(failed.startsWith("RELAY_STOP_FAILED:")).toBe(true)
     for (const text of [refused, failed, formatRelayStop({ state: "stopped" })]) expect(text.toLowerCase()).not.toContain("token")
   })
 })
@@ -48,7 +48,11 @@ describe("the /browse-stop-relay command", () => {
     type Command = { name: string; execute: (input: { sessionID: string }) => Promise<void> }
     let registered: Command | undefined
     let text: string | undefined
-    const editor = { add: (command: Command) => void (registered = command) }
+    const editor = {
+      add: (command: Command) => {
+        registered = command
+      },
+    }
     const ctx = {
       command: {
         transform: (callback: (value: { add: (command: Command) => void }) => void) => {
@@ -56,7 +60,11 @@ describe("the /browse-stop-relay command", () => {
           return Promise.resolve({ dispose: async () => undefined })
         },
       },
-      session: { synthetic: async ({ text: value }: { text: string }) => void (text = value) },
+      session: {
+        synthetic: async ({ text: value }: { text: string }) => {
+          text = value
+        },
+      },
     }
     const dispose = await registerStopRelayCommand(ctx as never, { binary: () => (hasBinary ? ({ path: binary } as never) : undefined), stop })
     expect(dispose).toBeDefined()
@@ -76,7 +84,7 @@ describe("the /browse-stop-relay command", () => {
 
   test("with no binary, it says what to do instead", async () => {
     const text = await run(async () => ({ state: "stopped" }), false)
-    expect(text).toStartWith("NOT_INSTALLED:")
+    expect(text?.startsWith("NOT_INSTALLED:")).toBe(true)
     expect(text).toContain("Next step: Reinstall the plugin.")
   })
 })

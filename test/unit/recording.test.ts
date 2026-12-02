@@ -1,5 +1,5 @@
 // Recording readiness: ffmpeg for agent-opened tabs, the toolbar-click backend for a lent tab, a row and one next step.
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "vitest"
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { realpathSync } from "node:fs"

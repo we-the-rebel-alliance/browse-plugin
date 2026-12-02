@@ -154,7 +154,7 @@ function nextStep(input: DoctorInput, live: DoctorInput["live"], scopeResult: Sc
   if (input.binary === undefined) return "Run /browse-install, then restart OpenCode."
   if (input.binary.source === "option") return "The binary is your own path option, not the packaged one; remove \"path\" to use the pinned release."
   if (!input.binary.tested) return `The binary is not the pinned ${PINNED_VERSION}; update the plugin.`
-  if (scopeResult?.changed) return scopeResult.action[0]?.toUpperCase() + scopeResult.action.slice(1) + "."
+  if (scopeResult?.changed) return `${scopeResult.action[0]?.toUpperCase() + scopeResult.action.slice(1)}.`
   const recording = recordingNextStep(input.recording)
   if (recording) return recording
   if (input.managed?.state === "not_installed") return "Run /browse-install-browser to download and verify the pinned Chrome for Testing."
