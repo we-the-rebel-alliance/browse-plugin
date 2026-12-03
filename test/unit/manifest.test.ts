@@ -46,6 +46,25 @@ const CLASSES: Readonly<Record<string, string>> = {
 
 const methods = () => pkg.capabilities.methods as Record<string, { class: string; accounts?: string }>
 
+/**
+ * The class table `docs/reference/access.md` shows a person, parsed back into tool names. It is hand-written prose, so
+ * this is the only thing that holds it to the manifest.
+ */
+function documentedClasses(): Record<string, string> {
+  const lines = read("docs/reference/access.md").split("\n")
+  const start = lines.findIndex((line) => line.startsWith("| Class | Tools |"))
+  if (start < 0) throw new Error("docs/reference/access.md has no class table")
+  const classes: Record<string, string> = {}
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith("|")) break
+    const cells = line.split("|").map((cell) => cell.trim())
+    const cls = /^`([a-z]+)`$/.exec(cells[1] ?? "")?.[1]
+    if (cls === undefined) continue
+    for (const tool of (cells[2] ?? "").split(",")) classes[tool.trim().replaceAll("`", "")] = cls
+  }
+  return classes
+}
+
 describe("the capabilities manifest", () => {
   test("is the contract's, valid and hashed from the installed package", () => {
     const checked = checkManifest(pkg.capabilities)
@@ -81,6 +100,12 @@ describe("the capabilities manifest", () => {
     const declared = Object.keys(methods()).filter((method) => method.startsWith("mcp:")).map((method) => method.slice(4))
     expect(declared.sort()).toEqual(live.tools.map((tool) => tool.name).sort())
     for (const [tool, cls] of Object.entries(CLASSES)) expect({ tool, class: methods()[`mcp:${tool}`]?.class }).toEqual({ tool, class: cls })
+  })
+
+  test("the access page's class table is the manifest's, tool for tool", () => {
+    const declared: Record<string, string> = {}
+    for (const [method, spec] of Object.entries(methods())) if (method.startsWith("mcp:")) declared[method.slice(4)] = spec.class
+    expect(documentedClasses()).toEqual(declared)
   })
 
   test("declares its own two methods as reads, with no account", () => {

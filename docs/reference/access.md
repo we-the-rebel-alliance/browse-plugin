@@ -14,15 +14,16 @@ classified in the manifest:
 | Class | Tools |
 |---|---|
 | `read` | `status`, `snapshot`, `wait_for`, `console` |
-| `write` | `handoff`, `demonstrate`, `settings`, `navigate`, `click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`, `dialog`, `upload`, `emulate`, `webmcp` |
+| `write` | `handoff`, `settings`, `navigate`, `click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`, `dialog`, `upload`, `emulate`, `webmcp` |
 | `delete` | `tabs` |
-| `export` | `screenshot`, `screenshot_diff`, `network`, `recording` |
+| `export` | `demonstrate`, `screenshot`, `screenshot_diff`, `network`, `recording` |
 | `admin` | `eval` |
 
 `eval` is admin because it runs arbitrary JavaScript in the person's page, with their session; `tabs` is delete because
-it closes agent tabs. So `ask-changes` asks before each non-read call, and `read-only` turns those calls off. An agent's
-own rules and the person's rules still win. A tool the server adds later is not in this manifest until the plugin's next
-release; it follows the agent's own rules.
+it closes agent tabs. `demonstrate` is export because it returns the steps of a flow the person showed in their tab, and
+those steps are page content leaving for the agent. So `ask-changes` asks before each non-read call, and `read-only`
+turns those calls off. An agent's own rules and the person's rules still win. A tool the server adds later is not in this
+manifest until the plugin's next release; it follows the agent's own rules.
 
 The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
 plugin never patches it behind the person's back.
