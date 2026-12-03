@@ -1,7 +1,7 @@
-// The pinned browse binary: where it is, whether it is the one we ship, what version it answers, and the few CLI
-// calls status and the scoped session need. No installer for browse itself, no update, no pairing, no PATH lookup: a
-// dependency named `browse` in a project must never drive the user's browser. The only binary this plugin runs is the
-// one its release pins (downloaded on first use and checked, NATIVE-DESIGN.md), or a path the user set explicitly.
+// The pinned browse binary: where it is, whether it is the one we ship, what version it answers, and the one CLI call
+// status needs. No installer for browse itself, no update, no pairing, no PATH lookup: a dependency named `browse` in a
+// project must never drive the user's browser. The only binary this plugin runs is the one its release pins (downloaded
+// on first use and checked, NATIVE-DESIGN.md), or a path the user set explicitly.
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readFileSync, statSync } from "node:fs"
@@ -10,7 +10,6 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { browseError, PINNED_VERSION } from "../constants.js"
 import { cachedNative, cachePath, installNative, NativeError, readNativeManifest, type NativeManifest } from "./native.js"
-import type { ScopeOptions } from "../options.js"
 
 export type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 
@@ -290,7 +289,6 @@ export interface BrowseStatus {
     readonly protocolCompatible: boolean | null
     readonly nextStep: string | null
   }
-  readonly sessions: readonly { readonly id: string; readonly readOnly: boolean; readonly allowedOrigins: readonly string[] }[]
   readonly autoUpdate: string | null
   readonly updateAvailable: string | null
   /** The relay answered, but not with a health report: its own error text. */
@@ -317,30 +315,31 @@ export function parseJsonOutput(stdout: string): unknown {
 const text = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null)
 const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null)
 
-/** Parses the status envelope defensively: an absent or changed field becomes null, never a crash. */
+/**
+ * Parses the status envelope defensively: an absent or changed field becomes null, never a crash. browse 0.1.5 answers
+ * `{ connected, pairingState, nextStep, relay, extension, tabs, autoUpdate, setup }`; a relay that is not running is
+ * `relay.running` false, and then there is no extension answer. `stale` means the relay runs another build than the CLI.
+ */
 export function parseStatus(raw: unknown): BrowseStatus | undefined {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined
   const value = raw as Record<string, unknown>
-  const relay = value.relay !== null && typeof value.relay === "object" ? (value.relay as Record<string, unknown>) : {}
-  const extension = value.extension !== null && typeof value.extension === "object" ? (value.extension as Record<string, unknown>) : {}
-  const sessions = Array.isArray(value.sessions) ? value.sessions : []
-  const update = value.update !== null && typeof value.update === "object" ? (value.update as Record<string, unknown>) : undefined
+  const relay = value.relay !== null && typeof value.relay === "object" ? (value.relay as Record<string, unknown>) : undefined
+  const setup = value.setup !== null && typeof value.setup === "object" ? (value.setup as Record<string, unknown>) : undefined
+  const extension = value.extension !== null && typeof value.extension === "object" ? (value.extension as Record<string, unknown>) : undefined
+  const autoUpdate = value.autoUpdate !== null && typeof value.autoUpdate === "object" ? (value.autoUpdate as Record<string, unknown>) : undefined
+  const relayVersion = text(relay?.version)
+  const cliVersion = text(setup?.version)
   return {
-    relay: { running: bool(relay.running) === true, version: text(relay.version), stale: bool(relay.stale) === true },
+    // 0.1.5 answers a running relay with its version, and a stopped one with `running: false` and its endpoint. The
+    // version is the reliable signal: a stopped relay has none.
+    relay: { running: relayVersion !== null, version: relayVersion, stale: relayVersion !== null && cliVersion !== null && relayVersion !== cliVersion },
     extension: {
-      connected: bool(extension.connected) === true,
-      version: text(extension.version),
-      pairingState: text(extension.pairingState),
-      protocolCompatible: bool(extension.protocolCompatible),
-      nextStep: text(extension.nextStep),
+      connected: bool(extension?.connected) === true,
+      version: text(extension?.version),
+      pairingState: text(value.pairingState) ?? text(extension?.pairingState),
+      protocolCompatible: bool(extension?.protocolCompatible),
+      nextStep: text(extension?.nextStep) ?? text(value.nextStep),
     },
-    sessions: sessions.flatMap((entry) => {
-      if (entry === null || typeof entry !== "object") return []
-      const session = entry as Record<string, unknown>
-      const id = text(session.id)
-      if (id === null) return []
-      return [{ id, readOnly: bool(session.readOnly) === true, allowedOrigins: Array.isArray(session.allowedOrigins) ? session.allowedOrigins.filter((origin): origin is string => typeof origin === "string") : [] }]
-    }),
     autoUpdate: (() => {
       const setting = value.autoUpdate
       if (typeof setting === "string") return setting
@@ -350,14 +349,17 @@ export function parseStatus(raw: unknown): BrowseStatus | undefined {
       }
       return null
     })(),
-    updateAvailable: update ? text(update.latest) ?? text(update.version) : null,
-    relayError: text(relay.error),
+    updateAvailable: (() => {
+      const latest = text(autoUpdate?.latest)
+      return latest !== null && latest !== cliVersion ? latest : null
+    })(),
+    relayError: text(relay?.error),
   }
 }
 
 /**
- * Reads `browse status --json`. Exit 4 with JSON on stdout is the relay being stopped, which is a normal state, not
- * a failure; an unparsable answer is a failure with its own reason.
+ * Reads `browse status --json`. A relay that is not running is its own answer, not a failure; an unparsable answer is a
+ * failure with its own reason.
  */
 export async function readStatus(bin: string, timeoutMs = 10_000): Promise<{ status?: BrowseStatus; reason?: string }> {
   const result = await runBinary(bin, ["status", "--json"], { timeoutMs })
@@ -366,60 +368,6 @@ export async function readStatus(bin: string, timeoutMs = 10_000): Promise<{ sta
   if (raw === undefined) return { reason: result.stderr.trim() || "the status command printed nothing" }
   const status = parseStatus(raw)
   return status ? { status } : { reason: "the status answer had an unexpected shape" }
-}
-
-export interface ScopeResult {
-  readonly changed: boolean
-  readonly action: string
-}
-
-/**
- * Ensures the pinned session exists with the configured scope, and repairs a drift. Every call is the vendor CLI with
- * an argument list: `session list --json`, then `session new`, `session allow`, or a delete and new when only the
- * read-only flag differs (which browse cannot change in place).
- */
-export async function ensureScope(bin: string, scope: ScopeOptions, timeoutMs = 20_000): Promise<ScopeResult> {
-  const listed = await runBinary(bin, ["session", "list", "--json"], { timeoutMs })
-  const parsed = parseJsonOutput(listed.stdout) as { sessions?: unknown } | undefined
-  if (parsed === undefined) {
-    throw browseError("SCOPE_UNREACHABLE", `browse could not list sessions${listed.stderr.trim() ? ` (${listed.stderr.trim().split("\n")[0]})` : ""}.`, "Open the browser, make sure browse is paired, then run /browse-doctor.")
-  }
-  const sessions = Array.isArray(parsed.sessions) ? parsed.sessions : []
-  const existing = sessions.find((entry): entry is { id: string; readOnly?: boolean; allowedOrigins?: string[] } => typeof entry === "object" && entry !== null && (entry as { id?: unknown }).id === scope.session)
-  const origins = [...scope.allowedOrigins]
-  const sameOrigins = existing !== undefined && JSON.stringify([...(existing.allowedOrigins ?? [])].sort()) === JSON.stringify([...origins].sort())
-  const sameReadOnly = existing !== undefined && (existing.readOnly === true) === scope.readOnly
-
-  if (existing === undefined) {
-    const args = ["session", "new", scope.session]
-    if (scope.readOnly) args.push("--read-only")
-    for (const origin of origins) args.push("--allow-origin", origin)
-    const created = await runBinary(bin, args, { timeoutMs })
-    if (created.code !== 0) throw scopeFailure("create", created.stderr)
-    return { changed: true, action: `created session ${scope.session}` }
-  }
-  if (!sameReadOnly) {
-    const deleted = await runBinary(bin, ["session", "delete", scope.session], { timeoutMs })
-    if (deleted.code !== 0) throw scopeFailure("recreate", deleted.stderr)
-    const args = ["session", "new", scope.session]
-    if (scope.readOnly) args.push("--read-only")
-    for (const origin of origins) args.push("--allow-origin", origin)
-    const created = await runBinary(bin, args, { timeoutMs })
-    if (created.code !== 0) throw scopeFailure("create", created.stderr)
-    return { changed: true, action: `recreated session ${scope.session} ${scope.readOnly ? "read-only" : "read-write"}` }
-  }
-  if (!sameOrigins) {
-    const args = ["session", "allow", "--session", scope.session, ...(origins.length ? origins : ["--clear"])]
-    const allowed = await runBinary(bin, args, { timeoutMs })
-    if (allowed.code !== 0) throw scopeFailure("allow", allowed.stderr)
-    return { changed: true, action: origins.length ? `set ${origins.length} allowed origin(s) on ${scope.session}` : `cleared the allowlist on ${scope.session}` }
-  }
-  return { changed: false, action: `session ${scope.session} already matches` }
-}
-
-function scopeFailure(step: string, stderr: string) {
-  const reason = stderr.trim().split("\n")[0]
-  return browseError("SCOPE_UNREACHABLE", `browse could not ${step} the pinned session${reason ? ` (${reason})` : ""}.`, "Open the browser, make sure browse is paired, then run /browse-doctor and try again.")
 }
 
 /**

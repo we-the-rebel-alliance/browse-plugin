@@ -4,6 +4,10 @@
 //   node scripts/check-browse-tools.mjs --bin ./browse  a capture from that binary, with a temp HOME and XDG dirs
 // It reports tools added or removed and exits 1 on any drift: a tool the manifest does not classify has no class and no
 // rule, so this plugin cannot say what it may do.
+//
+// browse offers one surface per client (`rust/crates/browse-relay/src/surface.rs`): OpenCode gets the plain browser
+// tools, other clients get `execute` with `status` and `tabs`. This plugin pins the plain surface, for an OpenCode
+// agent, so the fixture is captured with OPENCODE_BROWSER_TOOLS=plain and the comparison is against that list.
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import { join } from "node:path"
@@ -26,18 +30,6 @@ function platformKey() {
   if (process.platform === "linux" && process.arch === "x64") return "linux-x64-gnu"
   if (process.platform === "linux" && process.arch === "arm64") return "linux-arm64-gnu"
   return undefined
-}
-
-/**
- * The caller-isolation probe, after the table: two `_meta` session ids must give two sessions. It reports and never
- * fails the drift check, because isolation lands in a later browse release and this plugin's pin cannot provide it.
- */
-function probeIsolation(binary) {
-  try {
-    execFileSync(process.execPath, [join(root, "scripts", "check-caller-isolation.mjs"), binary], { stdio: "inherit", timeout: 120_000 })
-  } catch {
-    console.log("caller isolation: isolates: unknown (the probe did not finish)")
-  }
 }
 
 /** A capture is either the fixture's shape or a bare `{ tools }`. */
@@ -71,7 +63,6 @@ if (binIndex !== -1) {
   try {
     execFileSync(process.execPath, [join(root, "test", "fixtures", "capture-tools.mjs"), binary, out], { stdio: "inherit" })
     compare(binary, toolsOf(JSON.parse(readFileSync(out, "utf8"))))
-    probeIsolation(binary)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -79,6 +70,5 @@ if (binIndex !== -1) {
   compare("the pinned fixture", toolsOf(JSON.parse(readFileSync(join(root, "test", "fixtures", "live-tools.json"), "utf8"))))
   const key = platformKey()
   const pinned = key === undefined ? undefined : join(root, ".cache", "bin", key, "browse")
-  if (pinned !== undefined && existsSync(pinned)) probeIsolation(pinned)
-  else console.log("caller isolation: isolates: unknown (the pinned binary is not in .cache/bin)")
+  if (pinned === undefined || !existsSync(pinned)) console.log("the pinned binary is not in .cache/bin: run npm run bin:ensure to compare against it too")
 }

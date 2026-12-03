@@ -92,7 +92,6 @@ function toolsText({ tools, unknownCount, unknownTools }) {
   return `${tools} available, ${unknownCount} unknown${names} (an unknown tool runs on the agent's own rules)`;
 }
 function formatReport(status) {
-  const scope = status.scope ? `Scope: ${status.scope.session}${status.scope.readOnly ? " (read-only)" : ""}${status.scope.allowedOrigins.length ? ` \xB7 ${status.scope.allowedOrigins.join(", ")}` : " \xB7 no allowlist"}${status.scope.matches ? "" : " \xB7 drifted or unknown"}` : void 0;
   const managed = managedText(status);
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : void 0].filter(Boolean).join("; ");
   return [
@@ -105,7 +104,6 @@ function formatReport(status) {
     `- Relay: ${relayText(status)}`,
     `- Extension: ${extensionText(status)}`,
     `- Recording: ${formatRecording(status.recording)}`,
-    ...scope ? [`- ${scope}`] : [],
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
     `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
@@ -190,11 +188,6 @@ var REPORT_SCHEMA = {
         headless: { type: "boolean" },
         lastError: nullableString
       }
-    },
-    scope: {
-      type: "object",
-      required: ["session", "readOnly", "allowedOrigins", "matches"],
-      properties: { session: { type: "string" }, readOnly: { type: "boolean" }, allowedOrigins: strings, matches: { type: "boolean" } }
     },
     tools: count,
     unknownCount: count,

@@ -17,9 +17,9 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   extension. They can watch or take over at any time.
 - **Runs a separate Chromium when asked.** Managed mode starts its own Chromium with its own profile, signed out of
   every site, and stops it when the plugin unloads.
-- **Keeps an agent inside one session.** A pinned session can be read-only and limited to named origins, so the tools
-  cannot leave it.
-- **Captures what happened.** Network traffic, video and the server's flight recorder are available as the browse
+- **Keeps a task in its own tabs.** A tab can be read-only and limited to named origins, and a group label closes a
+  whole task at once.
+- **Captures what happened.** Network traffic, video, the tab's console and screenshots are available as the browse
   server's own tools.
 - **Stops at the private steps.** The agent hands logins, 2FA and payments to the person.
 - **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension and
@@ -34,8 +34,8 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
   plugin-contract v0.1.1), `conformance.json` (plugin-contract v0.1.1), `SHA256SUMS` (sha256sum format), the four
-  `browse-<platform>.gz` native files (browse 0.0.15), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.1.1 at commit `a6d5e945`; the browse MCP server 0.0.15, the browse extension 0.0.15
+  `browse-<platform>.gz` native files (browse 0.1.5), `LICENSE.browse` and `native.json` (schema 1).
+- **Consumes:** plugin-contract v0.1.1 at commit `a6d5e945`; the browse MCP server 0.1.5, the browse extension 0.1.5
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.1.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
@@ -45,10 +45,10 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 
 - The person's real profile, with no separate automation account.
 - One pinned binary, checked against its release SHA-256 at startup and at every use.
-- A pinned session with an allowed-origin list and read-only input.
+- Tabs with an allowed-origin list and read-only input, per call.
 - Managed mode with a pinned Chrome for Testing, checked the same way.
 - Three access levels: `all`, `ask-changes` and `read-only`.
-- The browse server's 18 tools are classified in the manifest, so each agent's rules ask or deny truthfully.
+- The browse server's 26 plain tools are classified in the manifest, so each agent's rules ask or deny truthfully.
 - No accounts, no OAuth and no credential held by the plugin.
 - The plugin reads and reports; the browse server writes.
 
@@ -59,10 +59,10 @@ opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.6
 opencode
 ```
 
-On first use, `/browse-status` names the one next step. `/browse-doctor` prints the `browse pair` command; pair the
-extension once, then ask the agent to open a page. The binary is downloaded and verified on first use at `access: "all"`,
-or with `/browse-install` at any level (about 115 to 135 MB). Managed mode's Chrome for Testing is downloaded with
-`/browse-install-browser` (about 195 to 210 MB).
+On first use, `/browse-status` names the one next step. `/browse-doctor` says whether the extension is paired; run
+`browse pair`, enter the code on the extension's options page, then ask the agent to open a page. The binary is
+downloaded and verified on first use at `access: "all"`, or with `/browse-install` at any level (about 5 to 7 MB).
+Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (about 195 to 210 MB).
 
 ## Documentation
 
@@ -70,7 +70,7 @@ or with `/browse-install` at any level (about 115 to 135 MB). Managed mode's Chr
   and [quick start](https://we-the-rebel-alliance.github.io/browse-plugin/getting-started/quick-start/).
 - **Guides:** [the person's browser](https://we-the-rebel-alliance.github.io/browse-plugin/guides/real-browser/),
   [managed browser](https://we-the-rebel-alliance.github.io/browse-plugin/guides/managed-browser/),
-  [sessions and scope](https://we-the-rebel-alliance.github.io/browse-plugin/guides/sessions/),
+  [access and tabs](https://we-the-rebel-alliance.github.io/browse-plugin/reference/access/),
   [captures and recording](https://we-the-rebel-alliance.github.io/browse-plugin/guides/recording/) and
   [troubleshooting](https://we-the-rebel-alliance.github.io/browse-plugin/guides/troubleshooting/).
 - **Reference:** [contract](https://we-the-rebel-alliance.github.io/browse-plugin/reference/contract/),
@@ -137,23 +137,31 @@ MIT. See [LICENSE](LICENSE).
 | `status` | read | none | — |
 | `report` | read | none | — |
 | `mcp:status` | read | none | — |
-| `mcp:session_list` | read | none | — |
-| `mcp:secrets_list` | read | none | — |
-| `mcp:secrets_status` | read | none | — |
-| `mcp:tabs_cleanup` | delete | none | — |
-| `mcp:execute` | admin | none | — |
-| `mcp:session_new` | write | none | — |
-| `mcp:session_use` | write | none | — |
-| `mcp:session_adopt` | write | none | — |
-| `mcp:session_reset` | delete | none | — |
-| `mcp:session_delete` | delete | none | — |
+| `mcp:tabs` | delete | none | — |
+| `mcp:handoff` | write | none | — |
+| `mcp:demonstrate` | export | none | — |
 | `mcp:settings` | write | none | — |
+| `mcp:navigate` | write | none | — |
+| `mcp:snapshot` | read | none | — |
+| `mcp:click` | write | none | — |
+| `mcp:fill` | write | none | — |
+| `mcp:type` | write | none | — |
+| `mcp:press` | write | none | — |
+| `mcp:select` | write | none | — |
+| `mcp:hover` | write | none | — |
+| `mcp:drag` | write | none | — |
+| `mcp:scroll` | write | none | — |
+| `mcp:eval` | admin | none | — |
+| `mcp:wait_for` | read | none | — |
+| `mcp:dialog` | write | none | — |
+| `mcp:upload` | write | none | — |
+| `mcp:emulate` | write | none | — |
+| `mcp:webmcp` | write | none | — |
+| `mcp:screenshot` | export | none | — |
+| `mcp:screenshot_diff` | export | none | — |
 | `mcp:network` | export | none | — |
+| `mcp:console` | read | none | — |
 | `mcp:recording` | export | none | — |
-| `mcp:flight_recorder` | export | none | — |
-| `mcp:secrets_run` | admin | none | — |
-| `mcp:secrets_refresh` | admin | none | — |
-| `mcp:session_allowlist` | share | none | — |
 
 ### Sources
 
@@ -206,13 +214,10 @@ None.
 | `BINARY_MISSING` | the pinned binary is not installed; run `/browse-install` |
 | `BINARY_UNVERIFIED` | the binary does not match its pinned SHA-256 or its file mode; reinstall it |
 | `UNSUPPORTED_PLATFORM` | this platform has no pinned binary; set `path` to your own |
-| `SCOPE_LOST` | the pinned session is missing or no longer has the configured scope; run `/browse-doctor` |
-| `SCOPE_UNREACHABLE` | the pinned session could not be created or repaired; pair the browser, then run `/browse-doctor` |
 | `RELAY_FAILED` | the browse relay reported an error; run `/browse-doctor` |
 | `RELAY_NOT_OURS` | the relay on the port belongs to another installation, so it is left alone |
 | `RELAY_STOP_FAILED` | the relay could not be stopped; see `/browse-doctor` |
 | `STATUS_UNAVAILABLE` | the status report could not be read; restart OpenCode |
-| `DOCTOR_FAILED` | the vendor doctor exited non-zero; fix its first failing check |
 | `NOT_INSTALLED` | there is no pinned binary to identify the relay; reinstall the plugin |
 | `CHROMIUM_MISSING` | managed mode's Chrome for Testing is not installed; run `/browse-install-browser` |
 | `CHROMIUM_INVALID` | the Chrome for Testing download is not the pinned file; reinstall it |

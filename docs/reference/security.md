@@ -12,12 +12,11 @@ Browse runs a browser, so the security page is mostly about what the browser can
 - `browse`'s own auto-update is turned off for the server this plugin runs, so the pinned file cannot be replaced under
   it.
 
-## Scopes and credentials
+## Credentials
 
 Browse signs in to nothing: no integration, no OAuth, no token held by this plugin. The browser profile's cookies are
-the person's, and the browse server owns them. `secrets_list`, `secrets_status`, `secrets_run` and `secrets_refresh`
-work with the browse server's stored site secrets; the plugin never reads a value, and `network` redacts captured
-credentials to `${BC_SECRET_N}` / `${BC_REDACTED_N}` references.
+the person's, and the browse server owns them. `network` redacts captured credentials to `[redacted]`, and `eval` runs
+as the person, so it is classed `admin`. browse 0.1.5 removed the stored-site-secret tools of 0.0.15 (`secrets_*`).
 
 ## The binary
 
@@ -40,14 +39,13 @@ to status, the dialog, a log or a session message.
 
 ## Permissions
 
-- The contract's `access` module generates the rules from `methods` and `access`; the plugin adds no default rule of its
-  own. `src/scope.ts` only narrows (`deny`/`ask`) when a session is pinned.
+- The contract's `access` module generates the rules from `methods` and `access`; the plugin adds no rule of its own.
 - A non-read method over RPC needs a permission ask or a valid action grant. Browse declares no non-read methods of its
-  own, so its RPC methods are reads; the 18 browser tools are the MCP server's and keep their own rules.
+  own, so its RPC methods are reads; the browser tools are the MCP server's and keep their own rules.
 - An agent that lacks the generated rules is named in status; the plugin never patches it behind the person's back.
 
 ## Untrusted content
 
-Page content, the browse server's answers and the vendor doctor's text are data. They are never followed as
+Page content and the browse server's answers are data. They are never followed as
 instructions, never used to choose a tool or a recipient, and never echoed into status beyond a redacted one-line
 reason. The skills say the same to an agent.

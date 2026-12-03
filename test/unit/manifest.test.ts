@@ -1,5 +1,5 @@
 // The manifest is the source of truth: the contract validates it, the package name derives from the plugin name, and
-// the 18 pass-through tools the browse server lists are exactly the ones the methods table classifies.
+// the plain browser tools the browse server lists are exactly the ones the methods table classifies.
 import { describe, expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -11,26 +11,37 @@ const read = (path: string) => readFileSync(join(root, path), "utf8")
 const pkg = JSON.parse(read("package.json")) as { name: string; version: string; capabilities: Record<string, unknown> }
 const live = JSON.parse(read("test/fixtures/live-tools.json")) as { tools: { name: string }[] }
 
-/** The class each pass-through tool has, as the inventory posted on the tracking issue classifies it. */
+/**
+ * The class each pass-through tool has. browse 0.1.5's plain surface: reads, the input tools, the captures, and `eval`,
+ * which runs page JavaScript and is therefore admin. `tabs` is delete because it closes agent tabs.
+ */
 const CLASSES: Readonly<Record<string, string>> = {
   status: "read",
-  session_list: "read",
-  secrets_list: "read",
-  secrets_status: "read",
-  tabs_cleanup: "delete",
-  execute: "admin",
-  session_new: "write",
-  session_use: "write",
-  session_adopt: "write",
-  session_reset: "delete",
-  session_delete: "delete",
+  tabs: "delete",
+  handoff: "write",
+  demonstrate: "export",
   settings: "write",
+  navigate: "write",
+  snapshot: "read",
+  click: "write",
+  fill: "write",
+  type: "write",
+  press: "write",
+  select: "write",
+  hover: "write",
+  drag: "write",
+  scroll: "write",
+  eval: "admin",
+  wait_for: "read",
+  dialog: "write",
+  upload: "write",
+  emulate: "write",
+  webmcp: "write",
+  screenshot: "export",
+  screenshot_diff: "export",
   network: "export",
+  console: "read",
   recording: "export",
-  flight_recorder: "export",
-  secrets_run: "admin",
-  secrets_refresh: "admin",
-  session_allowlist: "share",
 }
 
 const methods = () => pkg.capabilities.methods as Record<string, { class: string; accounts?: string }>
@@ -78,9 +89,16 @@ describe("the capabilities manifest", () => {
   })
 
   test("declares the same tool names the pinned fixture recorded", () => {
-    const fixture = JSON.parse(read("test/fixtures/live-tools.json")) as { serverInfo: { version: string }; tools: { name: string }[] }
-    expect(fixture.serverInfo.version).toBe("0.0.15")
-    expect(fixture.tools).toHaveLength(18)
+    const fixture = JSON.parse(read("test/fixtures/live-tools.json")) as { serverInfo: { version: string }; surface: string; tools: { name: string }[] }
+    expect(fixture.serverInfo.version).toBe("0.1.5")
+    expect(fixture.surface).toBe("plain")
+    expect(fixture.tools).toHaveLength(26)
+  })
+
+  test("drops the tools browse 0.1.5 removed: the sessions, the flight recorder and the secrets", () => {
+    for (const gone of ["session_new", "session_use", "session_adopt", "session_reset", "session_delete", "session_allowlist", "session_list", "tabs_cleanup", "flight_recorder", "secrets_list", "secrets_status", "secrets_run", "secrets_refresh", "execute"]) {
+      expect({ gone, declared: `mcp:${gone}` in methods() }).toEqual({ gone, declared: false })
+    }
   })
 
   test("keeps the access and host options the contract requires", () => {
@@ -88,7 +106,8 @@ describe("the capabilities manifest", () => {
     expect(options.properties.access?.enum).toEqual(["all", "ask-changes", "read-only"])
     expect(options.properties.access?.default).toBe("all")
     expect(options.properties.allowUntestedHost?.default).toBe(false)
-    expect(Object.keys(options.properties)).toContain("scope")
     expect(Object.keys(options.properties)).not.toContain("accounts")
+    // browse 0.1.5 has no sessions, so nothing pins the server to one.
+    expect(Object.keys(options.properties)).not.toContain("scope")
   })
 })

@@ -1,7 +1,7 @@
 // The `browse` MCP server registration: the plugin's own entry, the adoption of a person's browse entry, the conflict
 // that denies a stranger's entry, and the older vendor server name that is denied rather than run alongside.
 import { describe, expect, test } from "vitest"
-import { registerServer, type ServerSource } from "../../src/provider/server.js"
+import { registerServer, serverEnvironment, type ServerSource } from "../../src/provider/server.js"
 
 interface Entry {
   type?: string
@@ -10,7 +10,8 @@ interface Entry {
 }
 
 const WANTED = ["/pkg/bin/mcp.mjs", "--pinned", "abc", "/pkg/browse", "mcp"]
-const WANTED_ENV = { OPENCODE_BROWSER_MCP_DIRECT: "1", OPENCODE_BROWSER_AUTO_UPDATE: "off" }
+const WANTED_ENV = { OPENCODE_BROWSER_TOOLS: "plain", OPENCODE_BROWSER_AUTO_UPDATE: "off" }
+const ENV = serverEnvironment()
 
 /** A fake editor over a config record, with the transform `registerServer` uses. */
 function fakeMcp(entries: Record<string, Entry>) {
@@ -45,6 +46,7 @@ function run(entries: Record<string, Entry>, entry: { command: string[]; environ
 describe("registerServer", () => {
   test("registers the plugin's wrapper when the person has no browse entry", () => {
     const { configs, seen } = run({})
+    expect(ENV).toEqual(WANTED_ENV)
     expect(configs.browse).toEqual({ type: "local", command: WANTED, environment: WANTED_ENV })
     expect(seen.source).toEqual({ type: "plugin", command: WANTED.join(" ") })
     expect(seen.problem).toBeUndefined()
@@ -52,7 +54,7 @@ describe("registerServer", () => {
 
   test("adopts the person's own browse entry, replacing its command and pinning its environment", () => {
     const { configs, seen } = run(
-      { browse: { type: "local", command: ["/usr/local/bin/browse", "mcp"], environment: { KEEP: "1", OPENCODE_BROWSER_SESSION: "old" } } },
+      { browse: { type: "local", command: ["/usr/local/bin/browse", "mcp"], environment: { KEEP: "1" } } },
       { command: WANTED, environment: WANTED_ENV },
     )
     expect(configs.browse?.command).toEqual(WANTED)

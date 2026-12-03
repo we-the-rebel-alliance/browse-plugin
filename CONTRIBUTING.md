@@ -21,8 +21,9 @@ suite needs the pinned binary, which `npm run check` fetches, and fails without 
 
 ## Changing a tool
 
-The 18 browser tools belong to the browse server. To classify a new one, add it to `capabilities.methods` in
-`package.json`, refresh `test/fixtures/live-tools.json`, then run `npm run drift` and `npm run docs`.
+The browser tools belong to the browse server. To classify a new one, add it to `capabilities.methods` in
+`package.json`, refresh `test/fixtures/live-tools.json` from the release's `tools/list`, then run `npm run drift` and
+`npm run docs`. The fixture is captured with `OPENCODE_BROWSER_TOOLS=plain`, the surface the plugin registers.
 
 ## Releasing and native assets
 

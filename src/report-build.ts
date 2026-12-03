@@ -44,9 +44,6 @@ export function agentRules(manifest: Manifest, level: AccessLevel): string {
   return rules.map((rule, index) => `  ${JSON.stringify(rule)}${index < rules.length - 1 ? "," : ""}`).join("\n")
 }
 
-const scopeMatches = (live: { readOnly: boolean; allowedOrigins: readonly string[] }, configured: { readOnly: boolean; allowedOrigins: readonly string[] }) =>
-  live.readOnly === configured.readOnly && JSON.stringify([...live.allowedOrigins].sort()) === JSON.stringify([...configured.allowedOrigins].sort())
-
 export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
   const conflict = facts.source?.type === "conflict"
   const fatalCode = facts.fatal?.split(":")[0]
@@ -84,7 +81,6 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
     binary,
     relay: facts.relay ?? { running: false, version: null, stale: false },
     extension: facts.extension ?? { connected: false, version: null, pairingState: null, compatible: null, nextStep: null },
-    ...(facts.scope ? { scope: facts.scope } : {}),
     mode: facts.mode,
     ...(facts.managed ? { managed: facts.managed } : {}),
     ...(facts.recording ? { recording: facts.recording } : {}),
@@ -95,7 +91,7 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
     unguardedAgents: [...facts.unguardedAgents],
     access: accessCounts(manifest, facts.level),
     accessMode: facts.level,
-    problems: [...new Set([...(facts.fatal ? [facts.fatal] : []), ...(facts.binaryProblem ? [facts.binaryProblem] : []), ...(facts.scopeProblem ? [facts.scopeProblem] : []), ...(facts.problems ?? [])])],
+    problems: [...new Set([...(facts.fatal ? [facts.fatal] : []), ...(facts.binaryProblem ? [facts.binaryProblem] : []), ...(facts.problems ?? [])])],
     updates: facts.updates ?? { autoUpdate: null, available: null },
   }
   return { ...status, nextStep: nextStepOf(manifest, status, { settling: facts.settling === true, statusProblem: facts.statusProblem }) }
@@ -143,9 +139,8 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
     if (status.extension.nextStep) return status.extension.nextStep
     return status.mode === "managed"
       ? "The managed browser is running but not paired. Run /browse-doctor; if it persists, delete the managed profile or run /browse-status for the next step."
-      : "Pair the browse extension: run the `Pair:` command /browse-doctor prints, then enter the code on the extension's options page."
+      : "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page."
   }
-  if (status.scope && !status.scope.matches) return "Run /browse-doctor to re-apply the configured scope to the pinned session."
   if (extra.settling) return "Browse is still listing its tools. Run /browse-status again in a few seconds."
   if (status.unknownCount > 0) {
     return `Browse lists ${status.unknownCount} tool(s) this plugin does not classify. They follow each agent's own rules. Update ${PLUGIN_NAME} to a release that knows them, or set a rule for one by exact name.`
@@ -196,8 +191,6 @@ export async function readReport(
   const { live, listing, managed, ...rest } = facts
   const liveResult = await live()
   const status = liveResult.status
-  const scopeSession = rest.scope
-  const liveScope = status && scopeSession ? status.sessions.find((entry) => entry.id === scopeSession.session) : undefined
   const settling = listing !== undefined && Date.now() - listing.changedAt() < LISTING_MS
   return buildReport(manifest, {
     ...rest,
@@ -217,24 +210,11 @@ export async function readReport(
           updates: { autoUpdate: status.autoUpdate, available: status.updateAvailable },
         }
       : {}),
-    ...(scopeSession
-      ? {
-          scope: {
-            session: scopeSession.session,
-            readOnly: scopeSession.readOnly,
-            allowedOrigins: scopeSession.allowedOrigins,
-            matches: liveScope !== undefined && scopeMatches(liveScope, scopeSession),
-          },
-        }
-      : {}),
     ...(status?.relayError
       ? { statusProblem: shortReason(status.relayError), problems: [...(rest.problems ?? []), errorText("RELAY_FAILED", `The browse relay reported an error (${shortReason(status.relayError)}).`, "Run /browse-doctor.")] }
       : liveResult.reason
         ? { statusProblem: shortReason(liveResult.reason) }
         : {}),
-    ...(scopeSession && status !== undefined && (liveScope === undefined || !scopeMatches(liveScope, scopeSession))
-      ? { scopeProblem: `SCOPE_LOST: Session "${scopeSession.session}" is missing or no longer has the configured scope. Next step: Run /browse-doctor to re-apply it.` }
-      : {}),
     tools: tools.filter((tool) => tool.options?.namespace === SERVER_NAME).map((tool) => tool.name),
     settling,
   })

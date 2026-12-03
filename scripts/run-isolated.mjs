@@ -29,7 +29,7 @@ const env = {
   XDG_CACHE_HOME: join(home, ".cache"),
   TMPDIR: join(home, "tmp"),
   OPENCODE_BROWSER_PORT: String(port),
-  OPENCODE_BROWSER_MCP_DIRECT: "1",
+  OPENCODE_BROWSER_TOOLS: "plain",
   OPENCODE_BROWSER_AUTO_UPDATE: "off",
 }
 const child = spawn(binary, args, { env, stdio: "inherit" })

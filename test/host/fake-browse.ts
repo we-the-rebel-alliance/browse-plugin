@@ -1,5 +1,5 @@
 // A fake browse binary in its own temp folder: the script, a config beside it, and a calls log. The plugin resolves it
-// through the `path` option, so nothing here touches the pinned 115 MB binary, a relay, a browser or an extension.
+// through the `path` option, so nothing here touches the pinned binary, a relay, a browser or an extension.
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -10,7 +10,7 @@ const fixture = JSON.parse(readFileSync(fileURLToPath(new URL("../fixtures/live-
   tools: { name: string; description: string; inputSchema: unknown; annotations: Record<string, unknown> }[]
 }
 
-/** The 18 real tools, as the fake's `tools/list` answers them. */
+/** The real plain tools, as the fake's `tools/list` answers them. */
 export const REAL_TOOLS = fixture.tools.map((tool) => ({
   name: tool.name,
   description: tool.description,
@@ -32,9 +32,7 @@ export interface FakeScenario {
   readonly status?: unknown
   readonly statusExit?: number
   readonly statusReason?: string
-  readonly doctor?: unknown
-  readonly doctorExit?: number
-  readonly sessions?: readonly unknown[]
+  readonly calls?: Readonly<Record<string, string>>
 }
 
 export interface FakeBinary {
@@ -61,15 +59,12 @@ export function startFakeBinary(scenario: FakeScenario = {}): FakeBinary {
       join(dir, "fake-browse.json"),
       `${JSON.stringify(
         {
-          version: next.version ?? "0.0.14",
+          version: next.version ?? "0.1.5",
           tools: next.tools ?? REAL_TOOLS,
-          sessions: next.sessions ?? [],
-          current: undefined,
           ...(next.status === undefined ? {} : { status: next.status }),
           ...(next.statusExit === undefined ? {} : { statusExit: next.statusExit }),
           ...(next.statusReason === undefined ? {} : { statusReason: next.statusReason }),
-          ...(next.doctor === undefined ? {} : { doctor: next.doctor }),
-          ...(next.doctorExit === undefined ? {} : { doctorExit: next.doctorExit }),
+          ...(next.calls === undefined ? {} : { calls: next.calls }),
         },
         null,
         2,

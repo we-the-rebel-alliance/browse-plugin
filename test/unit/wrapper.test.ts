@@ -146,11 +146,11 @@ describe("bin/mcp.mjs", () => {
     }
   })
 
-  test("passes the two switches to the child, so the binary serves instead of supervising", () => {
-    const fake = tree('#!/bin/sh\necho "direct=$OPENCODE_BROWSER_MCP_DIRECT update=$OPENCODE_BROWSER_AUTO_UPDATE"\n')
+  test("passes auto-update off to the child, so the relay cannot replace the pinned file", () => {
+    const fake = tree('#!/bin/sh\necho "update=$OPENCODE_BROWSER_AUTO_UPDATE"\n')
     try {
       const result = run(fake.dir, fake.home, fake.pinned, fake.binary)
-      expect(result.stdout.trim()).toBe("direct=1 update=off")
+      expect(result.stdout.trim()).toBe("update=off")
     } finally {
       rmSync(fake.dir, { recursive: true, force: true })
     }

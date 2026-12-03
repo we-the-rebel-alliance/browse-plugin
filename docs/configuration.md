@@ -13,7 +13,6 @@ that work.
 | `chromiumPath` | string | — | A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. |
 | `headless` | boolean | `false` | Run the managed browser headless. Headed by default, so the person can watch. |
 | `verifyBinary` | boolean | `true` | Check the pinned binary's SHA-256 before running it. |
-| `scope` | object | — | Pin the browse server to one session, so it cannot reach another. |
 <!-- /generated:configuration -->
 
 ## Examples
@@ -28,19 +27,6 @@ Ask before every change:
 
 ```json
 { "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.6", "options": { "access": "ask-changes" } }] }
-```
-
-Pin the server to one session, read-only, on two sites:
-
-```json
-{
-  "plugins": [
-    {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.6",
-      "options": { "scope": { "session": "research", "readOnly": true, "allowedOrigins": ["github.com", "*.wikipedia.org"] } }
-    }
-  ]
-}
 ```
 
 Managed mode, headed, with a Chromium you built yourself:
@@ -66,10 +52,6 @@ Managed mode, headed, with a Chromium you built yourself:
 - **`chromiumPath`** uses your own Chromium build for managed mode; the pinned Chrome for Testing is used otherwise.
 - **`headless`** hides the managed browser's window. Headed is the default so the person can watch.
 - **`verifyBinary`** checks the pinned binary's SHA-256 at startup and at every use. Leave it on.
-- **`scope`** pins the server to one browse session. With `scope` set, `session_new`, `session_use`, `session_adopt`,
-  `session_delete` and `session_allowlist` are denied, and `execute` asks unless the session is read-only (the relay
-  then refuses all input) — so the plugin cannot leave the session you pinned. `allowedOrigins` narrows the session's
-  tabs further; empty means browse's own default.
 - **`allowUntestedHost`** starts on an OpenCode release outside `>=2.4.1 <2.5.0`. Status says the host is untested.
   Leave it off.
 

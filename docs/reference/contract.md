@@ -29,7 +29,7 @@ A `v*` tag publishes one GitHub Release, with these files:
 | `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.1.1 |
 | `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.1.1 |
 | `SHA256SUMS` | the tarball's and the report's SHA-256 | `sha256sum` format |
-| `browse-darwin-arm64.gz`, `browse-darwin-x64.gz`, `browse-linux-arm64-gnu.gz`, `browse-linux-x64-gnu.gz` | the gzipped browse executable for each target, built from the pin and attested | `native.json` schema 1, browse 0.0.15 |
+| `browse-darwin-arm64.gz`, `browse-darwin-x64.gz`, `browse-linux-arm64-gnu.gz`, `browse-linux-x64-gnu.gz` | the gzipped browse executable for each target, built from the pin and attested | `native.json` schema 1, browse 0.1.5 |
 | `LICENSE.browse` | the browse executable's licence | the vendor's MIT text |
 | `native.json` | the tag's native inventory: each module's file, URL, size and SHA-256, and its executable's size and SHA-256 | schema 1 |
 
@@ -40,8 +40,8 @@ The tarball's `dist/` is committed; CI fails when it is not the bundle the sourc
 | Consumed | Version | Pin |
 |---|---|---|
 | `plugin-contract` | v0.1.1 | commit `a6d5e94509995a05c24724564a5beebfc176fad0` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
-| the browse MCP server | 0.0.15 | `manifest/browse.json`: URL, size and SHA-256 for each of the four targets |
-| the browse extension | 0.0.15 | `manifest/extension.json`: the zip's size and SHA-256, and each file's |
+| the browse MCP server | 0.1.5 | `manifest/browse.json`: URL, size and SHA-256 for each of the four targets |
+| the browse extension | 0.1.5 | `manifest/extension.json`: the zip's size and SHA-256, and each file's |
 | Chrome for Testing, for managed mode | 157.0.8103.38 | `manifest/chromium.json`: URL, size and SHA-256 for each of the four platforms |
 | OpenCode's public plugin API | 2.4.1 | `@opencode/plugin` 2.4.1 in `package.json`, with the host range `>=2.4.1 <2.5.0` in the manifest |
 

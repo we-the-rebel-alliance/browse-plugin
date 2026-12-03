@@ -57,14 +57,6 @@ export interface ExtensionFacts {
   readonly nextStep: string | null
 }
 
-export interface ScopeFacts {
-  readonly session: string
-  readonly readOnly: boolean
-  readonly allowedOrigins: readonly string[]
-  /** True when the live session matches the configured scope; false when it is missing, differs, or cannot be read. */
-  readonly matches: boolean
-}
-
 /** What the report is built from. The TUI fills what it can see; fields it cannot see stay undefined. */
 export interface ReportFacts {
   readonly server?: { readonly status: "connected" | "pending" | "disabled" | "failed" | "needs_auth"; readonly error?: string }
@@ -78,8 +70,6 @@ export interface ReportFacts {
   readonly probe?: { readonly version: string | null; readonly tested: boolean } | null
   readonly relay?: RelayFacts
   readonly extension?: ExtensionFacts
-  readonly scope?: ScopeFacts
-  readonly scopeProblem?: string
   readonly statusProblem?: string
   readonly legacy?: boolean
   readonly mode: "real" | "managed"
@@ -101,7 +91,6 @@ export interface Report {
   readonly binary: BinaryFacts
   readonly relay: RelayFacts
   readonly extension: ExtensionFacts
-  readonly scope?: ScopeFacts
   readonly mode: "real" | "managed"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
@@ -176,9 +165,6 @@ function toolsText({ tools, unknownCount, unknownTools }: Report) {
 }
 
 export function formatReport(status: Report) {
-  const scope = status.scope
-    ? `Scope: ${status.scope.session}${status.scope.readOnly ? " (read-only)" : ""}${status.scope.allowedOrigins.length ? ` · ${status.scope.allowedOrigins.join(", ")}` : " · no allowlist"}${status.scope.matches ? "" : " · drifted or unknown"}`
-    : undefined
   const managed = managedText(status)
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : undefined].filter(Boolean).join("; ")
   return [
@@ -191,7 +177,6 @@ export function formatReport(status: Report) {
     `- Relay: ${relayText(status)}`,
     `- Extension: ${extensionText(status)}`,
     `- Recording: ${formatRecording(status.recording)}`,
-    ...(scope ? [`- ${scope}`] : []),
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
     `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
@@ -278,11 +263,6 @@ export const REPORT_SCHEMA: Record<string, unknown> = {
         headless: { type: "boolean" },
         lastError: nullableString,
       },
-    },
-    scope: {
-      type: "object",
-      required: ["session", "readOnly", "allowedOrigins", "matches"],
-      properties: { session: { type: "string" }, readOnly: { type: "boolean" }, allowedOrigins: strings, matches: { type: "boolean" } },
     },
     tools: count,
     unknownCount: count,

@@ -1,6 +1,10 @@
-// Parity with v0.0.5, on the real OpenCode 2.4.1 host after load: every old browse MCP tool name, both skills, all five
-// commands, the status method (now status + report), the MCP server, every agent's rules, and the local identity. The
-// old `browse.tools` RPC is deliberately not carried by contract v0 and is recorded in the PR and CHANGELOG, not here.
+// Parity with v0.0.5 where browse 0.1.5 still offers it, on the real OpenCode 2.4.1 host after load: the browser MCP
+// tool names the fixture records, both skills, all five commands, the status method (now status + report), the MCP
+// server, every agent's rules, and the local identity.
+//
+// What the re-pin to 0.1.5 deliberately drops, recorded in the CHANGELOG rather than here: the 18 tools of browse
+// 0.0.15 (the sessions, the secrets, the flight recorder and `execute`), the `scope` option that pinned a session, and
+// the vendor `browse doctor` and `browse session` commands. browse 0.1.5 has no sessions and no vendor doctor.
 import "./isolate.js"
 import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
@@ -13,7 +17,7 @@ import { ReportRpc } from "../../src/report.js"
 const repo = fileURLToPath(new URL("../../", import.meta.url))
 const fixture = JSON.parse(readFileSync(join(repo, "test", "fixtures", "live-tools.json"), "utf8")) as { tools: { name: string }[] }
 const pkg = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")) as { version: string }
-const oldTools = fixture.tools.map((tool) => tool.name).sort()
+const pinnedTools = fixture.tools.map((tool) => tool.name).sort()
 const oldCommands = ["browse-status", "browse-doctor", "browse-install", "browse-install-browser", "browse-stop-relay"]
 const shipped = (): string[] =>
   readdirSync(join(repo, "skills"), { withFileTypes: true })
@@ -21,20 +25,20 @@ const shipped = (): string[] =>
     .map((entry) => entry.name)
     .sort()
 
-describe("parity with v0.0.5 on the real host", () => {
-  test("the old tools, skills, commands, status, agents, MCP server and local identity are all present", async () => {
+describe("the plugin on the real host", () => {
+  test("the browser tools, skills, commands, status, agents, MCP server and local identity are all present", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
-      // 1. The 18 MCP tool names (status is the plugin's own tool now; the server's status is shadowed) plus report.
+      // 1. The browser MCP tool names (status is the plugin's own tool now; the server's status is shadowed) plus report.
       const tools = (await host.probe().tool.list()).filter((tool) => tool.options?.namespace === "browse")
       const names = tools.map((tool) => tool.name).sort()
-      expect(names.filter((name) => !oldTools.includes(name))).toEqual(["report"])
-      for (const name of oldTools) expect(names).toContain(name)
+      expect(names.filter((name) => !pinnedTools.includes(name))).toEqual(["report"])
+      for (const name of pinnedTools) expect(names).toContain(name)
       expect(tools.find((tool) => tool.id === "browse_status")?.options?.permission).toBe("browse.status")
       expect(tools.find((tool) => tool.id === "browse_report")?.options?.permission).toBe("browse.report")
       // The server's tools are registered by OpenCode's MCP layer, not a plugin tool transform, so their permission
-      // action lives in the access rules (asserted on every agent below); the ids and names are the old ones.
-      for (const name of oldTools.filter((name) => name !== "status")) expect(tools.find((tool) => tool.id === `browse_${name}`)?.name).toBe(name)
+      // action lives in the access rules (asserted on every agent below); the ids and names are the pinned ones.
+      for (const name of pinnedTools.filter((name) => name !== "status")) expect(tools.find((tool) => tool.id === `browse_${name}`)?.name).toBe(name)
 
       // 2. Both skills, derived from the skills/ directories.
       const skills = (await host.probe().skill.list()) as { data: { id: string }[] }
@@ -46,12 +50,12 @@ describe("parity with v0.0.5 on the real host", () => {
       const commandNames = commands.data.map((command) => command.name)
       for (const name of oldCommands) expect(commandNames).toContain(name)
 
-      // 4. Every agent gets the old tool actions and the plugin's own methods at access all.
+      // 4. Every agent gets the browser tools' actions and the plugin's own methods at access all.
       const agents = (await host.probe().agent.list()) as { data: { id: string; permissions: { action: string; resource: string; effect: string }[] }[] }
       expect(agents.data.length).toBeGreaterThan(0)
       for (const agent of agents.data) {
         if (evaluate(agent.permissions as never, "*", "*") === "deny") continue
-        for (const name of oldTools) expect({ agent: agent.id, action: `browse_${name}`, effect: evaluate(agent.permissions as never, `browse_${name}`, "*") }).toEqual({ agent: agent.id, action: `browse_${name}`, effect: "allow" })
+        for (const name of pinnedTools) expect({ agent: agent.id, action: `browse_${name}`, effect: evaluate(agent.permissions as never, `browse_${name}`, "*") }).toEqual({ agent: agent.id, action: `browse_${name}`, effect: "allow" })
         expect(evaluate(agent.permissions as never, "browse.status", "*")).toBe("allow")
         expect(evaluate(agent.permissions as never, "browse.report", "*")).toBe("allow")
       }
@@ -72,7 +76,7 @@ describe("parity with v0.0.5 on the real host", () => {
       expect(report.ok).toBe(true)
       if (report.ok) {
         expect(report.output).toMatchObject({ version: pkg.version, mode: "real" })
-        expect((report.output as { tools?: number }).tools).toBe(19)
+        expect((report.output as { tools?: number }).tools).toBe(27)
         expect((report.output as { recording?: unknown }).recording).toBeDefined()
         expect((report.output as { binary?: unknown }).binary).toBeDefined()
         expect((report.output as { relay?: unknown }).relay).toBeDefined()
