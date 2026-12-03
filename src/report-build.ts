@@ -25,6 +25,10 @@ const STATE_OF = { connected: "connected", pending: "connecting", failed: "faile
 export const toolNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice("mcp:".length))
 
+/** Every tool this plugin accounts for in the `browse` namespace: the server's tools and its own methods. */
+const classifiedNames = (manifest: Manifest): readonly string[] =>
+  Object.keys(manifest.methods).map((method) => (method.startsWith("mcp:") ? method.slice("mcp:".length) : method))
+
 /** The effect counts of the generated rules: what runs, what asks, what is off, for the pass-through tools. */
 export function accessCounts(manifest: Manifest, level: AccessLevel) {
   const counts = { run: 0, ask: 0, off: 0 }
@@ -53,6 +57,7 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
       : "failed"
     : undefined
   const hostOutside = facts.host.version === null || !hostInRange(facts.host.version)
+  const deviceFailed = facts.mode === "device" && (facts.problems ?? []).some((problem) => problem.startsWith("DEVICE_UNAVAILABLE") || problem.startsWith("OPTIONS_INVALID"))
   const state: State =
     fatalCode === "HOST_UNTESTED"
       ? "host_untested"
@@ -62,9 +67,13 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
           ? "conflict"
           : hostOutside && facts.server === undefined
             ? "host_untested"
-            : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured")
+            : facts.mode === "device"
+              ? deviceFailed
+                ? "failed"
+                : "connected"
+              : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured")
   const listed = facts.tools ?? []
-  const known = new Set(toolNames(manifest))
+  const known = new Set(classifiedNames(manifest))
   const unknown = listed.filter((tool) => !known.has(tool))
   const probe = facts.probe
   const binary: BinaryFacts = {
@@ -118,6 +127,12 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
   if (status.state === "failed") return status.problems[0]?.split(" Next step: ")[1] ?? "Run /browse-doctor and fix the first failed check."
   if (status.state === "disabled") return `The ${SERVER_NAME} MCP server is disabled. Enable it in /mcps, or remove "disabled": true from mcp.servers.${SERVER_NAME} in opencode.json.`
   if (status.state === "connecting") return "Browse is still connecting. Run /browse-status again in a few seconds."
+  if (status.mode === "device") {
+    if (status.unguardedAgents.length) {
+      return `Put the default rules shown by /browse-status first in each listed agent's own permissions, in opencode.json or the agent's Markdown file, followed by your top-level rules for Browse tools.`
+    }
+    return "Nothing to do."
+  }
   if (status.binary.source === "option" && status.binary.version !== null && !status.binary.tested) {
     return `The binary at ${status.binary.path} is browse ${status.binary.version}, not the pinned ${PINNED_VERSION}. Remove the "path" option to use the pinned release.`
   }

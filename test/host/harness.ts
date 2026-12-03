@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import type { OpenCodeClient } from "@opencode/client"
 import { Plugin } from "@opencode/plugin"
 import plugin from "../../src/index.js"
+import { corePlugin, fakeHost } from "./fake-core.js"
 import { startFakeBinary, type FakeScenario } from "./fake-browse.js"
 import { pinnedBinary } from "../support/pinned.js"
 import { MODEL_ID, startFakeModel } from "./fake-model.js"
@@ -52,6 +53,8 @@ export interface HostInput {
   readonly model?: boolean
   /** Use the packaged browse binary (the real server) instead of the fake. For managed-mode tests. */
   readonly packagedBinary?: boolean
+  /** A stand-in host that declares `chrome` and answers the core plugin's RPC, as a desktop-lending host does. */
+  readonly declareChrome?: boolean
 }
 
 let hosts = 0
@@ -85,9 +88,12 @@ export async function startHost(input: HostInput = {}) {
     },
     ...(input.config ?? {}),
   }
+  // A host that declares nothing must be read as one: a stand-in from an earlier test in this process leaves no trace.
+  if (!input.declareChrome) Reflect.deleteProperty(globalThis, Symbol.for("metal.capabilities"))
   const { OpenCode } = (await import(pathToFileURL(join(SDK, "dist", "index.js")).href)) as typeof import("@opencode/sdk")
   const client: Client = await OpenCode.create({
-    plugins: [withOptions, probe],
+    // The stand-in host comes first: the browse plugin reads the declaration while it sets up.
+    plugins: input.declareChrome ? [corePlugin, withOptions, probe] : [withOptions, probe],
     app: { version: HOST_VERSION },
     config: { content: JSON.stringify(config), directory: join(base, "config"), project: false, claude: false },
     database: { path: join(base, "opencode.db") },
@@ -100,6 +106,7 @@ export async function startHost(input: HostInput = {}) {
     client,
     location,
     fake,
+    core: input.declareChrome ? fakeHost : undefined,
     model,
     probe: () => {
       const ctx = probes.get(work)

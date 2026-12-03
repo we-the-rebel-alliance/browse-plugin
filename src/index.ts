@@ -25,9 +25,13 @@ export default Plugin.define({
 
       const skillRegistration = await registerSkills(ctx, skills)
       await registerStatusCommand(ctx, manifest, provider)
-      await registerDoctorCommand(ctx, provider)
-      if (provider.options !== undefined) await registerInstallCommands(ctx, provider)
-      await registerStopRelayCommand(ctx, { binary: () => provider.binary })
+      // A host that lends the person's Chrome runs no local relay and no managed browser, so the commands that would
+      // install, diagnose or stop one are not offered. Status still reads the plugin's device answer.
+      if (!provider.deviceMode) {
+        await registerDoctorCommand(ctx, provider)
+        if (provider.options !== undefined) await registerInstallCommands(ctx, provider)
+        await registerStopRelayCommand(ctx, { binary: () => provider.binary })
+      }
 
       return async () => {
         await skillRegistration.dispose()

@@ -69,6 +69,11 @@ None.
   plugin declares and classifies each one so access rules and consumers know how risky it is, and keeps the server
   registered through `ctx.mcp.transform`; it does not proxy them. OpenCode runs them under their own `browse_<tool>`
   permission action. The server registers with `OPENCODE_BROWSER_TOOLS=plain`, so these are the tools it lists.
+- **Device mode is the one exception.** When the host declares `chrome`, a desktop app on the person's own computer
+  lends their Chrome, and no server runs beside the engine. The plugin then registers the same 25 tools itself (the
+  server's `status` is left out, because the plugin's own `status` method takes `browse_status`), under the same names,
+  descriptions, input schemas and `browse_<tool>` permission actions, and sends each call to the host as one `chrome`
+  request. The classes above are the same either way.
 - `eval` is admin because it runs arbitrary JavaScript as the person in their signed-in page. `tabs` is delete because
   it closes agent tabs. The reads are `status`, `snapshot`, `wait_for` and `console`; the captures (`screenshot`,
   `screenshot_diff`, `network`, `recording`) are exports because their output leaves the browser.

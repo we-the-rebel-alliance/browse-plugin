@@ -20,6 +20,20 @@ in the browser they already have open, then the agent continues.
 Ask the agent to open a page. The first call starts the relay. If the extension is still not connected, run
 `/browse-doctor` again and pair it with `browse pair`.
 
+## When a desktop app lends the browser
+
+On a host that runs the agent away from the person's computer, a desktop app on that computer can lend its Chrome to the
+agent. The host then declares the `chrome` capability to every plugin in the engine, and this plugin uses its device
+transport: no relay runs beside the engine, nothing is downloaded there, and each tool call is sent to the host as one
+request that the desktop answers. The desktop holds the per-task allowance and shows the person what the agent asks, so
+the plugin adds no gate of its own, and the local commands (`/browse-doctor`, `/browse-install`,
+`/browse-install-browser`, `/browse-stop-relay`) are not offered: there is nothing local to install, diagnose or stop.
+
+`status` says the plugin is in device mode. A refusal from the desktop, such as Not now or Stop, comes back as the tool's
+error with the desktop's own words; hand it to the person and do not retry around it.
+
+Without the declaration nothing changes: this page is the whole setup.
+
 ## Limits
 
 Real mode uses the profile's own cookies, so it reaches every site that profile is signed in to. Open a tab with

@@ -228,3 +228,4 @@ None.
 | `CHROMIUM_UNVERIFIED` | the Chrome for Testing download does not match its pin; reinstall it |
 | `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
 | `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |
+| `DEVICE_UNAVAILABLE` | a call to the person's Chrome did not reach the desktop app, or its answer did not arrive; check the app is open and lends its Chrome |

@@ -62,8 +62,10 @@ fixtures/           the recorded status answer and namespace line
 
 1. **The manifest is the source of truth.** Add or change a method in `package.json` `capabilities` first, then its
    handler, then its tests. Never register a tool by hand: `contract.register` does it.
-2. **The browser tools are the server's.** Declare each one with its class; do not add a handler for an `mcp:` method,
-   and do not proxy one.
+2. **The browser tools are the server's, except in device mode.** Declare each one with its class; do not add a handler
+   for an `mcp:` method, and do not proxy one. The one exception is the device transport (`src/provider/device.ts`): when
+   the host declares `chrome` there is no server on this machine to run them, so the plugin registers the same names,
+   descriptions and input schemas under the same `browse_<tool>` permission actions, and each call is one host request.
 3. **Classify every method truthfully.** A delete is `delete`, a share is `share`, arbitrary code or credentials are
    `admin`. If in doubt, choose the stricter class.
 4. **The plugin makes no write.** It reads and reports; the browse server writes. That is why `events` is `{}`: there is
@@ -78,6 +80,16 @@ fixtures/           the recorded status answer and namespace line
 9. **One endpoint string:** the relay port and the release assets are named once, in `src/provider/`; the pin is
    `manifest/browse.json`, written only by `scripts/pin.mjs`.
 10. **Public OpenCode API only** (`@opencode/plugin` 2.4.1); the kit's forbidden list is final.
+
+## Two transports
+
+The browse tools have two transports, and the host's declaration chooses between them. **Local** is the default: the
+plugin registers the pinned browse MCP server and the server's own `browse_<tool>` tools drive a relay beside the engine.
+**Device** is used only when the host publishes `globalThis[Symbol.for("metal.capabilities")]?.chrome === true`: a desktop
+app on the person's own computer lends their Chrome, so no local relay, binary or managed browser is started, and the
+plugin registers the browse server's tools itself and sends each call to the host as one `chrome` request. Never detect
+an app, and never start a local relay while the capability is declared. The desktop holds the per-task allowance, so the
+plugin adds no gate of its own.
 
 ## Contract wiring
 

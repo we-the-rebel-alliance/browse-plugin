@@ -72,7 +72,7 @@ export interface ReportFacts {
   readonly extension?: ExtensionFacts
   readonly statusProblem?: string
   readonly legacy?: boolean
-  readonly mode: "real" | "managed"
+  readonly mode: "real" | "managed" | "device"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
   readonly tools?: readonly string[]
@@ -91,7 +91,7 @@ export interface Report {
   readonly binary: BinaryFacts
   readonly relay: RelayFacts
   readonly extension: ExtensionFacts
-  readonly mode: "real" | "managed"
+  readonly mode: "real" | "managed" | "device"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
   readonly legacy: boolean
@@ -166,22 +166,28 @@ function toolsText({ tools, unknownCount, unknownTools }: Report) {
 
 export function formatReport(status: Report) {
   const managed = managedText(status)
+  const device = status.mode === "device"
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : undefined].filter(Boolean).join("; ")
-  return [
+  const lines = [
     "Browse status",
     `- Connection: ${STATE_TEXT[status.state]}${details ? ` (${details})` : ""}`,
-    `- Mode: ${status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
+    `- Mode: ${device ? "device (the desktop app lends your Chrome)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
     `- Access: ${ACCESS_TEXT(status)}`,
-    `- Browser: ${binaryText(status)}`,
-    ...(managed ? [`- Managed: ${managed}`] : []),
-    `- Relay: ${relayText(status)}`,
-    `- Extension: ${extensionText(status)}`,
-    `- Recording: ${formatRecording(status.recording)}`,
+    `- Browser: ${device ? "the person's Chrome, through the desktop app" : binaryText(status)}`,
+  ]
+  // In device mode the relay, the extension and recording all live on the person's computer, in the app that lends
+  // Chrome; this machine runs none of them, so the rows would only say so.
+  if (!device) {
+    if (managed) lines.push(`- Managed: ${managed}`)
+    lines.push(`- Relay: ${relayText(status)}`, `- Extension: ${extensionText(status)}`, `- Recording: ${formatRecording(status.recording)}`)
+  }
+  lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
     `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
     `- Next step: ${status.nextStep}`,
-  ].join("\n")
+  )
+  return lines.join("\n")
 }
 
 /** The report's shape, reused by the handler's output and the status dialog's RPC call. */
@@ -191,7 +197,7 @@ export const REPORT_SCHEMA: Record<string, unknown> = {
   properties: {
     version: { type: "string" },
     state: { enum: ["connected", "connecting", "failed", "disabled", "not_configured", "conflict", "host_untested"] },
-    mode: { enum: ["real", "managed"] },
+    mode: { enum: ["real", "managed", "device"] },
     legacy: { type: "boolean" },
     error: { type: "string" },
     source: {
