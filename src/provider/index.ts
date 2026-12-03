@@ -6,9 +6,11 @@ import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { errorText, isPluginCode } from "../constants.js"
 import type { Options, ParseResult } from "../options.js"
 import { packageRoot } from "../package.js"
+import { reasonOf } from "../redact.js"
 import { hostOf, type HostCheck, type Report } from "../report.js"
 import { buildReport, readReport } from "../report-build.js"
 import { probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe } from "./binary.js"
+import { chromeDeclared, registerDeviceTools, type DeviceContext, type DeviceTransport } from "./device.js"
 import { ManagedBrowser } from "./managed.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
 import { registerServer, serverCommand, serverEnvironment, type ServerSource } from "./server.js"
@@ -31,6 +33,10 @@ export interface BrowseProvider {
   readonly host: HostCheck
   readonly binary: BinaryInfo | undefined
   readonly managed: ManagedBrowser | undefined
+  /** The host declared that a desktop lends the person's Chrome: no local relay or managed browser is used. */
+  readonly deviceMode: boolean
+  /** The device transport's tools, when the capability was declared and they registered. */
+  readonly device: DeviceTransport | undefined
   readonly recording: RecordingReadiness | undefined
   /** The diagnostic report, with the agents the caller read from its own call. */
   readonly report: (unguardedAgents: readonly string[], extraProblems?: readonly string[]) => Promise<Report>
@@ -67,6 +73,53 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     if (binary === undefined) throw new Error("the browse binary is not resolved")
     binary = verifyBinaryNow(binary, options?.verifyBinary !== false)
     return binary
+  }
+
+  // The host's declaration comes first: when a desktop lends the person's Chrome, this engine's machine is not where
+  // their browser is, so the local relay, the binary and managed mode are neither started nor offered. The desktop
+  // holds the per-task allowance; the tools send one host request per call. It comes before the options are read, so a
+  // bad option cannot start a relay here either: it is reported in the device report, as it is in the local one.
+  const deviceMode = chromeDeclared()
+  if (deviceMode) {
+    let device: DeviceTransport | undefined
+    // A bad option registers nothing, as it does locally (DR-4): status and report still answer with the problem.
+    if (options !== undefined) {
+      try {
+        device = await registerDeviceTools(ctx as unknown as DeviceContext, { name: manifest.plugin.name, description: manifest.plugin.summary })
+      } catch (error) {
+        const reason = reasonOf(error)
+        problems.set("device", errorText("DEVICE_UNAVAILABLE", `The browser tools could not be registered for the desktop's Chrome (${reason}).`, "Restart OpenCode, then run /browse-status."))
+      }
+    }
+    const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
+      // The same count the local report takes: every tool in the namespace, the plugin's own included.
+      const listed = (await ctx.tool.list()).filter((tool) => tool.options?.namespace === manifest.plugin.name).map((tool) => tool.name)
+      return buildReport(manifest, {
+        host,
+        level,
+        mode: "device",
+        binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
+        tools: listed,
+        problems: [...problems.values(), ...late, ...extraProblems],
+        unguardedAgents,
+      })
+    }
+    return {
+      options,
+      host,
+      binary: undefined,
+      managed: undefined,
+      deviceMode,
+      device,
+      recording: undefined,
+      report: reportOf,
+      live: async () => ({}),
+      problems: () => [...problems.values(), ...late],
+      note: (problem) => void (problem !== undefined && late.push(problem)),
+      dispose: async () => {
+        await device?.dispose()
+      },
+    }
   }
 
   if (options !== undefined) {
@@ -149,6 +202,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     host,
     binary,
     managed,
+    deviceMode: false,
+    device: undefined,
     recording,
     report: reportOf,
     live: (force = false) => live(force),

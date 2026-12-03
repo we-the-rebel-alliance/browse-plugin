@@ -30,6 +30,7 @@ export type PluginCode =
   | "CHROMIUM_UNVERIFIED"
   | "CHROMIUM_INSTALL_FAILED"
   | "EXTENSION_UNVERIFIED"
+  | "DEVICE_UNAVAILABLE"
 
 export const PLUGIN_CODES: readonly PluginCode[] = [
   "SERVER_NOT_REGISTERED",
@@ -51,6 +52,7 @@ export const PLUGIN_CODES: readonly PluginCode[] = [
   "CHROMIUM_UNVERIFIED",
   "CHROMIUM_INSTALL_FAILED",
   "EXTENSION_UNVERIFIED",
+  "DEVICE_UNAVAILABLE",
 ]
 
 export const isPluginCode = (value: unknown): value is PluginCode => typeof value === "string" && (PLUGIN_CODES as readonly string[]).includes(value)

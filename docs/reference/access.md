@@ -28,6 +28,10 @@ manifest until the plugin's next release; it follows the agent's own rules.
 The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
 plugin never patches it behind the person's back.
 
+When the host declares `chrome`, the plugin's device transport registers the same tools itself under the same
+`browse_<tool>` actions, so this table is the whole rule there too. The desktop app holds the per-task allowance and
+shows the person the ask: the plugin adds no gate of its own, and a refusal from the desktop is the tool's error.
+
 ## One tab at a time
 
 browse 0.1.5 has no sessions: a tab is the handle, and every tool takes `tab`. `navigate` without a `tab` opens a new

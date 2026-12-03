@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- A device transport. When the host declares that a desktop app lends the person's Chrome
+  (`globalThis[Symbol.for("metal.capabilities")]?.chrome === true`), each browser tool call is sent to the host as one
+  `chrome` request, carrying the conversation, the task, the tool's name and its input, and the answer's text, picture or
+  network capture becomes the tool's result. A refusal from the desktop (`refused`, `approval`, `stopped`,
+  `not_connected`, `too_large`) becomes the tool's error with the host's own message. The tools keep the browse server's
+  names, descriptions and input schemas; the server's `status` is left out because the plugin's own `status` method
+  already takes `browse_status`.
+- With the declaration, the local relay, the pinned binary and the managed "Separate browser" are not started or
+  offered, and the plugin's own per-task gate is off: the desktop holds the allowance. `/browse-doctor`,
+  `/browse-install`, `/browse-install-browser` and `/browse-stop-relay` are not offered, and status and report say the
+  plugin is in device mode. Without the declaration nothing changes.
+- `DEVICE_UNAVAILABLE`, raised when a call does not reach the desktop or its answer does not arrive.
+
 ### Changed
 
 - The pinned browse binary moves from 0.0.15 to 0.1.5, the relay a desktop app runs beside the person's browser: its

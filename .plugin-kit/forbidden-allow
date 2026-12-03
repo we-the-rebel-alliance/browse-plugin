@@ -1,0 +1,3 @@
+# The host's core plugin RPC id is the one name this plugin must speak across the host boundary; it is a wire id, not a
+# brand hint, and the host publishes it under no accessor a plugin can read.
+src/provider/device.ts:app-name the host's core plugin RPC id (the `chrome` request kind) is a wire id, not a brand hint

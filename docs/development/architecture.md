@@ -25,6 +25,8 @@ src/
     chromium.ts     the pinned Chrome for Testing download and verification
     extension.ts    the unpacked extension copy and its pairing file
     relay.ts        the relay's identity, ownership and shutdown
+    device.ts       the device transport: each browser tool call as one host request, when the host declares chrome
+    device-tools.json  browse 0.1.5's plain tools, recorded from the fixture for the device transport
     paths.ts        the plugin's data and cache folders
     recording.ts    ffmpeg readiness for recording
 ```
@@ -42,6 +44,23 @@ src/
   manifest. Skills are checked before anything registers: the frontmatter is parsed as YAML, so a folded or literal
   description keeps its text, and a malformed file fails setup with `SCHEMA_VIOLATION`.
 
+## Two transports, one surface
+
+The browser tools reach the person's Chrome in one of two ways, chosen by what the host declares, never by detecting an
+app:
+
+- **Local.** The default: the plugin registers the pinned `browse` MCP server, which drives a relay beside the engine,
+  and the tools are the server's own `browse_<tool>` tools.
+- **Device.** When the host publishes `globalThis[Symbol.for("metal.capabilities")]?.chrome === true`, a desktop app on
+  the person's own computer lends its Chrome. This engine's machine is not that computer, so no local relay, binary or
+  managed browser is started or offered. The plugin registers the browse server's 25 plain tools itself, under the same
+  names and input schemas, and each call is sent as one `chrome` request over the host's core plugin RPC
+  (`{ conversationId, task, name, input }`). The desktop holds the per-task allowance and witnesses the person's answer;
+  a refusal comes back as the host's own message and becomes the tool's error. The server's `status` is left out: the
+  plugin's own `status` method takes `browse_status`.
+
+Without the declaration nothing changes: the plugin behaves exactly as it did before the capability existed.
+
 ## OpenCode APIs used
 
 Only the public `@opencode/plugin` 2.4.1 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`, `ctx.rpc`,
@@ -55,13 +74,15 @@ data events it subscribes to while open.
 - The `browse status --json` answer for three seconds, so `/browse-status` and `/browse-doctor` close together do not
   start the binary twice.
 - The recording check is run once at setup and kept for the report.
-- Nothing about a person, a page or a credential is cached by this plugin; the browse server owns its tabs.
+- Nothing about a person, a page or a credential is cached by this plugin; the browse server owns its tabs, and in
+  device mode the desktop owns them.
 
 ## Doors
 
-The contract's `register` wires the plugin's two methods through the agent tool, Code Mode and RPC id `browse`. The
-plain browser tools are the MCP server's own: OpenCode lists them under the `browse` namespace and checks `browse_<tool>`
-for each call. One of them, `status`, has the same effective name as the plugin's own `status` method; the plugin's tool is
-the one registered, and `report` carries the details (docs/capabilities.md). Browse has no accounts, so there is one
-server, named `browse`, and no per-alias rule. The plugin's own methods are permitted as `browse.<method>`; the server's
-tools keep `browse_<tool>`.
+The contract's `register` wires the plugin's two methods through the agent tool, Code Mode and RPC id `browse`. In
+local mode the plain browser tools are the MCP server's own: OpenCode lists them under the `browse` namespace and checks
+`browse_<tool>` for each call. In device mode the plugin registers them under the same namespace and permission actions,
+so an agent's rules are the same either way. One of them, `status`, has the same effective name as the plugin's own
+`status` method; the plugin's tool is the one registered, and `report` carries the details (docs/capabilities.md).
+Browse has no accounts, so there is one server, named `browse`, and no per-alias rule. The plugin's own methods are
+permitted as `browse.<method>`; the browser tools keep `browse_<tool>`.

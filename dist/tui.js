@@ -93,22 +93,26 @@ function toolsText({ tools, unknownCount, unknownTools }) {
 }
 function formatReport(status) {
   const managed = managedText(status);
+  const device = status.mode === "device";
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : void 0].filter(Boolean).join("; ");
-  return [
+  const lines = [
     "Browse status",
     `- Connection: ${STATE_TEXT[status.state]}${details ? ` (${details})` : ""}`,
-    `- Mode: ${status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
+    `- Mode: ${device ? "device (the desktop app lends your Chrome)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
     `- Access: ${ACCESS_TEXT(status)}`,
-    `- Browser: ${binaryText(status)}`,
-    ...managed ? [`- Managed: ${managed}`] : [],
-    `- Relay: ${relayText(status)}`,
-    `- Extension: ${extensionText(status)}`,
-    `- Recording: ${formatRecording(status.recording)}`,
+    `- Browser: ${device ? "the person's Chrome, through the desktop app" : binaryText(status)}`
+  ];
+  if (!device) {
+    if (managed) lines.push(`- Managed: ${managed}`);
+    lines.push(`- Relay: ${relayText(status)}`, `- Extension: ${extensionText(status)}`, `- Recording: ${formatRecording(status.recording)}`);
+  }
+  lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
     `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
     `- Next step: ${status.nextStep}`
-  ].join("\n");
+  );
+  return lines.join("\n");
 }
 var REPORT_SCHEMA = {
   type: "object",
@@ -116,7 +120,7 @@ var REPORT_SCHEMA = {
   properties: {
     version: { type: "string" },
     state: { enum: ["connected", "connecting", "failed", "disabled", "not_configured", "conflict", "host_untested"] },
-    mode: { enum: ["real", "managed"] },
+    mode: { enum: ["real", "managed", "device"] },
     legacy: { type: "boolean" },
     error: { type: "string" },
     source: {
