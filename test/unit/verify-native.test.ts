@@ -1,6 +1,6 @@
 // The release verifier (scripts/verify-native.mjs): a tag-time native build must match the committed
 // manifest/native.json, decompress to the pinned executable, and stage exactly the six release files.
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "vitest"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -20,14 +20,39 @@ const repository = "we-the-rebel-alliance/browse-plugin"
 const commit = "a".repeat(40)
 const run = "42"
 
+interface NativeEntry {
+  name: string
+  url: string
+  bytes: number
+  sha256: string
+  executable: { name: string; bytes: number; sha256: string }
+}
+
+interface NativeLicence {
+  name: string
+  url: string
+  bytes: number
+  sha256: string
+}
+
+interface NativeManifest {
+  schema: number
+  plugin: string
+  repository: string
+  tag: string
+  built: { commit: string; run: number; workflow: string }
+  modules: Record<string, Record<string, NativeEntry>>
+  licences: NativeLicence[]
+}
+
 interface Fixture {
   readonly root: string
   readonly built: string
   readonly out: string
   readonly committedPath: string
   readonly candidatePath: string
-  readonly committed: any
-  readonly candidate: any
+  readonly committed: NativeManifest
+  readonly candidate: NativeManifest
 }
 
 /** A complete synthetic native build: four gzips, LICENSE.browse, the committed pin and the candidate manifest. */
@@ -36,7 +61,7 @@ function fixture(mutate: (state: Fixture) => void = () => undefined, gzipFor: (p
   roots.push(root)
   const built = join(root, "built")
   mkdirSync(built, { recursive: true })
-  const modules: Record<string, Record<string, unknown>> = { browse: {} }
+  const modules: Record<string, Record<string, NativeEntry>> = { browse: {} }
   for (const platform of platforms) {
     const bytes = Buffer.from(`executable-${platform}`)
     const gz = gzipFor(platform, bytes)
@@ -52,7 +77,7 @@ function fixture(mutate: (state: Fixture) => void = () => undefined, gzipFor: (p
   }
   const licence = Buffer.from("licence text")
   writeFileSync(join(built, "LICENSE.browse"), licence)
-  const committed = {
+  const committed: NativeManifest = {
     schema: 1,
     plugin: "browse-plugin",
     repository,
@@ -61,7 +86,7 @@ function fixture(mutate: (state: Fixture) => void = () => undefined, gzipFor: (p
     modules,
     licences: [{ name: "LICENSE.browse", url: `https://github.com/${repository}/releases/download/${tag}/LICENSE.browse`, bytes: licence.length, sha256: sha(licence) }],
   }
-  const candidate = JSON.parse(JSON.stringify(committed))
+  const candidate = JSON.parse(JSON.stringify(committed)) as NativeManifest
   candidate.built = { commit, run: Number(run), workflow: "native" }
   const committedPath = join(root, "committed.json")
   const candidatePath = join(built, "native-manifest.json")

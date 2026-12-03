@@ -1,32 +1,35 @@
-// The release workflow builds the tag's native files, verifies them against the committed manifest and attaches them
-// by exact name; the separate native workflow is gone.
-import { describe, expect, test } from "bun:test"
-import { execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+// The release workflow calls the organisation's reusable plugin release, and keeps the two jobs the reusable has no
+// input for: one builds and verifies the tag's native files before any Release exists, the other adds them to it.
+import { describe, expect, test } from "vitest"
+import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parse } from "yaml"
 
 const repo = fileURLToPath(new URL("../..", import.meta.url))
-const workflow = parse(readFileSync(join(repo, ".github", "workflows", "release.yml"), "utf8")) as any
-const runs = (job: any): string => (job.steps ?? []).map((step: any) => step.run ?? "").join("\n")
-const nativeFiles = ["browse-darwin-arm64.gz", "browse-darwin-x64.gz", "browse-linux-arm64-gnu.gz", "browse-linux-x64-gnu.gz", "LICENSE.browse", "native.json"]
-const pkg = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")) as { version: string }
+const PIN = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const REUSABLE = `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${PIN}`
+const read = (file: string) => readFileSync(join(repo, file), "utf8")
+const workflow = parse(read(".github/workflows/release.yml")) as {
+  readonly on?: { readonly push?: { readonly tags?: readonly string[] } }
+  readonly concurrency?: { readonly group?: string; readonly "cancel-in-progress"?: boolean }
+  readonly jobs?: Record<string, Job>
+}
+const runs = (job: Job | undefined): string => (job?.steps ?? []).map((step) => step.run ?? "").join("\n")
+const pkg = JSON.parse(read("package.json")) as { version: string }
 
-/** The `run` scripts of the workflow's steps, in order across its jobs. */
-function stepScripts(): string[] {
-  return Object.values(workflow.jobs ?? {}).flatMap((job: any) => (job.steps ?? []).map((step: any) => (typeof step.run === "string" ? step.run : "")))
+interface Step {
+  readonly run?: string
+  readonly uses?: string
+  readonly with?: Record<string, unknown>
 }
 
-/** The first step script and trimmed line that match the pattern, with the script's place in the workflow. */
-function findLine(pattern: RegExp): { readonly at: number; readonly line: string } | undefined {
-  for (const [at, script] of stepScripts().entries()) {
-    for (const line of script.split("\n")) {
-      if (pattern.test(line.trim())) return { at, line: line.trim() }
-    }
-  }
-  return undefined
+interface Job {
+  readonly uses?: string
+  readonly needs?: readonly string[] | string
+  readonly permissions?: Record<string, string>
+  readonly with?: Record<string, unknown>
+  readonly steps?: readonly Step[]
 }
 
 /** Every Markdown page under docs/, so no install line keeps an older pin. */
@@ -38,65 +41,49 @@ function docsPages(directory = join(repo, "docs")): string[] {
 }
 
 describe("the release workflow", () => {
-  test("has a native job with no guard that builds and verifies the tag's files", () => {
-    const native = workflow.jobs.native
-    expect(native).toBeDefined()
-    expect(native.if).toBeUndefined()
+  test("runs on a version tag, one release at a time", () => {
+    expect(workflow.on?.push?.tags).toEqual(["v*"])
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's expression, not JavaScript's.
+    expect(workflow.concurrency).toEqual({ group: "release-${{ github.ref }}", "cancel-in-progress": false })
+  })
+
+  test("calls the reusable plugin release at the reviewed commit, with a contents write token", () => {
+    const release = workflow.jobs?.release
+    expect(release?.uses).toBe(REUSABLE)
+    expect(release?.with).toMatchObject({ runner: "boxd-public" })
+    expect(release?.permissions).toMatchObject({ contents: "write" })
+    expect(release?.steps).toBeUndefined()
+  })
+
+  test("builds and verifies the native files before the Release, then adds them to it", () => {
+    const native = workflow.jobs?.native
+    expect(native?.needs).toBeUndefined()
     expect(runs(native)).toContain("scripts/build-native.mjs")
     expect(runs(native)).toContain("scripts/verify-native.mjs")
-    expect(native.permissions).toMatchObject({ contents: "read", "id-token": "write", attestations: "write" })
-    expect(JSON.stringify(native.steps)).toContain("attest-build-provenance")
+    expect(native?.permissions).toMatchObject({ contents: "read", "id-token": "write", "attestations": "write" })
+    expect(JSON.stringify(native?.steps)).toContain("attest-build-provenance")
+
+    const release = workflow.jobs?.release
+    expect([release?.needs].flat()).toEqual(["native"])
+
+    const attach = workflow.jobs?.attach
+    expect(attach?.needs).toEqual(expect.arrayContaining(["release", "native"]))
+    expect(attach?.permissions).toMatchObject({ contents: "write" })
+    expect(runs(attach)).toContain('gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/native-files/*')
+    expect(JSON.stringify(attach?.steps)).toContain('"name":"native-files"')
   })
 
-  test("publish waits for check and native, and names all six native files exactly", () => {
-    expect(workflow.jobs.publish.needs).toEqual(expect.arrayContaining(["check", "native"]))
-    const command = runs(workflow.jobs.publish)
-    for (const name of nativeFiles) expect(command).toContain(name)
-    expect(command).toContain("./*.tgz conformance.json SHA256SUMS")
-    expect(command).not.toMatch(/native-files\/\*/)
+  test("writes no sums of its own: the reusable names the files by bare name and checks them", () => {
+    expect(runs(workflow.jobs?.native)).not.toMatch(/sha256(sum|256SUMS)/)
+    expect(runs(workflow.jobs?.attach)).not.toMatch(/sha256(sum|256SUMS)/)
   })
 
-  test("the old separate native workflow is gone", () => {
-    expect(existsSync(join(repo, ".github", "workflows", "native.yml"))).toBe(false)
-  })
-
-  test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
-    const write = findLine(/sha256sum\b.*> .*SHA256SUMS\)?$/)
-    expect(write, "release.yml writes no SHA256SUMS").toBeDefined()
-    expect(write!.line, "release.yml writes SHA256SUMS with a folder in each name").toBe("sha256sum ./*.tgz conformance.json > SHA256SUMS")
-    const check = findLine(/sha256sum -c SHA256SUMS\)?$/)
-    expect(check, "release.yml does not check SHA256SUMS").toBeDefined()
-    expect(check!.line, "release.yml checks SHA256SUMS outside the release folder").toBe('(cd "$RUNNER_TEMP/release" && sha256sum -c SHA256SUMS)')
-    expect(check!.at, "release.yml checks SHA256SUMS before it writes them").toBeGreaterThan(write!.at)
-
-    // The Release carries the tarball and the conformance report in the sums, and the native files beside them.
-    const tarball = `we-the-rebel-alliance-browse-plugin-${pkg.version}.tgz`
-    const directory = mkdtempSync(join(tmpdir(), "browse-release-sums-"))
-    const download = mkdtempSync(join(tmpdir(), "browse-release-download-"))
-    try {
-      const release = join(directory, "release")
-      mkdirSync(release)
-      writeFileSync(join(release, tarball), "the tarball")
-      writeFileSync(join(release, "conformance.json"), "{}\n")
-      for (const file of nativeFiles) writeFileSync(join(release, file), `the ${file}\n`)
-      execFileSync("bash", ["-c", `set -euo pipefail\ncd "$RUNNER_TEMP/release"\n${write!.line}\n${check!.line}`], {
-        cwd: directory,
-        env: { ...process.env, RUNNER_TEMP: directory },
-        stdio: "pipe",
-      })
-
-      const sums = readFileSync(join(release, "SHA256SUMS"), "utf8").trim().split("\n")
-      const names = sums.map((line) => line.split(/\s+/).slice(1).join(" "))
-      expect(names).toEqual([`./${tarball}`, "conformance.json"])
-      for (const name of names) expect(name).toMatch(/^(\.\/)?[^/]+$/)
-
-      for (const file of [...names.map((name) => name.replace(/^\.\//, "")), "SHA256SUMS", ...nativeFiles]) {
-        copyFileSync(join(release, file), join(download, file))
+  test("pins every organisation reusable workflow to the reviewed commit", () => {
+    for (const file of ["ci.yml", "docs.yml", "release.yml"]) {
+      const text = read(`.github/workflows/${file}`)
+      for (const match of text.matchAll(/uses:\s*we-the-rebel-alliance\/\.github\/\.github\/workflows\/[^\s@]+@(\S+)/g)) {
+        expect({ file, pin: match[1] }).toEqual({ file, pin: PIN })
       }
-      execFileSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: download, stdio: "pipe" })
-    } finally {
-      rmSync(directory, { recursive: true, force: true })
-      rmSync(download, { recursive: true, force: true })
     }
   })
 })
@@ -105,11 +92,11 @@ describe("the version to tag", () => {
   test("is the one the lock file, changelog, install lines, conformance fixture and native pin name", () => {
     const version = pkg.version
     const tag = `v${version}`
-    const changelog = readFileSync(join(repo, "CHANGELOG.md"), "utf8")
+    const changelog = read("CHANGELOG.md")
     expect(changelog).toMatch(new RegExp(`^## ${version.replace(/\./g, "\\.")} \\(`, "m"))
-    const lock = JSON.parse(readFileSync(join(repo, "package-lock.json"), "utf8"))
+    const lock = JSON.parse(read("package-lock.json"))
     expect({ root: lock.version, workspace: lock.packages[""].version }).toEqual({ root: version, workspace: version })
-    const native = JSON.parse(readFileSync(join(repo, "manifest", "native.json"), "utf8"))
+    const native = JSON.parse(read("manifest/native.json"))
     expect(native.tag).toBe(tag)
     const modules = Object.values(native.modules as Record<string, Record<string, { url: string }>>)
     const assets = [...modules.flatMap((platforms) => Object.values(platforms)), ...(native.licences as { url: string }[])]
@@ -118,8 +105,7 @@ describe("the version to tag", () => {
     const pins = pages.flatMap((page) => [...readFileSync(page, "utf8").matchAll(/browse-plugin#v\d+\.\d+\.\d+/g)].map((match) => match[0]))
     expect(pins.length).toBeGreaterThan(0)
     expect([...new Set(pins)]).toEqual([`browse-plugin#${tag}`])
-    const fixture = JSON.parse(readFileSync(join(repo, "fixtures", "conformance.json"), "utf8"))
+    const fixture = JSON.parse(read("fixtures/conformance.json"))
     expect(fixture.events.status.version).toBe(version)
-    expect(readFileSync(join(repo, ".github", "ISSUE_TEMPLATE", "bug.yml"), "utf8")).toContain(`placeholder: "${version}"`)
   })
 })

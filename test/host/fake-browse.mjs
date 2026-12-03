@@ -45,11 +45,14 @@ if (args[0] === "mcp") {
   process.stdin.setEncoding("utf8")
   process.stdin.on("data", (chunk) => {
     buffer += chunk
-    let index
-    while ((index = buffer.indexOf("\n")) !== -1) {
+    let index = buffer.indexOf("\n")
+    while (index !== -1) {
       const line = buffer.slice(0, index).trim()
       buffer = buffer.slice(index + 1)
-      if (!line) continue
+      if (!line) {
+        index = buffer.indexOf("\n")
+        continue
+      }
       let message
       try {
         message = JSON.parse(line)

@@ -1,6 +1,6 @@
 // The contract's `status` and browse's `report`: the short answer an app reads and the diagnostic answer the dialog
 // reads. Both are handler calls, so the tests drive the real handler and the real contract builder.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -13,6 +13,7 @@ import { buildReport } from "../../src/report-build.js"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const fixture = JSON.parse(readFileSync(join(root, "fixtures", "conformance.json"), "utf8")) as { events: { status: unknown } }
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }
 const host = hostOf(manifest as Manifest, "2.4.1")
 
 const BINARY_PROBLEM =
@@ -49,7 +50,7 @@ function ready(agents: readonly string[] = []): Report {
 const call = (unguardedAgents: () => Promise<UnguardedAgentsResult>) => ({ unguardedAgents }) as never
 
 describe("the status method", () => {
-  const handlers = (report: (agents: readonly string[], extra?: readonly string[]) => Promise<Report>) => createHandlers({ manifest: manifest as Manifest, version: "0.0.2", hostVersion: "2.4.1", report })
+  const handlers = (report: (agents: readonly string[], extra?: readonly string[]) => Promise<Report>) => createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.1", report })
 
   test("answers the contract's shape, and the fixture is what it answered", async () => {
     const status = await handlers(async (agents, extra) => noBinary(agents, extra)).status.run({}, call(async () => ({ ok: true, agents: [] })))
@@ -58,13 +59,13 @@ describe("the status method", () => {
 
   test("is ready with no next step when nothing is wrong, and lists no accounts", async () => {
     const status = (await handlers(async (agents) => ready(agents)).status.run({}, call(async () => ({ ok: true, agents: [] })))) as Record<string, unknown>
-    expect(status).toMatchObject({ name: "browse", version: "0.0.2", state: "ready", accounts: [], unguardedAgents: [], nextStep: null })
-    expect(status["host"]).toEqual({ version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] })
+    expect(status).toMatchObject({ name: "browse", version: pkg.version, state: "ready", accounts: [], unguardedAgents: [], nextStep: null })
+    expect(status.host).toEqual({ version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] })
   })
 
   test("names the agents that lack the generated rules", async () => {
     const status = (await handlers(async (agents) => ready(agents)).status.run({}, call(async () => ({ ok: true, agents: ["build", "plan"] })))) as Record<string, unknown>
-    expect(status["unguardedAgents"]).toEqual(["build", "plan"])
+    expect(status.unguardedAgents).toEqual(["build", "plan"])
   })
 
   test("turns an unreadable agent list into an error, never an empty success", async () => {
@@ -80,18 +81,18 @@ describe("the status method", () => {
       unguardedAgents: agents,
     })
     const status = (await handlers(withExtra).status.run({}, call(async () => ({ ok: false, error: "the host refused" })))) as Record<string, unknown>
-    expect(status["state"]).toBe("error")
-    expect(status["unguardedAgents"]).toEqual([])
-    expect(String(status["nextStep"])).toContain("UNAVAILABLE")
-    expect(String(status["nextStep"]).length).toBeLessThanOrEqual(200)
+    expect(status.state).toBe("error")
+    expect(status.unguardedAgents).toEqual([])
+    expect(String(status.nextStep)).toContain("UNAVAILABLE")
+    expect(String(status.nextStep).length).toBeLessThanOrEqual(200)
   })
 })
 
 describe("the report method", () => {
   test("answers the diagnostic report, with the agents its own call read", async () => {
-    const handlers = createHandlers({ manifest: manifest as Manifest, version: "0.0.2", hostVersion: "2.4.1", report: async (agents) => ready(agents) })
+    const handlers = createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.1", report: async (agents) => ready(agents) })
     const report = (await handlers.report.run({}, call(async () => ({ ok: true, agents: ["build"] })))) as Record<string, unknown>
-    expect(report).toMatchObject({ version: "0.0.2", state: "connected", mode: "real", unguardedAgents: ["build"] })
-    expect(report["access"]).toEqual({ run: 18, ask: 0, off: 0 })
+    expect(report).toMatchObject({ version: pkg.version, state: "connected", mode: "real", unguardedAgents: ["build"] })
+    expect(report.access).toEqual({ run: 18, ask: 0, off: 0 })
   })
 })

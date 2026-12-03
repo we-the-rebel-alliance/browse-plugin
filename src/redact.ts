@@ -16,6 +16,7 @@ const SECRETS: readonly [RegExp, string][] = [
 const REASON_LIMIT = 160
 
 /** C0 and C1 controls and DEL: a line break or escape sequence must not reach a terminal or the session. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: removing controls is the point.
 const CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g
 /** Bidi marks, embeddings, overrides and isolates: a name must not reorder the row it is shown in. */
 const BIDI = /[‎‏‪-‮⁦-⁩]/g

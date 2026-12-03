@@ -2,8 +2,9 @@ site_name: browse-plugin
 site_description: "Give an agent the person's own browser through the browse extension: their tabs, logins and 2FA"
 site_url: https://we-the-rebel-alliance.github.io/browse-plugin/
 repo_url: https://github.com/we-the-rebel-alliance/browse-plugin
-repo_name: we-the-rebel-alliance/browse-plugin
+repo_name: browse-plugin
 edit_uri: edit/master/docs/
+strict: true
 
 theme:
   name: material

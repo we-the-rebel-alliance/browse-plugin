@@ -1,6 +1,6 @@
 // The lock file resolves no cross-spawn inside GHSA-ghv9-86vm-4v8m (>=7.0.0 <7.1.0), and package.json keeps it out:
 // `@opencode/util` names cross-spawn 7.0.6 exactly, so an override is the only way past it without forking OpenCode.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

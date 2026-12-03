@@ -1,10 +1,10 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@we-the-rebel-alliance/browse-plugin",
-  "version": "0.0.2",
+  "version": "0.0.6",
   "private": true,
   "type": "module",
-  "description": "Give an agent the person's own browser through the browse extension: their tabs, logins and 2FA.",
+  "description": "Give an agent the person's own browser through the browse extension: their tabs, logins and 2FA",
   "keywords": [
     "opencode",
     "plugin-contract",
@@ -235,12 +235,13 @@
     "CHANGELOG.md"
   ],
   "scripts": {
+    "lint": "biome check .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "bun test ./test/unit",
+    "test": "vitest run",
     "test:host": "bun test ./test/host",
     "test:pack": "bun test ./test/pack",
     "test:managed": "bun test ./test/managed",
-    "check": "npm run bin:ensure && npm run typecheck && npm run bundle && npm run test && npm run test:pack && npm run test:skills && npm run test:parity && npx plugin-kit check && npm run docs:check",
+    "check": "npm run lint && npm run bin:ensure && npm run typecheck && npm run bundle && npm run test && npm run test:pack && npm run test:skills && npm run test:parity && npx plugin-kit check && npm run docs:check",
     "docs": "npx plugin-kit docs",
     "conformance": "npx plugin-kit conformance",
     "drift": "node scripts/check-browse-tools.mjs",
@@ -258,6 +259,7 @@
     "cross-spawn": "^7.1.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@opencode/client": "2.4.1",
     "@opencode/plugin": "2.4.1",
     "@opencode/sdk": "2.4.1",
@@ -265,10 +267,11 @@
     "@opentui/solid": "0.8.0",
     "@types/bun": "1.4.4",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "github:we-the-rebel-alliance/plugin-contract#v0.1.1",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1",
     "esbuild": "0.28.2",
     "solid-js": "1.9.17",
     "typescript": "5.9.3",
+    "vitest": "5.1.2",
     "yaml": "2.9.1"
   }
 }

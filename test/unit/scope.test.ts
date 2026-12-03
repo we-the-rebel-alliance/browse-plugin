@@ -1,7 +1,7 @@
 // The scope option's narrowing: the contract's access module owns the rules, and a pinned session only turns the tools
 // that could leave it off (and makes `execute` ask unless the session refuses input). The block goes after the
 // contract's rules so it narrows them, and never widens anything.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { rulesFor, type PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { manifest } from "../../src/manifest.js"

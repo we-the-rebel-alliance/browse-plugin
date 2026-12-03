@@ -1,7 +1,7 @@
 # Contributing
 
 Browse is one of the `we-the-rebel-alliance` plugins and follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md).
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md).
 Read [AGENTS.md](AGENTS.md) first; it says how the repository is laid out and what the rules are.
 
 ## Before a pull request
@@ -11,7 +11,7 @@ fresh `npm ci` needs no SSH key.
 
 ```sh
 npm ci --ignore-scripts
-npm run check          # fetches the pinned binary, then typecheck, bundle, unit, pack, skills/parity host, kit checks
+npm run check          # lint, fetches the pinned binary, then typecheck, bundle, unit (Vitest), pack, skills/parity host, kit checks
 npm run test:host      # the plugin in a real OpenCode 2.4.1 host (slow)
 ```
 
@@ -26,13 +26,12 @@ The 18 browser tools belong to the browse server. To classify a new one, add it 
 
 ## Releasing and native assets
 
-The release workflow publishes the package tarball, `conformance.json`, `SHA256SUMS`, the four
-`browse-<platform>.gz` files, `LICENSE.browse` and a tag-time `native.json`. Its `native` job runs
-`scripts/build-native.mjs` at the tag, then `scripts/verify-native.mjs` checks every asset against
-`manifest/native.json`: the committed size and SHA-256, and the decompressed executable's size and SHA-256. It attests
-the gzips and licence, and `publish` attaches all six native files by exact name; there is no owner upload. The
-`check` job runs `npm run check`, which starts with `bin:ensure`, so the pinned binary is present for the pack and host
-checks.
+A `native` job builds the four `browse-<platform>.gz` files with `scripts/build-native.mjs` at the tag before any Release
+exists, and `scripts/verify-native.mjs` checks every asset against `manifest/native.json`: the committed size and
+SHA-256, and the decompressed executable's size and SHA-256. It attests the gzips and licence. The organisation's
+reusable release workflow then creates the Release from the committed `dist/` with the package tarball,
+`conformance.json` and bare-name `SHA256SUMS`, and `attach` adds all six native files by exact name; there is no owner
+upload.
 
 ## A pull request
 

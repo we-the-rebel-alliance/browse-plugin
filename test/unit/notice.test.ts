@@ -1,7 +1,7 @@
 // The release tarball ships NOTICE next to bundles that inline third-party code. This test builds both entries with the
 // same externals as scripts/build.mjs, collects the packages that actually end up in the bundles (including packages
 // inlined by plugin-contract's bundled dist), and requires each one's verbatim licence text in NOTICE.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { build } from "esbuild"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
@@ -79,8 +79,8 @@ async function bundledPackages(): Promise<{ packages: string[]; code: string }> 
 }
 
 function heading(name: string, version: string, licence: string): RegExp {
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  return new RegExp(`^## ${escape(name)} ${escape(version)} \\(${escape(licence)}\\)`, "m")
+  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`^## ${literal(name)} ${literal(version)} \\(${literal(licence)}\\)`, "m")
 }
 
 describe("the bundled third-party notices", () => {

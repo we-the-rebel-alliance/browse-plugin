@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.6 (2026-12-02)
+
+- CI, the docs build and the Release call the organisation's reusable workflows, pinned to the reviewed commit, so
+  the repository carries one reviewed set of actions. The required `ci` check is a job of its own, and a `suite` job
+  runs the pack, skills and parity suites with Bun and the pinned binary.
+- The unit suite runs on Node through Vitest and `npm run lint` runs Biome, so the reusable CI's code gate needs
+  neither Bun nor the pinned binary.
+- The `plugin-contract` dependency resolves over HTTPS, so a fresh `npm ci` needs no SSH key.
+- The repository no longer copies the organisation's issue forms, pull request template or security policy; GitHub
+  serves them from `we-the-rebel-alliance/.github`.
+- The documentation site builds with `strict: true`, and the package description and the MkDocs repository name follow
+  the repository style.
+
 ## 0.0.2 (2026-12-01)
 
 - The plugin runs on plugin-contract 0.1.1, whose event envelope records the status read.

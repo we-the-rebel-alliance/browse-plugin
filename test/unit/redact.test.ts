@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { cut, oneLine, shortReason } from "../../src/redact.js"
 
 // The shapes are assembled at run time: the test's source says what each part is, and the secret detector that scans

@@ -55,7 +55,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.2
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.6
 opencode
 ```
 
@@ -89,7 +89,7 @@ or with `/browse-install` at any level (about 115 to 135 MB). Managed mode's Chr
 
 ## Development
 
-Node 24 and Bun 1.4.4, the Bun inside stock OpenCode 2.4.1.
+Node 24, and Bun 1.4.4 for the host suites, the Bun inside stock OpenCode 2.4.1.
 
 ```sh
 npm ci --ignore-scripts
@@ -97,9 +97,10 @@ npm run check
 npm run test:host
 ```
 
-`npm run check` fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit, pack, skills and
-parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts the plugin in a real OpenCode 2.4.1
-host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with a source change.
+`npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
+suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
+the plugin in a real OpenCode 2.4.1 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
+a source change.
 
 Build the documentation site the way CI does:
 
@@ -113,9 +114,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Release
 
-The lead cuts a tag with `npx plugin-kit release <version>` on a master commit that CI passed. The release workflow
-publishes the package tarball, the conformance report, `SHA256SUMS`, the four native `browse-<platform>.gz` files,
-`LICENSE.browse` and a tag-time `native.json` on
+The lead cuts a tag with `npx plugin-kit release <version>` on a master commit that CI passed. The organisation's
+reusable release workflow creates the Release from the committed `dist/` with the package tarball, the conformance
+report and bare-name `SHA256SUMS`; this repository's `native` and `attach` jobs add the four `browse-<platform>.gz`
+files, `LICENSE.browse` and a tag-time `native.json` on
 [GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The steps are in
 [release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
 

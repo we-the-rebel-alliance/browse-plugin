@@ -1,12 +1,14 @@
 # Testing
 
-The plugin has four local suites and one conformance gate. `npm run check` is the gate CI runs.
+The plugin has several local suites and one conformance gate. `npm run check` is the gate a person runs before a pull
+request, and the reusable CI runs the same steps.
 
 | Command | Covers |
 |---|---|
+| `npm run lint` | Biome over the source, tests and scripts. The extension's built files and the vendor licence are out of scope. |
 | `npm run typecheck` | TypeScript, with no emit. |
 | `npm run bundle` | esbuild writes the committed `dist/index.js` and `dist/tui.js`. |
-| `npm run test` | Unit tests: handlers, options, manifest, scope and the provider's pure parts. |
+| `npm run test` | Unit tests on Node through Vitest: handlers, options, manifest, scope and the provider's pure parts. |
 | `npm run test:pack` | The packed tarball and its files. |
 | `npm run test:skills` | Every `skills/*/SKILL.md` registers on the real 2.4.1 host. |
 | `npm run test:parity` | The 18 MCP tool names, both skills, five commands, status and report, every agent's rules and the local identity. |
@@ -24,9 +26,9 @@ npm run check
 npm run test:host
 ```
 
-`npm run check` starts with `bin:ensure`, so the pinned binary is present for the pack and host checks. It then runs the
-typecheck, the bundle, the unit suite, the pack test, the skills and parity host tests, `plugin-kit check` and
-`npm run docs:check`.
+`npm run check` starts with the lint and `bin:ensure`, so the pinned binary is present for the pack and host checks. It
+then runs the typecheck, the bundle, the unit suite on Vitest, the pack test, the skills and parity host tests,
+`plugin-kit check` and `npm run docs:check`.
 
 `npm run bundle` writes the committed `dist/`. A source change without a fresh bundle fails CI at
 `npm run bundle && git diff --exit-code -- dist`.
@@ -35,7 +37,8 @@ typecheck, the bundle, the unit suite, the pack test, the skills and parity host
 
 - `test/unit/codes.test.ts` keeps one code table in both directions: every code the source raises is declared, and every
   declared code is documented.
-- `test/unit/repository-style.test.ts` keeps the README's sections, the MkDocs site and the docs job that `ci` needs.
+- `test/unit/repository-style.test.ts` keeps the README's sections, the MkDocs site and the reusable CI and docs
+  workflows that `ci` needs.
 - The other unit tests cover the manifest, the options, the scope narrowing and the report builder.
 
 ## A new browser tool

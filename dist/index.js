@@ -20588,7 +20588,7 @@ var REPORT_SCHEMA = {
 };
 
 // src/version.ts
-var VERSION = "0.0.2";
+var VERSION = "0.0.6";
 
 // src/report-build.ts
 var NOTHING_TO_DO = "Nothing to do.";
@@ -20846,7 +20846,7 @@ function nextStep(input, live, scopeResult) {
   if (input.binary === void 0) return "Run /browse-install, then restart OpenCode.";
   if (input.binary.source === "option") return 'The binary is your own path option, not the packaged one; remove "path" to use the pinned release.';
   if (!input.binary.tested) return `The binary is not the pinned ${PINNED_VERSION}; update the plugin.`;
-  if (scopeResult?.changed) return scopeResult.action[0]?.toUpperCase() + scopeResult.action.slice(1) + ".";
+  if (scopeResult?.changed) return `${scopeResult.action[0]?.toUpperCase() + scopeResult.action.slice(1)}.`;
   const recording = recordingNextStep(input.recording);
   if (recording) return recording;
   if (input.managed?.state === "not_installed") return "Run /browse-install-browser to download and verify the pinned Chrome for Testing.";
@@ -21862,7 +21862,11 @@ async function applyScopeNarrowing(ctx, manifest2, options, report) {
     await ctx.agent.transform((editor) => {
       for (const agent of editor.list()) {
         const permissions = agent.permissions;
-        if (insertScopeRules(permissions, generated, additions)) editor.update(agent.id, (target) => void (target.permissions = permissions));
+        if (insertScopeRules(permissions, generated, additions)) {
+          editor.update(agent.id, (target) => {
+            target.permissions = permissions;
+          });
+        }
       }
     });
     report(void 0);

@@ -1,6 +1,6 @@
 // The repository reads to the repository style: the README's sections, the contract it states, an MkDocs site and the
 // docs job the required `ci` check needs. The rules live in principles/how-we-work/repository-style.md.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -8,6 +8,14 @@ import { parse } from "yaml"
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
+
+interface Job {
+  readonly uses?: string
+  readonly needs?: readonly string[] | string
+  readonly permissions?: Record<string, string>
+  readonly with?: Record<string, unknown>
+  readonly if?: string
+}
 
 const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
@@ -65,7 +73,7 @@ describe("the repository style", () => {
     const file = "docs/reference/contract.md"
     expect({ file, present: existsSync(join(ROOT, file)) }).toEqual({ file, present: true })
     const nav = (parse(read("mkdocs.yml")) as { readonly nav?: readonly Record<string, unknown>[] }).nav ?? []
-    const reference = nav.map((entry) => entry["Reference"]).find((value) => value !== undefined)
+    const reference = nav.map((entry) => entry.Reference).find((value) => value !== undefined)
     expect(reference).toContainEqual({ Contract: "reference/contract.md" })
     const sections = [...read(file).matchAll(/^##\s+(.+)$/gm)].map((match) => match[1]!.trim())
     expect(sections).toEqual(CONTRACT)
@@ -95,29 +103,49 @@ describe("the repository style", () => {
     expect(readme).toContain(`Chrome for Testing ${chromium.version}`)
   })
 
-  test("the docs site is present, on Material, and pinned", () => {
+  test("the docs site is present, on Material, strict, and pinned", () => {
     for (const file of ["mkdocs.yml", "docs/index.md", "docs/requirements.txt"]) expect({ file, present: existsSync(join(ROOT, file)) }).toEqual({ file, present: true })
-    expect(read("mkdocs.yml")).toContain("name: material")
+    const mkdocs = read("mkdocs.yml")
+    expect(mkdocs).toContain("name: material")
+    expect(mkdocs).toMatch(/^strict: true$/m)
+    expect(mkdocs).toMatch(/^repo_name: browse-plugin$/m)
     for (const line of read("docs/requirements.txt").split("\n").filter((item) => item.trim() !== "" && !item.startsWith("#"))) {
       expect({ line, pinned: line.includes("==") }).toEqual({ line, pinned: true })
     }
   })
 
-  test("the ci job needs a docs job that builds the site on boxd-public", () => {
-    const ci = read(".github/workflows/ci.yml")
-    expect(ci).toMatch(/docs:\s*\n(?:.*\n)*?\s*runs-on:\s*boxd-public/)
-    expect(ci).toContain("mkdocs build --strict")
-    expect(ci).toMatch(/needs:\s*\[docs\]/)
+  test("the ci workflow calls the reusable plugin CI, and the required check needs every job", () => {
+    const workflow = parse(read(".github/workflows/ci.yml")) as {
+      readonly on?: Record<string, unknown>
+      readonly concurrency?: { readonly group?: string; readonly "cancel-in-progress"?: string }
+      readonly jobs?: Record<string, Job>
+    }
+    const plugin = workflow.jobs?.plugin
+    expect(plugin?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266")
+    expect(plugin?.with).toMatchObject({ runner: "boxd-public", install: true })
+    expect(Object.keys(workflow.on ?? {})).toContain("merge_group")
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's expression, not JavaScript's.
+    expect(workflow.concurrency).toEqual({ group: "ci-${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": "${{ github.ref != 'refs/heads/master' }}" })
+    expect(workflow.jobs?.ci?.if).toBe("always()")
+    expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite"]))
   })
 
-  test("publishes the site only on a push to master", () => {
+  test("the docs workflow calls the reusable pages workflow on a push to master", () => {
     const workflow = parse(read(".github/workflows/docs.yml")) as {
       readonly on?: { readonly push?: { readonly branches?: readonly string[] } }
-      readonly jobs?: Record<string, { readonly needs?: string; readonly if?: string }>
+      readonly jobs?: Record<string, Job>
     }
     expect(workflow.on?.push?.branches).toContain("master")
-    expect(workflow.jobs?.["build"]?.if).toBeUndefined()
-    expect(workflow.jobs?.["deploy"]?.needs).toBe("build")
-    expect(workflow.jobs?.["deploy"]?.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
+    const pages = workflow.jobs?.pages
+    expect(pages?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266")
+    expect(pages?.with).toMatchObject({ runner: "boxd-public" })
+    expect(pages?.permissions).toMatchObject({ pages: "write", "id-token": "write" })
+  })
+
+  test("the organisation's defaults live in we-the-rebel-alliance/.github, not here", () => {
+    for (const file of [".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/feature.yml", ".github/PULL_REQUEST_TEMPLATE.md", "SECURITY.md"]) {
+      expect({ file, present: existsSync(join(ROOT, file)) }).toEqual({ file, present: false })
+    }
+    expect(existsSync(join(ROOT, ".github/CODEOWNERS"))).toBe(true)
   })
 })

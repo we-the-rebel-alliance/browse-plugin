@@ -1,6 +1,6 @@
 // The release build's rules (scripts/build-native.mjs): a file is kept only at the pinned size and SHA-256, and the
 // download retries the transient answers the release service gives a runner, but never a wrong body.
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "vitest"
 import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { createServer, type Server } from "node:http"

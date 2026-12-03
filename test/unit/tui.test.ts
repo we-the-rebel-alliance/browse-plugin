@@ -1,6 +1,6 @@
 // The status dialog: it reads the `report` method over the contract's one RPC id, prints the report without its
 // heading, and stops its listeners when the dialog closes.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { hostOf } from "../../src/report.js"
 import { buildReport } from "../../src/report-build.js"
 import { manifest } from "../../src/manifest.js"
@@ -36,7 +36,7 @@ describe("viewMessage", () => {
 describe("the dialog's open and close path", () => {
   test("opens one alert, reads report, and stops its listeners when the dialog closes", async () => {
     let listeners = 0
-    let alerts = 0
+    const alerts = 0
     let resolveAlert: (() => void) | undefined
     const commands: { id: string; run: () => void }[] = []
     const received: { method?: string } = {}
@@ -62,12 +62,12 @@ describe("the dialog's open and close path", () => {
     const close = setupView(context as never)
     const open = commands.find((command) => command.id === "browse.status")!
     open.run()
-    await Bun.sleep(10)
+    await new Promise((resolve) => setTimeout(resolve, 10))
     expect(alerts).toBe(0)
     expect(received.method).toBe("browse.report")
     expect(listeners).toBeGreaterThan(0)
     resolveAlert?.()
-    await Bun.sleep(10)
+    await new Promise((resolve) => setTimeout(resolve, 10))
     expect(listeners).toBe(0)
     close()
   })

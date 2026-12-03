@@ -1,4 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { cleanup, attempt, effect, modelReady, modelSession, modelTurn, session, startHost, until } from "./harness.js"
 import { NEW_TOOL, REAL_TOOLS } from "./fake-browse.js"
 import { PINNED_VERSION } from "../../src/constants.js"
@@ -6,6 +9,9 @@ import { resolveBinary } from "../../src/provider/binary.js"
 import { pinnedBinary } from "../support/pinned.js"
 import { relayVersion, stopRelaySafely } from "../../src/provider/relay.js"
 import { assertNoRelayLeft, relayPidsForHome } from "../support/relays.js"
+
+const repo = fileURLToPath(new URL("../../", import.meta.url))
+const pkg = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")) as { version: string }
 
 // Each test starts a real host on a stock server; a busy machine needs more than Bun's default 5 s.
 setDefaultTimeout(120_000)
@@ -89,12 +95,12 @@ describe("the contract's doors", () => {
       const status = await host.call("status", {})
       expect(status.ok).toBe(true)
       if (status.ok) {
-        expect(status.output).toMatchObject({ name: "browse", version: "0.0.2", accounts: [], state: "ready" })
+        expect(status.output).toMatchObject({ name: "browse", version: pkg.version, accounts: [], state: "ready" })
         expect(typeof (status.output as { nextStep?: unknown }).nextStep).toBe("string")
       }
       const report = await host.call("report", {})
       expect(report.ok).toBe(true)
-      if (report.ok) expect(report.output).toMatchObject({ version: "0.0.2", mode: "real", unguardedAgents: [] })
+      if (report.ok) expect(report.output).toMatchObject({ version: pkg.version, mode: "real", unguardedAgents: [] })
       // The manifest declares every method `accounts: none`. The RPC envelope validates the input against the method's
       // schema before the register sees it, so an account field is refused as `rpc.invalid_input`; the register's own
       // refusal for the same field is `INPUT_INVALID`. Either way the call does not run.

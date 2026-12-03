@@ -1,6 +1,6 @@
 // The plugin options: every option is optional, the defaults are narrow, and a bad value becomes a status problem
 // instead of throwing the plugin away.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { parseOptions } from "../../src/options.js"
 
 const optionsOf = (raw: unknown) => {

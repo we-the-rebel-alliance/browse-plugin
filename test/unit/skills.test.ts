@@ -1,6 +1,6 @@
 // The shipped skills are read from every directory under the package's `skills/` folder; their frontmatter is parsed
 // as YAML, so a folded or literal description registers as its text, never as the `>` or `|` marker.
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "vitest"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"

@@ -33,7 +33,7 @@ A `v*` tag publishes one GitHub Release, with these files:
 | `LICENSE.browse` | the browse executable's licence | the vendor's MIT text |
 | `native.json` | the tag's native inventory: each module's file, URL, size and SHA-256, and its executable's size and SHA-256 | schema 1 |
 
-The tarball's `dist/` is committed and rebuilt from the tag's sources; the release fails when the two differ.
+The tarball's `dist/` is committed; CI fails when it is not the bundle the sources make, and the reusable release publishes it as it is.
 
 ## Consumes
 
