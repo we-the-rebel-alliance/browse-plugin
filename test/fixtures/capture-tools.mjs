@@ -2,6 +2,10 @@
 //   node test/fixtures/capture-tools.mjs [binary] [out.json]
 // Runs with a fresh HOME, XDG_* and TMPDIR under the system's /tmp, no installer, no pairing, no extension, and the
 // update check off; the server only answers JSON-RPC on stdio. Kills only the child it started.
+//
+// The plugin pins browse's plain surface (`OPENCODE_BROWSER_TOOLS=plain`, the tools an OpenCode agent composes in Code
+// Mode), which is what it classifies in `capabilities.methods`. The capture sets the same switch the plugin's MCP entry
+// sets, so the fixture and the manifest name one surface whatever the client calls itself.
 import { spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -27,7 +31,7 @@ const child = spawn(binary, ["mcp"], {
     XDG_CACHE_HOME: join(home, ".cache"),
     TMPDIR: join(home, "tmp"),
     OPENCODE_BROWSER_PORT: String(relayPort),
-    OPENCODE_BROWSER_MCP_DIRECT: "1",
+    OPENCODE_BROWSER_TOOLS: "plain",
     OPENCODE_BROWSER_UPDATE_CHECK: "0",
     OPENCODE_BROWSER_AUTO_UPDATE: "off",
   },
@@ -67,7 +71,7 @@ const waitFor = (id, timeoutMs = 30_000) =>
   })
 
 try {
-  request(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "browse-plugin-capture", version: "0.0.0" } })
+  request(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "opencode", version: "2.4.1" } })
   const init = await waitFor(1)
   send({ jsonrpc: "2.0", method: "notifications/initialized" })
   request(2, "tools/list", {})
@@ -76,6 +80,7 @@ try {
   const fixture = {
     server: "browse",
     binary: "browse",
+    surface: "plain",
     listedAt: new Date().toISOString(),
     protocolVersion: init.result.protocolVersion,
     serverInfo: init.result.serverInfo,

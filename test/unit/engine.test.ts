@@ -18,9 +18,9 @@ describe("platform mapping", () => {
 
 describe("version", () => {
   test("reads a bare or prefixed version and ignores a suffix", () => {
-    expect(parseVersion("0.0.14")).toBe("0.0.14")
-    expect(parseVersion("browse 0.0.14\n")).toBe("0.0.14")
-    expect(parseVersion("0.0.15-dev.3")).toBe("0.0.15")
+    expect(parseVersion("0.1.4")).toBe("0.1.4")
+    expect(parseVersion("browse 0.1.4\n")).toBe("0.1.4")
+    expect(parseVersion("0.1.5-dev.3")).toBe("0.1.5")
     expect(parseVersion("no version")).toBeUndefined()
   })
 })
@@ -34,35 +34,42 @@ describe("JSON from the CLI", () => {
   })
 
   test("parses the status envelope defensively", () => {
+    // browse 0.1.5's own answer: the relay, the extension, the tabs, and the CLI's setup.
     expect(
       parseStatus({
-        relay: { running: true, version: "0.0.14", stale: false },
-        extension: { connected: true, pairingState: "paired", protocolCompatible: true },
-        sessions: [{ id: "opencode", readOnly: true, allowedOrigins: ["github.com"] }],
-        update: { latest: "0.0.15" },
+        connected: true,
+        pairingState: "connected",
+        nextStep: null,
+        relay: { version: "0.1.5", endpoint: "http://127.0.0.1:19988", instanceId: "i", startedAt: "now", pid: 42 },
+        extension: { connected: true, pairingState: "connected", version: "0.1.5", protocolCompatible: true, nextStep: null, browsers: [] },
+        tabs: [],
+        autoUpdate: { mode: "on", effective: "off", version: "0.1.5" },
+        setup: { installed: false, version: "0.1.5", executable: "/opt/browse", agents: [] },
       }),
     ).toEqual({
-      relay: { running: true, version: "0.0.14", stale: false },
-      extension: { connected: true, version: null, pairingState: "paired", protocolCompatible: true, nextStep: null },
-      sessions: [{ id: "opencode", readOnly: true, allowedOrigins: ["github.com"] }],
-      autoUpdate: null,
-      updateAvailable: "0.0.15",
+      relay: { running: true, version: "0.1.5", stale: false },
+      extension: { connected: true, version: "0.1.5", pairingState: "connected", protocolCompatible: true, nextStep: null },
+      autoUpdate: "off",
+      updateAvailable: null,
       relayError: null,
     })
-    expect(parseStatus({ relay: "nope", extension: null, sessions: [1, null, {}] })).toEqual({
+    // A relay that is not running is its own answer: the CLI names its endpoint, and no extension answers.
+    expect(parseStatus({ relay: { running: false, endpoint: "http://127.0.0.1:19988" } })).toEqual({
       relay: { running: false, version: null, stale: false },
       extension: { connected: false, version: null, pairingState: null, protocolCompatible: null, nextStep: null },
-      sessions: [],
       autoUpdate: null,
       updateAvailable: null,
       relayError: null,
     })
     expect(parseStatus("x")).toBeUndefined()
-    // DR-15: autoUpdate is an object, and a relay error is carried.
-    const object = parseStatus({ relay: { running: true }, extension: null, sessions: [], autoUpdate: { mode: "notify", effective: "notify" } })
-    expect(object?.autoUpdate).toBe("notify")
-    const broken = parseStatus({ relay: { running: false, error: "the relay panicked" }, extension: null, sessions: [] })
-    expect(broken?.relayError).toBe("the relay panicked")
+    // The relay runs another build than the CLI that answers: stale, not the pinned relay.
+    expect(parseStatus({ relay: { version: "0.1.4" }, setup: { version: "0.1.5" } })?.relay.stale).toBe(true)
+    // A newer release the update check found is named; the running one is not.
+    expect(parseStatus({ relay: {}, setup: { version: "0.1.5" }, autoUpdate: { effective: "on", latest: "0.2.0" } })?.updateAvailable).toBe("0.2.0")
+    expect(parseStatus({ relay: {}, setup: { version: "0.1.5" }, autoUpdate: { effective: "on", latest: "0.1.5" } })?.updateAvailable).toBeNull()
+    // A relay that panicked says so, and the extension's own next step is carried.
+    expect(parseStatus({ relay: { error: "the relay panicked" } })?.relayError).toBe("the relay panicked")
+    expect(parseStatus({ pairingState: "not-seen", nextStep: "Add the extension." })?.extension.nextStep).toBe("Add the extension.")
     expect(parseStatus(null)).toBeUndefined()
   })
 })
@@ -79,7 +86,7 @@ describe("resolution", () => {
     const cacheRoot = join(root, "cache")
     mkdirSync(join(root, "manifest"), { recursive: true })
     writeFileSync(join(root, "manifest", "browse.json"), JSON.stringify({
-      version: "0.0.15",
+      version: "0.1.5",
       upstream: "https://github.com/anomalyco/browse",
       licence: "MIT",
       targets: { [key]: { target: "test", sha256: options.pinned ?? sha(binary), bytes: Buffer.byteLength(binary) } },
@@ -119,7 +126,7 @@ describe("resolution", () => {
     const r = release("binary")
     place(r.cached, "binary")
     const info = await resolveBinary({ packageRoot: r.root, cacheRoot: r.cacheRoot })
-    expect(info).toMatchObject({ source: "package", version: "0.0.15", verified: true, pinned: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
+    expect(info).toMatchObject({ source: "package", version: "0.1.5", verified: true, pinned: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
   })
 
   test("a cached binary that is not the pinned bytes is never run: without permission it is refused, and the file stays", async () => {

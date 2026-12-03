@@ -1,4 +1,4 @@
-# Access
+# Access and tabs
 
 `access` is the ceiling for every browse tool: `all` (the default), `ask-changes` or `read-only`.
 
@@ -8,27 +8,37 @@
 | `ask-changes` | runs | asks first |
 | `read-only` | runs | off |
 
-The plugin's own methods follow the same table. `status` and `report` are reads. The browse server's 18 tools are
+The plugin's own methods follow the same table. `status` and `report` are reads. The browse server's plain tools are
 classified in the manifest:
 
 | Class | Tools |
 |---|---|
-| `read` | `status`, `session_list`, `secrets_list`, `secrets_status` |
-| `write` | `session_new`, `session_use`, `session_adopt`, `settings` |
-| `delete` | `tabs_cleanup`, `session_reset`, `session_delete` |
-| `export` | `network`, `recording`, `flight_recorder` |
-| `admin` | `execute`, `secrets_run`, `secrets_refresh` |
-| `share` | `session_allowlist` |
+| `read` | `status`, `snapshot`, `wait_for`, `console` |
+| `write` | `handoff`, `settings`, `navigate`, `click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`, `dialog`, `upload`, `emulate`, `webmcp` |
+| `delete` | `tabs` |
+| `export` | `demonstrate`, `screenshot`, `screenshot_diff`, `network`, `recording` |
+| `admin` | `eval` |
 
-So `ask-changes` asks before each non-read call, and `read-only` turns those calls off. An agent's own rules and the
-person's rules still win. A tool the server adds later is not in this manifest until the plugin's next release; it
-follows the agent's own rules.
+`eval` is admin because it runs arbitrary JavaScript in the person's page, with their session; `tabs` is delete because
+it closes agent tabs. `demonstrate` is export because it returns the steps of a flow the person showed in their tab, and
+those steps are page content leaving for the agent. So `ask-changes` asks before each non-read call, and `read-only`
+turns those calls off. An agent's own rules and the person's rules still win. A tool the server adds later is not in this
+manifest until the plugin's next release; it follows the agent's own rules.
 
 The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
 plugin never patches it behind the person's back.
 
-## With a pinned session
+## One tab at a time
 
-When `scope` is set, `src/scope.ts` narrows the rules further: `session_new`, `session_use`, `session_adopt`,
-`session_delete` and `session_allowlist` are denied, and `execute` asks unless the session is read-only. See
-[sessions and scope](../guides/sessions.md).
+browse 0.1.5 has no sessions: a tab is the handle, and every tool takes `tab`. `navigate` without a `tab` opens a new
+background tab and returns its id; `tabs` lists every agent tab and every tab the person lent. A tab can carry its own
+limits when it is opened:
+
+- `allowedOrigins` limits the hosts or origins the tab may load. Navigations elsewhere are refused or sent back to
+  `about:blank`, and popups inherit the list.
+- `readOnly` refuses input and later navigation in the tab, though `eval` and `webmcp` still run page JavaScript, so it
+  is not a data boundary.
+- `group` labels the tab (and its popups) so a whole task can be listed or closed at once.
+
+The plugin does not pin these for you: they are arguments on the call that opens the tab, so the agent and the person
+choose them per task, and the manifest's `access` level decides whether the call runs, asks or is off.

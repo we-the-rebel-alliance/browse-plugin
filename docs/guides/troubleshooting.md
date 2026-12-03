@@ -1,7 +1,7 @@
 # Troubleshooting
 
-Start with `/browse-status`. It shows the binary, relay, extension, scope and the one next step. `/browse-doctor` runs
-the vendor doctor, repairs the pinned session and prints the pairing command.
+Start with `/browse-status`. It shows the binary, relay, extension and the one next step. `/browse-doctor` reads the
+same state and prints what to do next; it never runs a vendor command, because browse 0.1.5 removed `browse doctor`.
 
 ## The binary is missing or unverified
 
@@ -16,7 +16,8 @@ prints. An extension that is out of date says so in `status`.
 ## A browse MCP entry conflicts
 
 If `mcp.servers.browse` in your config is not this plugin's command, its tools are denied. Remove or rename the entry,
-then restart OpenCode. An older `opencode-browser` entry is denied for the same reason.
+then restart OpenCode. An older `opencode-browser` entry is denied for the same reason. The plugin registers the server
+with `OPENCODE_BROWSER_TOOLS=plain`, browse's plain browser tools, so the tools it classifies are the ones that run.
 
 ## Managed mode will not start
 

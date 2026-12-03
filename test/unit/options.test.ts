@@ -28,11 +28,10 @@ describe("the plugin's own options", () => {
     })
   })
 
-  test("reads a scope with a session, an allowlist and read-only", () => {
-    expect(optionsOf({ scope: { session: "task-1", allowedOrigins: ["GitHub.com", "https://app.example.com"], readOnly: true } })).toMatchObject({
-      scope: { session: "task-1", allowedOrigins: ["github.com", "https://app.example.com"], readOnly: true },
-    })
-    expect(optionsOf({ scope: {} })).toMatchObject({ scope: { session: "opencode", allowedOrigins: [], readOnly: false } })
+  test("has no scope: browse 0.1.5 has no sessions to pin", () => {
+    // The option named a browse session, and 0.1.5 removed them. A config that still carries one is a bad option,
+    // so it is reported rather than silently ignored.
+    expect(parseOptions({ scope: { session: "task-1" } }).ok).toBe(false)
   })
 
   test("reads the three access levels", () => {
@@ -56,11 +55,7 @@ describe("a bad option", () => {
       { allowUntestedHost: 1 },
       { access: "everything" },
       { path: "" },
-      { scope: { session: "Bad Name" } },
-      { scope: { allowedOrigins: [""] } },
-      { scope: { readOnly: "no" } },
-      { scope: { nope: true } },
-      { scope: [] },
+      { scope: { session: "task-1" } },
       "options",
     ]) {
       const text = problem(raw)

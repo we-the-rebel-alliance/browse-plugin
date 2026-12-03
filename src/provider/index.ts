@@ -1,15 +1,14 @@
-// The browse provider: the pinned binary, the MCP server it serves, the managed browser, the pinned session and the
-// live reads status and the doctor use. Everything here talks to browse, Chromium or the host's public APIs; the
-// contract's doors are wired by `register` in ../index.ts.
+// The browse provider: the pinned binary, the MCP server it serves, the managed browser and the live reads status and
+// the doctor use. Everything here talks to browse, Chromium or the host's public APIs; the contract's doors are wired by
+// `register` in ../index.ts.
 import type { Plugin } from "@opencode/plugin"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { errorText, isPluginCode } from "../constants.js"
-import type { Options, ParseResult, ScopeOptions } from "../options.js"
+import type { Options, ParseResult } from "../options.js"
 import { packageRoot } from "../package.js"
 import { hostOf, type HostCheck, type Report } from "../report.js"
 import { buildReport, readReport } from "../report-build.js"
-import { shortReason } from "../redact.js"
-import { ensureScope, probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe, type ScopeResult } from "./binary.js"
+import { probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe } from "./binary.js"
 import { ManagedBrowser } from "./managed.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
 import { registerServer, serverCommand, serverEnvironment, type ServerSource } from "./server.js"
@@ -31,13 +30,11 @@ export interface BrowseProvider {
   readonly options: Options | undefined
   readonly host: HostCheck
   readonly binary: BinaryInfo | undefined
-  readonly scope: ScopeOptions | undefined
   readonly managed: ManagedBrowser | undefined
   readonly recording: RecordingReadiness | undefined
   /** The diagnostic report, with the agents the caller read from its own call. */
   readonly report: (unguardedAgents: readonly string[], extraProblems?: readonly string[]) => Promise<Report>
   readonly live: (force?: boolean) => Promise<{ status?: BrowseStatus; reason?: string }>
-  readonly applyScope: (force: boolean) => Promise<ScopeResult | undefined>
   readonly problems: () => readonly string[]
   /** Records a problem found after setup, such as a transform that failed; status reports it. */
   readonly note: (problem: string | undefined) => void
@@ -61,8 +58,6 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   let binary: BinaryInfo | undefined
   let binaryProblem: string | undefined
   let source: ServerSource | undefined
-  let scopeResult: ScopeResult | undefined
-  let scopeProblem: string | undefined
   let managed: ManagedBrowser | undefined
   let probe: Probe | null = null
   let recording: RecordingReadiness | undefined
@@ -72,26 +67,6 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     if (binary === undefined) throw new Error("the browse binary is not resolved")
     binary = verifyBinaryNow(binary, options?.verifyBinary !== false)
     return binary
-  }
-
-  /** Creates or repairs the pinned session; the doctor calls it with `force` after a repair. */
-  const applyScope = async (force: boolean): Promise<ScopeResult | undefined> => {
-    if (binary === undefined || options?.scope === undefined) return undefined
-    if (!force && scopeResult !== undefined) return scopeResult
-    try {
-      verifyBinary()
-      scopeResult = await ensureScope(binary.path, options.scope)
-      scopeProblem = undefined
-      problems.delete("scope")
-      return scopeResult
-    } catch (error) {
-      const caught = (error as { code?: unknown }).code
-      const code = isPluginCode(caught) ? caught : "SCOPE_UNREACHABLE"
-      const reason = shortReason((error as Error).message.replace(/^[A-Z_]+: /, "").split(" Next step: ")[0] ?? "") ?? "the pinned session could not be prepared"
-      scopeProblem = errorText(code, reason, (error as { nextStep?: string }).nextStep ?? "Run /browse-doctor.")
-      problems.set("scope", scopeProblem)
-      throw error
-    }
   }
 
   if (options !== undefined) {
@@ -113,14 +88,12 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
 
     await registerServer(
       ctx.mcp,
-      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(options) },
+      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment() },
       (next, problem) => {
         source = next
         report("server")(problem)
       },
     )
-
-    if (binary !== undefined && options.scope !== undefined) await applyScope(false).catch(() => undefined)
 
     // Managed mode: a separate Chromium and profile, started in the background and stopped on dispose.
     if (binary !== undefined && options.browser === "managed") {
@@ -150,7 +123,6 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
         mode: options?.browser ?? "real",
         ...(binaryProblem ? { binaryProblem } : {}),
         ...(source ? { source } : {}),
-        ...(scopeProblem ? { scopeProblem } : {}),
         problems: all,
         ...(recording ? { recording } : {}),
         unguardedAgents,
@@ -164,8 +136,6 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       binary,
       ...(source ? { source } : {}),
       probe,
-      ...(options?.scope ? { scope: { session: options.scope.session, readOnly: options.scope.readOnly, allowedOrigins: options.scope.allowedOrigins, matches: false } } : {}),
-      ...(scopeProblem ? { scopeProblem } : {}),
       problems: all,
       ...(recording ? { recording } : {}),
       unguardedAgents,
@@ -178,12 +148,10 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     options,
     host,
     binary,
-    scope: options?.scope,
     managed,
     recording,
     report: reportOf,
     live: (force = false) => live(force),
-    applyScope,
     problems: () => [...problems.values(), ...late],
     note: (problem) => void (problem !== undefined && late.push(problem)),
     async dispose() {

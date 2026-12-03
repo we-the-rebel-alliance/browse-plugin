@@ -100,7 +100,6 @@ nav:
   - Guides:
       - The person's browser: guides/real-browser.md
       - Managed browser: guides/managed-browser.md
-      - Sessions and scope: guides/sessions.md
       - Captures and recording: guides/recording.md
       - Troubleshooting: guides/troubleshooting.md
   - Reference:

@@ -17449,9 +17449,9 @@ function accountsOf(manifest2, options = {}) {
   if (declared2.via === "local" && entries.some(([alias]) => alias !== DEFAULT_ALIAS)) {
     problems.push("options.accounts: a local plugin has one account, named default");
   }
-  const profiles2 = [];
+  const profiles = [];
   if (entries.length === 0) {
-    profiles2.push({ alias: DEFAULT_ALIAS, ...declared2.via === "local" ? { identity: localIdentity() } : {} });
+    profiles.push({ alias: DEFAULT_ALIAS, ...declared2.via === "local" ? { identity: localIdentity() } : {} });
   } else {
     const schema = profileSchema(manifest2);
     for (const [alias, value] of entries) {
@@ -17465,10 +17465,10 @@ function accountsOf(manifest2, options = {}) {
         continue;
       }
       problems.push(...profileProblems(schema, value, alias));
-      profiles2.push({ alias, profile: value, ...declared2.via === "local" ? { identity: localIdentity() } : {} });
+      profiles.push({ alias, profile: value, ...declared2.via === "local" ? { identity: localIdentity() } : {} });
     }
   }
-  return problems.length === 0 ? { ok: true, value: { plugin: manifest2.plugin.name, mechanism: declared2.via, accounts: profiles2 } } : { ok: false, problems };
+  return problems.length === 0 ? { ok: true, value: { plugin: manifest2.plugin.name, mechanism: declared2.via, accounts: profiles } } : { ok: false, problems };
 }
 function resolveAccount(accounts, input = {}) {
   const aliases = accounts.map((account) => account.alias);
@@ -19002,7 +19002,7 @@ function planStore(options = {}) {
     const at = now();
     for (const [id, plan] of plans) if (plan.expires <= at) plans.delete(id);
   };
-  const same2 = (plan, reservation) => plan.reserved === reservation.token && !plan.used;
+  const same = (plan, reservation) => plan.reserved === reservation.token && !plan.used;
   return {
     record(answer, account, method) {
       prune();
@@ -19036,7 +19036,7 @@ function planStore(options = {}) {
     },
     release(reservation) {
       const plan = plans.get(reservation.planId);
-      if (plan !== void 0 && same2(plan, reservation)) plan.reserved = void 0;
+      if (plan !== void 0 && same(plan, reservation)) plan.reserved = void 0;
     },
     consume(reservation) {
       const plan = plans.get(reservation.planId);
@@ -19706,21 +19706,17 @@ function assertHost(context, manifest2) {
 
 // src/constants.ts
 var SERVER_NAME = "browse";
-var PINNED_VERSION = "0.0.15";
-var DEFAULT_SCOPE_SESSION = "opencode";
+var PINNED_VERSION = "0.1.5";
 var PLUGIN_CODES = [
   "SERVER_NOT_REGISTERED",
   "SERVER_LEGACY",
   "BINARY_MISSING",
   "BINARY_UNVERIFIED",
   "UNSUPPORTED_PLATFORM",
-  "SCOPE_LOST",
-  "SCOPE_UNREACHABLE",
   "RELAY_FAILED",
   "RELAY_NOT_OURS",
   "RELAY_STOP_FAILED",
   "STATUS_UNAVAILABLE",
-  "DOCTOR_FAILED",
   "NOT_INSTALLED",
   "CHROMIUM_MISSING",
   "CHROMIUM_INVALID",
@@ -20161,26 +20157,23 @@ var bool = (value) => typeof value === "boolean" ? value : null;
 function parseStatus(raw) {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return void 0;
   const value = raw;
-  const relay = value.relay !== null && typeof value.relay === "object" ? value.relay : {};
-  const extension = value.extension !== null && typeof value.extension === "object" ? value.extension : {};
-  const sessions = Array.isArray(value.sessions) ? value.sessions : [];
-  const update = value.update !== null && typeof value.update === "object" ? value.update : void 0;
+  const relay = value.relay !== null && typeof value.relay === "object" ? value.relay : void 0;
+  const setup = value.setup !== null && typeof value.setup === "object" ? value.setup : void 0;
+  const extension = value.extension !== null && typeof value.extension === "object" ? value.extension : void 0;
+  const autoUpdate = value.autoUpdate !== null && typeof value.autoUpdate === "object" ? value.autoUpdate : void 0;
+  const relayVersion2 = text4(relay?.version);
+  const cliVersion = text4(setup?.version);
   return {
-    relay: { running: bool(relay.running) === true, version: text4(relay.version), stale: bool(relay.stale) === true },
+    // 0.1.5 answers a running relay with its version, and a stopped one with `running: false` and its endpoint. The
+    // version is the reliable signal: a stopped relay has none.
+    relay: { running: relayVersion2 !== null, version: relayVersion2, stale: relayVersion2 !== null && cliVersion !== null && relayVersion2 !== cliVersion },
     extension: {
-      connected: bool(extension.connected) === true,
-      version: text4(extension.version),
-      pairingState: text4(extension.pairingState),
-      protocolCompatible: bool(extension.protocolCompatible),
-      nextStep: text4(extension.nextStep)
+      connected: bool(extension?.connected) === true,
+      version: text4(extension?.version),
+      pairingState: text4(value.pairingState) ?? text4(extension?.pairingState),
+      protocolCompatible: bool(extension?.protocolCompatible),
+      nextStep: text4(extension?.nextStep) ?? text4(value.nextStep)
     },
-    sessions: sessions.flatMap((entry) => {
-      if (entry === null || typeof entry !== "object") return [];
-      const session = entry;
-      const id = text4(session.id);
-      if (id === null) return [];
-      return [{ id, readOnly: bool(session.readOnly) === true, allowedOrigins: Array.isArray(session.allowedOrigins) ? session.allowedOrigins.filter((origin) => typeof origin === "string") : [] }];
-    }),
     autoUpdate: (() => {
       const setting = value.autoUpdate;
       if (typeof setting === "string") return setting;
@@ -20190,8 +20183,11 @@ function parseStatus(raw) {
       }
       return null;
     })(),
-    updateAvailable: update ? text4(update.latest) ?? text4(update.version) : null,
-    relayError: text4(relay.error)
+    updateAvailable: (() => {
+      const latest = text4(autoUpdate?.latest);
+      return latest !== null && latest !== cliVersion ? latest : null;
+    })(),
+    relayError: text4(relay?.error)
   };
 }
 async function readStatus(bin, timeoutMs = 1e4) {
@@ -20201,47 +20197,6 @@ async function readStatus(bin, timeoutMs = 1e4) {
   if (raw === void 0) return { reason: result.stderr.trim() || "the status command printed nothing" };
   const status = parseStatus(raw);
   return status ? { status } : { reason: "the status answer had an unexpected shape" };
-}
-async function ensureScope(bin, scope2, timeoutMs = 2e4) {
-  const listed = await runBinary(bin, ["session", "list", "--json"], { timeoutMs });
-  const parsed = parseJsonOutput(listed.stdout);
-  if (parsed === void 0) {
-    throw browseError("SCOPE_UNREACHABLE", `browse could not list sessions${listed.stderr.trim() ? ` (${listed.stderr.trim().split("\n")[0]})` : ""}.`, "Open the browser, make sure browse is paired, then run /browse-doctor.");
-  }
-  const sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
-  const existing = sessions.find((entry) => typeof entry === "object" && entry !== null && entry.id === scope2.session);
-  const origins = [...scope2.allowedOrigins];
-  const sameOrigins = existing !== void 0 && JSON.stringify([...existing.allowedOrigins ?? []].sort()) === JSON.stringify([...origins].sort());
-  const sameReadOnly = existing !== void 0 && existing.readOnly === true === scope2.readOnly;
-  if (existing === void 0) {
-    const args = ["session", "new", scope2.session];
-    if (scope2.readOnly) args.push("--read-only");
-    for (const origin of origins) args.push("--allow-origin", origin);
-    const created = await runBinary(bin, args, { timeoutMs });
-    if (created.code !== 0) throw scopeFailure("create", created.stderr);
-    return { changed: true, action: `created session ${scope2.session}` };
-  }
-  if (!sameReadOnly) {
-    const deleted = await runBinary(bin, ["session", "delete", scope2.session], { timeoutMs });
-    if (deleted.code !== 0) throw scopeFailure("recreate", deleted.stderr);
-    const args = ["session", "new", scope2.session];
-    if (scope2.readOnly) args.push("--read-only");
-    for (const origin of origins) args.push("--allow-origin", origin);
-    const created = await runBinary(bin, args, { timeoutMs });
-    if (created.code !== 0) throw scopeFailure("create", created.stderr);
-    return { changed: true, action: `recreated session ${scope2.session} ${scope2.readOnly ? "read-only" : "read-write"}` };
-  }
-  if (!sameOrigins) {
-    const args = ["session", "allow", "--session", scope2.session, ...origins.length ? origins : ["--clear"]];
-    const allowed = await runBinary(bin, args, { timeoutMs });
-    if (allowed.code !== 0) throw scopeFailure("allow", allowed.stderr);
-    return { changed: true, action: origins.length ? `set ${origins.length} allowed origin(s) on ${scope2.session}` : `cleared the allowlist on ${scope2.session}` };
-  }
-  return { changed: false, action: `session ${scope2.session} already matches` };
-}
-function scopeFailure(step, stderr) {
-  const reason = stderr.trim().split("\n")[0];
-  return browseError("SCOPE_UNREACHABLE", `browse could not ${step} the pinned session${reason ? ` (${reason})` : ""}.`, "Open the browser, make sure browse is paired, then run /browse-doctor and try again.");
 }
 function verifyBinaryNow(info, verify2 = true) {
   if (info.source !== "package" || info.pinnedSha256 === void 0) return info;
@@ -20464,7 +20419,6 @@ function toolsText({ tools, unknownCount, unknownTools }) {
   return `${tools} available, ${unknownCount} unknown${names} (an unknown tool runs on the agent's own rules)`;
 }
 function formatReport(status) {
-  const scope2 = status.scope ? `Scope: ${status.scope.session}${status.scope.readOnly ? " (read-only)" : ""}${status.scope.allowedOrigins.length ? ` \xB7 ${status.scope.allowedOrigins.join(", ")}` : " \xB7 no allowlist"}${status.scope.matches ? "" : " \xB7 drifted or unknown"}` : void 0;
   const managed = managedText(status);
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : void 0].filter(Boolean).join("; ");
   return [
@@ -20477,7 +20431,6 @@ function formatReport(status) {
     `- Relay: ${relayText(status)}`,
     `- Extension: ${extensionText(status)}`,
     `- Recording: ${formatRecording(status.recording)}`,
-    ...scope2 ? [`- ${scope2}`] : [],
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
     `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
@@ -20563,11 +20516,6 @@ var REPORT_SCHEMA = {
         lastError: nullableString
       }
     },
-    scope: {
-      type: "object",
-      required: ["session", "readOnly", "allowedOrigins", "matches"],
-      properties: { session: { type: "string" }, readOnly: { type: "boolean" }, allowedOrigins: strings, matches: { type: "boolean" } }
-    },
     tools: count,
     unknownCount: count,
     unknownTools: strings,
@@ -20612,7 +20560,6 @@ function agentRules(manifest2, level) {
   const rules = rulesFor(manifest2, level);
   return rules.map((rule, index) => `  ${JSON.stringify(rule)}${index < rules.length - 1 ? "," : ""}`).join("\n");
 }
-var scopeMatches = (live, configured) => live.readOnly === configured.readOnly && JSON.stringify([...live.allowedOrigins].sort()) === JSON.stringify([...configured.allowedOrigins].sort());
 function buildReport(manifest2, facts) {
   const conflict = facts.source?.type === "conflict";
   const fatalCode = facts.fatal?.split(":")[0];
@@ -20637,7 +20584,6 @@ function buildReport(manifest2, facts) {
     binary,
     relay: facts.relay ?? { running: false, version: null, stale: false },
     extension: facts.extension ?? { connected: false, version: null, pairingState: null, compatible: null, nextStep: null },
-    ...facts.scope ? { scope: facts.scope } : {},
     mode: facts.mode,
     ...facts.managed ? { managed: facts.managed } : {},
     ...facts.recording ? { recording: facts.recording } : {},
@@ -20648,7 +20594,7 @@ function buildReport(manifest2, facts) {
     unguardedAgents: [...facts.unguardedAgents],
     access: accessCounts(manifest2, facts.level),
     accessMode: facts.level,
-    problems: [.../* @__PURE__ */ new Set([...facts.fatal ? [facts.fatal] : [], ...facts.binaryProblem ? [facts.binaryProblem] : [], ...facts.scopeProblem ? [facts.scopeProblem] : [], ...facts.problems ?? []])],
+    problems: [.../* @__PURE__ */ new Set([...facts.fatal ? [facts.fatal] : [], ...facts.binaryProblem ? [facts.binaryProblem] : [], ...facts.problems ?? []])],
     updates: facts.updates ?? { autoUpdate: null, available: null }
   };
   return { ...status, nextStep: nextStepOf(manifest2, status, { settling: facts.settling === true, statusProblem: facts.statusProblem }) };
@@ -20690,9 +20636,8 @@ function nextStepOf(manifest2, status, extra) {
   if (!status.relay.running) return `The browse relay is not running. Ask the agent to open a page, or run \`browse status\` in a terminal.`;
   if (!status.extension.connected) {
     if (status.extension.nextStep) return status.extension.nextStep;
-    return status.mode === "managed" ? "The managed browser is running but not paired. Run /browse-doctor; if it persists, delete the managed profile or run /browse-status for the next step." : "Pair the browse extension: run the `Pair:` command /browse-doctor prints, then enter the code on the extension's options page.";
+    return status.mode === "managed" ? "The managed browser is running but not paired. Run /browse-doctor; if it persists, delete the managed profile or run /browse-status for the next step." : "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page.";
   }
-  if (status.scope && !status.scope.matches) return "Run /browse-doctor to re-apply the configured scope to the pinned session.";
   if (extra.settling) return "Browse is still listing its tools. Run /browse-status again in a few seconds.";
   if (status.unknownCount > 0) {
     return `Browse lists ${status.unknownCount} tool(s) this plugin does not classify. They follow each agent's own rules. Update ${PLUGIN_NAME3} to a release that knows them, or set a rule for one by exact name.`;
@@ -20714,8 +20659,6 @@ async function readReport(manifest2, ctx, facts) {
   const { live, listing, managed, ...rest } = facts;
   const liveResult = await live();
   const status = liveResult.status;
-  const scopeSession = rest.scope;
-  const liveScope = status && scopeSession ? status.sessions.find((entry) => entry.id === scopeSession.session) : void 0;
   const settling = listing !== void 0 && Date.now() - listing.changedAt() < LISTING_MS;
   return buildReport(manifest2, {
     ...rest,
@@ -20733,16 +20676,7 @@ async function readReport(manifest2, ctx, facts) {
       },
       updates: { autoUpdate: status.autoUpdate, available: status.updateAvailable }
     } : {},
-    ...scopeSession ? {
-      scope: {
-        session: scopeSession.session,
-        readOnly: scopeSession.readOnly,
-        allowedOrigins: scopeSession.allowedOrigins,
-        matches: liveScope !== void 0 && scopeMatches(liveScope, scopeSession)
-      }
-    } : {},
     ...status?.relayError ? { statusProblem: shortReason(status.relayError), problems: [...rest.problems ?? [], errorText("RELAY_FAILED", `The browse relay reported an error (${shortReason(status.relayError)}).`, "Run /browse-doctor.")] } : liveResult.reason ? { statusProblem: shortReason(liveResult.reason) } : {},
-    ...scopeSession && status !== void 0 && (liveScope === void 0 || !scopeMatches(liveScope, scopeSession)) ? { scopeProblem: `SCOPE_LOST: Session "${scopeSession.session}" is missing or no longer has the configured scope. Next step: Run /browse-doctor to re-apply it.` } : {},
     tools: tools.filter((tool) => tool.options?.namespace === SERVER_NAME).map((tool) => tool.name),
     settling
   });
@@ -20765,7 +20699,7 @@ function registerStatusCommand(ctx, manifest2, provider) {
   return ctx.command.transform(
     (editor) => editor.add({
       name: "browse-status",
-      description: "Show Browse's mode, binary, relay, extension, scope, tools and the next step",
+      description: "Show Browse's mode, binary, relay, extension, tools and the next step",
       execute: async ({ sessionID }) => {
         const text5 = await readReport2(ctx, manifest2, provider).then(
           (report) => {
@@ -20785,27 +20719,8 @@ ${agentRules(manifest2, report.accessMode)}`;
     })
   );
 }
-function vendorLines(raw) {
-  if (raw === null || typeof raw !== "object") return [];
-  const report = raw;
-  const lines = [];
-  const checks = Array.isArray(report.checks) ? report.checks : [];
-  for (const check2 of checks.slice(0, 20)) {
-    if (typeof check2 !== "object" || check2 === null) continue;
-    const label = typeof check2.label === "string" ? shortReason(check2.label) : void 0;
-    const message = typeof check2.message === "string" ? shortReason(check2.message) : void 0;
-    if (!label) continue;
-    lines.push(`  ${check2.status === "ok" ? "\u2713" : check2.status === "warn" ? "!" : "\u2717"} ${label}${message ? `: ${message}` : ""}`);
-  }
-  const recommendations = (Array.isArray(report.recommendations) ? report.recommendations : []).flatMap((entry) => {
-    const text5 = typeof entry === "string" ? shortReason(entry) : void 0;
-    return text5 ? [text5] : [];
-  });
-  if (recommendations.length) lines.push(`  Vendor next steps: ${recommendations.slice(0, 3).join(" ")}`);
-  return lines;
-}
-function renderDoctor(input, vendor2) {
-  const { binary, live, scope: scope2, scopeResult } = input;
+function renderDoctor(input) {
+  const { binary, live } = input;
   const lines = ["Browse doctor"];
   if (binary === void 0) {
     lines.push("- Binary: none", "- Next step: Run /browse-install, then restart OpenCode.");
@@ -20816,7 +20731,9 @@ function renderDoctor(input, vendor2) {
     `  browse ${binary.version ?? "unknown version"} \xB7 ${binary.verified ? "verified against its manifest" : "unverified (not the packaged binary)"} \xB7 ${binary.tested ? `the pinned ${PINNED_VERSION}` : `not the pinned ${PINNED_VERSION}`} \xB7 ${binary.platform}`
   );
   if (input.recording !== void 0) lines.push(`- Recording: ${formatRecording(input.recording)}`);
-  lines.push(`- Relay: ${live.status ? live.status.relay.running ? `running${live.status.relay.version ? ` \xB7 ${live.status.relay.version}` : ""}${live.status.relay.stale ? " \xB7 stale build" : ""} \xB7 auto-update off` : "stopped" : `unknown (${live.reason ?? "no answer"})`}`);
+  lines.push(
+    `- Relay: ${live.status ? live.status.relay.running ? `running${live.status.relay.version ? ` \xB7 ${live.status.relay.version}` : ""}${live.status.relay.stale ? " \xB7 not this CLI's build" : ""} \xB7 auto-update off` : "stopped" : `unknown (${live.reason ?? "no answer"})`}`
+  );
   if (live.status?.relay.running) lines.push("- Stop relay: /browse-stop-relay");
   lines.push(
     `- Extension: ${live.status ? live.status.extension.connected ? `connected${live.status.extension.version ? ` \xB7 ${live.status.extension.version}` : ""}${live.status.extension.protocolCompatible === false ? " \xB7 protocol incompatible" : ""}` : `not connected${live.status.extension.pairingState ? ` (${live.status.extension.pairingState})` : ""}` : "unknown"}`
@@ -20830,34 +20747,29 @@ function renderDoctor(input, vendor2) {
     if (managed.state !== "running") lines.push(`- Install browser: /browse-install-browser (asks nothing; it downloads and verifies the pinned Chrome for Testing)`);
   } else {
     lines.push("- Mode: real browser (the Web Store extension)");
-    if (!live.status?.extension.connected) lines.push(`- Pair: "${binary.path}" pair`);
+    if (!live.status?.extension.connected) lines.push("- Pair: open the browse extension's options page and enter the code `browse pair` prints");
   }
-  if (scope2) {
-    const state = scopeResult === void 0 ? "not prepared" : scopeResult.changed ? scopeResult.action : `ready (${scopeResult.action})`;
-    lines.push(`- Scope: ${scope2.session}${scope2.readOnly ? " (read-only)" : ""}${scope2.allowedOrigins.length ? ` \xB7 ${scope2.allowedOrigins.join(", ")}` : " \xB7 no allowlist"} \xB7 ${state}`);
-  }
-  lines.push(...vendorLines(vendor2));
   if (input.problems.length) lines.push(`- Problems: ${input.problems.join(" ")}`);
   lines.push(`- OpenCode: ${input.host.version ?? "unknown version"} (${input.host.tested ? "tested" : "untested"}; supported range ${input.host.range})`);
-  lines.push(`- Next step: ${nextStep(input, live, scopeResult)}`);
+  lines.push(`- Next step: ${nextStep(input)}`);
   return lines.join("\n");
 }
-function nextStep(input, live, scopeResult) {
+function nextStep(input) {
+  const { live, relay } = input;
   if (input.binary === void 0) return "Run /browse-install, then restart OpenCode.";
   if (input.binary.source === "option") return 'The binary is your own path option, not the packaged one; remove "path" to use the pinned release.';
   if (!input.binary.tested) return `The binary is not the pinned ${PINNED_VERSION}; update the plugin.`;
-  if (scopeResult?.changed) return `${scopeResult.action[0]?.toUpperCase() + scopeResult.action.slice(1)}.`;
   const recording = recordingNextStep(input.recording);
   if (recording) return recording;
   if (input.managed?.state === "not_installed") return "Run /browse-install-browser to download and verify the pinned Chrome for Testing.";
   if (input.managed?.state === "failed") return `The managed browser failed: ${input.managed.lastError ?? "see the browser log"}. Run /browse-doctor again after fixing it.`;
   if (input.managed?.state === "starting") return "The managed browser is starting; run /browse-doctor again in a few seconds.";
-  if (input.scope && scopeResult === void 0) return `Run /browse-doctor again to prepare session "${input.scope.session}", or pair the browser first with \`browse pair\`.`;
   if (!live.status) return `Run \`${input.binary.path} status\` in a terminal and fix what it reports.`;
   if (!live.status.relay.running) return "Ask the agent to open a page, which starts the relay.";
+  if (relay === void 0) return "Something answers on the relay port that is not a browse relay. Stop it, or set OPENCODE_BROWSER_PORT to another port.";
   if (!live.status.extension.connected) {
     if (live.status.extension.nextStep) return live.status.extension.nextStep;
-    return "Pair the browse extension: run `browse pair`, then enter the code on the extension's options page.";
+    return "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page.";
   }
   return "Nothing to do.";
 }
@@ -20865,31 +20777,19 @@ function registerDoctorCommand(ctx, provider) {
   return ctx.command.transform(
     (editor) => editor.add({
       name: "browse-doctor",
-      description: "Check Browse's binary, relay, extension and scope, and repair the pinned session",
+      description: "Check Browse's binary, relay, extension and managed browser, and print the one next step",
       execute: async ({ sessionID }) => {
         const binary = provider.binary;
-        let vendor2;
-        const problems = [...provider.problems()];
-        if (binary !== void 0) {
-          const result = await runBinary(binary.path, ["doctor", "--json"], { timeoutMs: 3e4 });
-          vendor2 = parseJsonOutput(result.stdout);
-          if (result.code !== 0) problems.push(errorText("DOCTOR_FAILED", "The vendor doctor exited non-zero.", "Read its checks above, fix the first failing one, then run /browse-doctor again."));
-        }
-        let scopeResult;
-        if (provider.scope !== void 0) scopeResult = await provider.applyScope(true).catch(() => void 0);
-        const text5 = renderDoctor(
-          {
-            ...binary ? { binary } : {},
-            host: provider.host,
-            live: await provider.live(true),
-            ...provider.scope ? { scope: provider.scope } : {},
-            ...provider.managed ? { managed: provider.managed.status() } : {},
-            ...provider.recording ? { recording: provider.recording } : {},
-            ...scopeResult ? { scopeResult } : {},
-            problems
-          },
-          vendor2
-        );
+        const live = await provider.live(true);
+        const text5 = renderDoctor({
+          ...binary ? { binary } : {},
+          host: provider.host,
+          live,
+          ...live.status?.relay.running ? { relay: await relayVersion() } : {},
+          ...provider.managed ? { managed: provider.managed.status() } : {},
+          ...provider.recording ? { recording: provider.recording } : {},
+          problems: provider.problems()
+        });
         await ctx.session.synthetic({ sessionID, text: text5, description: "Browse doctor", resume: false });
       }
     })
@@ -20899,7 +20799,7 @@ function registerInstallCommands(ctx, provider) {
   const install = ctx.command.transform(
     (editor) => editor.add({
       name: "browse-install",
-      description: "Download and verify the pinned browse binary (about 115-135 MB), then restart OpenCode",
+      description: "Download and verify the pinned browse binary (about 5-7 MB), then restart OpenCode",
       execute: async ({ sessionID }) => {
         let text5;
         const options = provider.options;
@@ -20977,7 +20877,7 @@ async function unguarded(call) {
 var EMPTY = { type: "object", properties: {}, additionalProperties: false };
 function reportHandler(parts) {
   return {
-    description: "Read Browse's diagnostic report: binary, relay, extension, scope, managed browser, recording readiness and the next step.",
+    description: "Read Browse's diagnostic report: binary, relay, extension, managed browser, recording readiness and the next step.",
     input: EMPTY,
     output: REPORT_SCHEMA,
     async run(_input, call) {
@@ -21033,12 +20933,10 @@ var manifest = installed.capabilities;
 var packageVersion = installed.version;
 
 // src/options.ts
-var EXAMPLE = `"plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin", "options": { "scope": { "allowedOrigins": ["github.com"] } } }]`;
-var ACCEPTED = ["path", "browser", "chromiumPath", "headless", "scope", "verifyBinary", "allowUntestedHost", "access"];
+var EXAMPLE = `"plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin", "options": { "access": "all" } }]`;
+var ACCEPTED = ["path", "browser", "chromiumPath", "headless", "verifyBinary", "allowUntestedHost", "access"];
 var invalid2 = (problem) => new Error(`OPTIONS_INVALID: ${problem}. Next step: fix the plugin options in opencode.json, for example ${EXAMPLE}.`);
 var describe3 = (value) => value === null ? "null" : Array.isArray(value) ? "an array" : typeof value === "string" ? JSON.stringify(value) : typeof value === "object" ? "an object" : String(value);
-var SESSION_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-var ORIGIN = /^(?:https?:\/\/)?(?:\*\.)?[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
 function parseOptions(raw) {
   const defaults = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all" };
   try {
@@ -21050,7 +20948,7 @@ function parseOptions(raw) {
         throw invalid2(`Unknown option "${key}". Accepted options: ${ACCEPTED.map((name) => `"${name}"`).join(", ")}`);
       }
     }
-    const { path, browser = "real", chromiumPath, headless = false, scope: scope2, verifyBinary = true, allowUntestedHost = false, access = "all" } = input;
+    const { path, browser = "real", chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false, access = "all" } = input;
     if (path !== void 0 && (typeof path !== "string" || path.trim() === "")) {
       throw invalid2(`The option "path" must be a file path, found ${describe3(path)}`);
     }
@@ -21067,7 +20965,6 @@ function parseOptions(raw) {
         browser,
         ...typeof chromiumPath === "string" ? { chromiumPath: chromiumPath.trim() } : {},
         headless,
-        ...scope2 === void 0 ? {} : { scope: parseScope(scope2) },
         verifyBinary,
         allowUntestedHost,
         access
@@ -21077,29 +20974,6 @@ function parseOptions(raw) {
     const message = error2.message.replace(/^OPTIONS_INVALID: /, "").split(" Next step: ")[0] ?? "the plugin options could not be read.";
     return { ok: false, problem: `OPTIONS_INVALID: ${message} Next step: fix the plugin options in opencode.json, then restart OpenCode.` };
   }
-}
-function parseScope(raw) {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw invalid2(`The option "scope" must be an object, found ${describe3(raw)}`);
-  const input = raw;
-  for (const key of Object.keys(input)) {
-    if (!["session", "allowedOrigins", "readOnly"].includes(key)) throw invalid2(`Unknown option "scope.${key}"`);
-  }
-  const session = input.session ?? DEFAULT_SCOPE_SESSION;
-  if (typeof session !== "string" || !SESSION_NAME.test(session)) {
-    throw invalid2(`The option "scope.session" must be a session name of lowercase letters, digits, ".", "_" or "-", found ${describe3(input.session)}`);
-  }
-  const allowedOrigins = input.allowedOrigins ?? [];
-  if (!Array.isArray(allowedOrigins) || !allowedOrigins.every((entry) => typeof entry === "string" && entry.trim() !== "")) {
-    throw invalid2(`The option "scope.allowedOrigins" must be an array of hosts or origins, found ${describe3(input.allowedOrigins)}`);
-  }
-  const origins = allowedOrigins.map((entry) => entry.trim().toLowerCase());
-  if (origins.length > 100) throw invalid2(`The option "scope.allowedOrigins" takes at most 100 entries, found ${origins.length}`);
-  for (const origin of origins) {
-    if (!ORIGIN.test(origin)) throw invalid2(`"${origin}" in "scope.allowedOrigins" is not a host or origin, such as example.com or https://app.example.com`);
-  }
-  const readOnly = input.readOnly ?? false;
-  if (typeof readOnly !== "boolean") throw invalid2(`The option "scope.readOnly" must be true or false, found ${describe3(readOnly)}`);
-  return { session, allowedOrigins: origins, readOnly };
 }
 
 // src/provider/managed.ts
@@ -21518,7 +21392,7 @@ var ManagedBrowser = class {
       this.fail(error2);
       return void 0;
     }
-    const env = { ...process.env, OPENCODE_BROWSER_MCP_DIRECT: "1", OPENCODE_BROWSER_AUTO_UPDATE: "off" };
+    const env = { ...process.env, OPENCODE_BROWSER_AUTO_UPDATE: "off" };
     const child = spawn(this.options.binary, ["pair", "--wait-seconds", "120"], { env, stdio: ["ignore", "pipe", "pipe"] });
     this.pairChild = child;
     child.once("exit", () => {
@@ -21617,11 +21491,10 @@ var ManagedBrowser = class {
 import { join as join10 } from "node:path";
 var wrapperPath = () => join10(packageRoot, "bin", "mcp.mjs");
 var serverCommand = (info) => [wrapperPath(), ...info.pinnedSha256 === void 0 ? [] : ["--pinned", info.pinnedSha256], info.path, "mcp"];
-function serverEnvironment(options) {
+function serverEnvironment() {
   return {
-    OPENCODE_BROWSER_MCP_DIRECT: "1",
-    OPENCODE_BROWSER_AUTO_UPDATE: "off",
-    ...options.scope === void 0 ? {} : { OPENCODE_BROWSER_SESSION: options.scope.session }
+    OPENCODE_BROWSER_TOOLS: "plain",
+    OPENCODE_BROWSER_AUTO_UPDATE: "off"
   };
 }
 var commandText = (command) => command.join(" ");
@@ -21664,9 +21537,7 @@ function registerServer(mcp, entry, record3) {
         if (config2.type !== "local") return;
         config2.command = [...entry.command];
         const environment = config2.environment !== null && typeof config2.environment === "object" && !Array.isArray(config2.environment) ? config2.environment : {};
-        const next = { ...environment, ...entry.environment };
-        if (!("OPENCODE_BROWSER_SESSION" in entry.environment)) delete next.OPENCODE_BROWSER_SESSION;
-        config2.environment = next;
+        config2.environment = { ...environment, ...entry.environment };
       });
       record3({ type: "adopted", command: commandText(entry.command) }, legacyProblem);
     } catch (error2) {
@@ -21697,8 +21568,6 @@ async function createProvider(ctx, manifest2, parsed) {
   let binary;
   let binaryProblem;
   let source2;
-  let scopeResult;
-  let scopeProblem;
   let managed;
   let probe = null;
   let recording;
@@ -21706,24 +21575,6 @@ async function createProvider(ctx, manifest2, parsed) {
     if (binary === void 0) throw new Error("the browse binary is not resolved");
     binary = verifyBinaryNow(binary, options?.verifyBinary !== false);
     return binary;
-  };
-  const applyScope = async (force) => {
-    if (binary === void 0 || options?.scope === void 0) return void 0;
-    if (!force && scopeResult !== void 0) return scopeResult;
-    try {
-      verifyBinary();
-      scopeResult = await ensureScope(binary.path, options.scope);
-      scopeProblem = void 0;
-      problems.delete("scope");
-      return scopeResult;
-    } catch (error2) {
-      const caught = error2.code;
-      const code = isPluginCode(caught) ? caught : "SCOPE_UNREACHABLE";
-      const reason = shortReason(error2.message.replace(/^[A-Z_]+: /, "").split(" Next step: ")[0] ?? "") ?? "the pinned session could not be prepared";
-      scopeProblem = errorText(code, reason, error2.nextStep ?? "Run /browse-doctor.");
-      problems.set("scope", scopeProblem);
-      throw error2;
-    }
   };
   if (options !== void 0) {
     const firstUse = () => {
@@ -21743,13 +21594,12 @@ async function createProvider(ctx, manifest2, parsed) {
     }
     await registerServer(
       ctx.mcp,
-      binary === void 0 ? void 0 : { command: serverCommand(binary), environment: serverEnvironment(options) },
+      binary === void 0 ? void 0 : { command: serverCommand(binary), environment: serverEnvironment() },
       (next, problem) => {
         source2 = next;
         report("server")(problem);
       }
     );
-    if (binary !== void 0 && options.scope !== void 0) await applyScope(false).catch(() => void 0);
     if (binary !== void 0 && options.browser === "managed") {
       managed = new ManagedBrowser({
         packageRoot,
@@ -21773,7 +21623,6 @@ async function createProvider(ctx, manifest2, parsed) {
         mode: options?.browser ?? "real",
         ...binaryProblem ? { binaryProblem } : {},
         ...source2 ? { source: source2 } : {},
-        ...scopeProblem ? { scopeProblem } : {},
         problems: all,
         ...recording ? { recording } : {},
         unguardedAgents: unguardedAgents2,
@@ -21787,8 +21636,6 @@ async function createProvider(ctx, manifest2, parsed) {
       binary,
       ...source2 ? { source: source2 } : {},
       probe,
-      ...options?.scope ? { scope: { session: options.scope.session, readOnly: options.scope.readOnly, allowedOrigins: options.scope.allowedOrigins, matches: false } } : {},
-      ...scopeProblem ? { scopeProblem } : {},
       problems: all,
       ...recording ? { recording } : {},
       unguardedAgents: unguardedAgents2,
@@ -21800,79 +21647,16 @@ async function createProvider(ctx, manifest2, parsed) {
     options,
     host: host2,
     binary,
-    scope: options?.scope,
     managed,
     recording,
     report: reportOf,
     live: (force = false) => live(force),
-    applyScope,
     problems: () => [...problems.values(), ...late],
     note: (problem) => void (problem !== void 0 && late.push(problem)),
     async dispose() {
       await managed?.stop();
     }
   };
-}
-
-// src/scope.ts
-var SESSION_TOOLS = ["session_new", "session_use", "session_adopt", "session_delete", "session_allowlist", "tabs_cleanup"];
-var same = (left, right) => left.action === right.action && left.resource === right.resource && left.effect === right.effect;
-function scopeRules(scope2) {
-  const rules = SESSION_TOOLS.map((tool) => ({ action: toolAction(SERVER_NAME, tool), resource: "*", effect: "deny" }));
-  if (!scope2.readOnly) rules.push({ action: toolAction(SERVER_NAME, "execute"), resource: "*", effect: "ask" });
-  return rules;
-}
-var profiles = () => [scopeRules({ session: "", allowedOrigins: [], readOnly: true }), scopeRules({ session: "", allowedOrigins: [], readOnly: false })];
-function findBlock(permissions, block) {
-  for (let start = 0; start < permissions.length; start++) {
-    if (block.every((rule, offset) => permissions[start + offset] !== void 0 && same(permissions[start + offset], rule))) return start;
-  }
-  return void 0;
-}
-function removeScopeRules(permissions) {
-  let removed = false;
-  for (const block of profiles()) {
-    for (; ; ) {
-      const at = findBlock(permissions, block);
-      if (at === void 0) break;
-      permissions.splice(at, block.length);
-      removed = true;
-    }
-  }
-  return removed;
-}
-function insertScopeRules(permissions, generated, additions) {
-  const before = JSON.stringify(permissions);
-  removeScopeRules(permissions);
-  let at = -1;
-  for (const [index, held] of permissions.entries()) {
-    if (generated.some((rule) => same(held, rule))) at = index;
-  }
-  if (at === -1) permissions.push(...additions.map((rule) => ({ ...rule })));
-  else permissions.splice(at + 1, 0, ...additions.map((rule) => ({ ...rule })));
-  return JSON.stringify(permissions) !== before;
-}
-async function applyScopeNarrowing(ctx, manifest2, options, report) {
-  if (options.scope === void 0) return;
-  const level = accessLevel({ access: options.access });
-  if (!level.ok) return;
-  const generated = rulesFor(manifest2, level.value);
-  const additions = scopeRules(options.scope);
-  try {
-    await ctx.agent.transform((editor) => {
-      for (const agent of editor.list()) {
-        const permissions = agent.permissions;
-        if (insertScopeRules(permissions, generated, additions)) {
-          editor.update(agent.id, (target) => {
-            target.permissions = permissions;
-          });
-        }
-      }
-    });
-    report(void 0);
-  } catch (error2) {
-    report(`SCOPE_UNREACHABLE: Browse could not narrow the pinned session's rules (${error2 instanceof Error ? error2.message : String(error2)}). Next step: restart OpenCode, then run /browse-doctor.`);
-  }
 }
 
 // src/skills.ts
@@ -21958,7 +21742,6 @@ var src_default = Plugin.define({
     try {
       const handlers = createHandlers({ manifest, version: packageVersion, hostVersion: ctx.app.version, report: provider.report });
       const registration = await register(ctx, manifest, handlers);
-      if (provider.options !== void 0) await applyScopeNarrowing(ctx, manifest, provider.options, (problem) => provider.note(problem));
       const skillRegistration = await registerSkills(ctx, skills);
       await registerStatusCommand(ctx, manifest, provider);
       await registerDoctorCommand(ctx, provider);

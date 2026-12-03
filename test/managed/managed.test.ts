@@ -88,17 +88,16 @@ test(
       } catch {}
       expect(status.state).toBe("running")
       expect(status.chromium.verified).toBe(true)
-      expect(status.extension.version).toBe("0.0.15")
+      expect(status.extension.version).toBe("0.1.5")
       expect(status.pid).toBeGreaterThan(1)
       expect(status.profile).toBe(join(process.env.XDG_DATA_HOME!, "browse-plugin", "managed", "profile"))
 
-      // Drive the managed browser through the pinned CLI, which uses the relay the pairing started.
-      const title = await runBinary(binary.path, ["execute", `await page.goto(${JSON.stringify(url)}); return await page.title()`], { timeoutMs: 90_000 })
-      expect(title.stdout).toContain("Managed Browse Test")
-
+      // Drive the managed browser through the pinned CLI, which uses the relay the pairing started. browse 0.1.5's
+      // `execute` ends by naming the tab it worked in, and the screenshot goes in the same call so it needs no tab id.
       const shot = join(ROOT, "managed-shot.png")
-      const captured = await runBinary(binary.path, ["execute", `await page.screenshot({ path: ${JSON.stringify(shot)} }); return "shot"`], { timeoutMs: 90_000 })
-      expect(captured.stdout).toContain("shot")
+      const driven = await runBinary(binary.path, ["execute", `await page.goto(${JSON.stringify(url)}); const title = await page.title(); await page.screenshot({ path: ${JSON.stringify(shot)} }); return title`], { timeoutMs: 90_000 })
+      expect(driven.stdout).toContain("Managed Browse Test")
+      expect(driven.stdout).toMatch(/^tab: \d+$/m)
       expect(existsSync(shot)).toBe(true)
       expect(readFileSync(shot).subarray(1, 4).toString("latin1")).toBe("PNG")
 

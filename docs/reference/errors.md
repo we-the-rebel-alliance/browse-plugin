@@ -38,13 +38,10 @@ plugin-contract; browse adds its own for the binary, relay, extension and manage
 | `BINARY_MISSING` | the pinned binary is not installed; run `/browse-install` |
 | `BINARY_UNVERIFIED` | the binary does not match its pinned SHA-256 or its file mode; reinstall it |
 | `UNSUPPORTED_PLATFORM` | this platform has no pinned binary; set `path` to your own |
-| `SCOPE_LOST` | the pinned session is missing or no longer has the configured scope; run `/browse-doctor` |
-| `SCOPE_UNREACHABLE` | the pinned session could not be created or repaired; pair the browser, then run `/browse-doctor` |
 | `RELAY_FAILED` | the browse relay reported an error; run `/browse-doctor` |
 | `RELAY_NOT_OURS` | the relay on the port belongs to another installation, so it is left alone |
 | `RELAY_STOP_FAILED` | the relay could not be stopped; see `/browse-doctor` |
 | `STATUS_UNAVAILABLE` | the status report could not be read; restart OpenCode |
-| `DOCTOR_FAILED` | the vendor doctor exited non-zero; fix its first failing check |
 | `NOT_INSTALLED` | there is no pinned binary to identify the relay; reinstall the plugin |
 | `CHROMIUM_MISSING` | managed mode's Chrome for Testing is not installed; run `/browse-install-browser` |
 | `CHROMIUM_INVALID` | the Chrome for Testing download is not the pinned file; reinstall it |

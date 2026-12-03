@@ -3,9 +3,7 @@ export const PLUGIN_ID = "browse"
 /** The MCP server name. Permission actions are `<server>_<tool>`, so this is also the rules' prefix. */
 export const SERVER_NAME = "browse"
 /** The browse release this plugin pins and ships. A person's own binary is reported untested. */
-export const PINNED_VERSION = "0.0.15"
-/** The default session name a scoped install pins the server to. */
-export const DEFAULT_SCOPE_SESSION = "opencode"
+export const PINNED_VERSION = "0.1.5"
 
 /**
  * Every code this plugin's own code raises or prints. The contract's own codes (`HOST_UNTESTED`, `OPTIONS_INVALID`,
@@ -18,13 +16,10 @@ export type PluginCode =
   | "BINARY_MISSING"
   | "BINARY_UNVERIFIED"
   | "UNSUPPORTED_PLATFORM"
-  | "SCOPE_LOST"
-  | "SCOPE_UNREACHABLE"
   | "RELAY_FAILED"
   | "RELAY_NOT_OURS"
   | "RELAY_STOP_FAILED"
   | "STATUS_UNAVAILABLE"
-  | "DOCTOR_FAILED"
   | "NOT_INSTALLED"
   | "CHROMIUM_MISSING"
   | "CHROMIUM_INVALID"
@@ -42,13 +37,10 @@ export const PLUGIN_CODES: readonly PluginCode[] = [
   "BINARY_MISSING",
   "BINARY_UNVERIFIED",
   "UNSUPPORTED_PLATFORM",
-  "SCOPE_LOST",
-  "SCOPE_UNREACHABLE",
   "RELAY_FAILED",
   "RELAY_NOT_OURS",
   "RELAY_STOP_FAILED",
   "STATUS_UNAVAILABLE",
-  "DOCTOR_FAILED",
   "NOT_INSTALLED",
   "CHROMIUM_MISSING",
   "CHROMIUM_INVALID",

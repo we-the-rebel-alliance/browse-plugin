@@ -5,8 +5,8 @@ Browse gives an OpenCode agent the person's own Chromium browser through the bro
 when the person wants isolation. It is an unofficial plugin and is not affiliated with OpenCode or with the browse
 product's vendor.
 
-Use Browse when a task needs the browser the person is already signed in to, when a separate managed Chromium is
-safer, or when an agent should stay inside one session and one set of origins.
+Use Browse when a task needs the browser the person is already signed in to, or when a separate managed Chromium is
+safer.
 
 ## Start here
 
@@ -27,4 +27,4 @@ safer, or when an agent should stay inside one session and one set of origins.
 
 Browse is not a page fetcher and not a second account. It drives the browser the person already uses, or a separate
 Chromium that starts signed out. The plugin holds no credential and makes no write of its own: the browse server owns
-its tools and its sessions.
+its tools and its tabs.

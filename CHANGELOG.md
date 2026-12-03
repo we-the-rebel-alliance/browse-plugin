@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The pinned browse binary moves from 0.0.15 to 0.1.5, the relay a desktop app runs beside the person's browser: its
+  tarball and its executable are recorded per target by size and SHA-256 in `manifest/browse.json`, and its four release
+  files are built from that pin. The tarballs are about 3 MB each now, so a first-use download is about 5 to 7 MB rather than 115 to 135 MB.
+- `capabilities.methods` classifies browse 0.1.5's plain tools, the surface an OpenCode agent composes: 26 of them,
+  from `status` and `snapshot` to `eval` (admin), `tabs` (delete) and the four captures (export). The manifest's tool
+  names equal the pinned release's, which `npm run drift` compares against `test/fixtures/live-tools.json` captured
+  from the binary with `OPENCODE_BROWSER_TOOLS=plain`.
+- The MCP entry pins `OPENCODE_BROWSER_TOOLS=plain`, so the tools OpenCode lists are the ones the manifest classifies.
+  It no longer sets `OPENCODE_BROWSER_MCP_DIRECT`, which 0.1.5 removed; `OPENCODE_BROWSER_AUTO_UPDATE=off` stays.
+- The managed extension moves to 0.1.5 with the CLI, and its unpacked key is unchanged, so the relay still accepts it.
+- The README, the documentation site and both skills describe 0.1.5's tools: tab ids instead of sessions, `navigate`
+  and `snapshot` in place of `execute`, and `recording`, `network`, `console` and the screenshots for captures.
+
+### Removed
+
+- The `scope` option and `src/scope.ts`. 0.1.5 has no sessions to pin; a tab carries its own `allowedOrigins`,
+  `readOnly` and `group` options on the call that opens it, so the manifest's `access` level is the whole rule.
+- The vendor `browse doctor` call in `/browse-doctor`, the `browse session` calls, and the codes they could raise
+  (`DOCTOR_FAILED`, `SCOPE_LOST`, `SCOPE_UNREACHABLE`). `/browse-doctor` reads `browse status --json` and the relay's
+  `/version` and prints the one next step; 0.1.5 removed `browse doctor`.
+- The caller-isolation probe. 0.1.5 addresses tabs, not sessions, so the probe has nothing left to measure.
+
 ## 0.0.6 (2026-12-02)
 
 - CI, the docs build and the Release call the organisation's reusable workflows, pinned to the reviewed commit, so

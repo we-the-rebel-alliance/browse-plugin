@@ -11,10 +11,10 @@ const report = buildReport(manifest, {
   host,
   level: "all",
   mode: "real",
-  binary: { path: "/opt/browse", version: "0.0.15", source: "package", verified: true, tested: true, supported: true },
+  binary: { path: "/opt/browse", version: "0.1.5", source: "package", verified: true, tested: true, supported: true },
   server: { status: "connected" },
-  relay: { running: true, version: "0.0.15", stale: false },
-  extension: { connected: true, version: "0.0.15", pairingState: "paired", compatible: true, nextStep: null },
+  relay: { running: true, version: "0.1.5", stale: false },
+  extension: { connected: true, version: "0.1.5", pairingState: "paired", compatible: true, nextStep: null },
   tools: ["status"],
   unguardedAgents: [],
 })

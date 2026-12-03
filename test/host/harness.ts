@@ -140,7 +140,7 @@ export async function startHost(input: HostInput = {}) {
       if (!connected) return false
       // A local server connects first and lists its tools a moment later. Wait for a tool only the server has: the
       // plugin's own `status` is registered before the server connects.
-      return (await probes.get(work)!.tool.list()).some((tool) => tool.id === "browse_session_list")
+      return (await probes.get(work)!.tool.list()).some((tool) => tool.id === "browse_snapshot")
     })
   } catch (error) {
     await host.close().catch(() => {})

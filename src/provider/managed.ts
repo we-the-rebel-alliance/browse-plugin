@@ -280,7 +280,7 @@ export class ManagedBrowser {
       this.fail(error)
       return undefined
     }
-    const env = { ...process.env, OPENCODE_BROWSER_MCP_DIRECT: "1", OPENCODE_BROWSER_AUTO_UPDATE: "off" }
+    const env = { ...process.env, OPENCODE_BROWSER_AUTO_UPDATE: "off" }
     const child = spawn(this.options.binary, ["pair", "--wait-seconds", "120"], { env, stdio: ["ignore", "pipe", "pipe"] })
     this.pairChild = child
     child.once("exit", () => {

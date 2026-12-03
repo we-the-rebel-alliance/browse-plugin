@@ -1,5 +1,5 @@
 // The `browse` MCP server: the one local server this plugin owns, whose command is the verifying wrapper around the
-// pinned binary. The vendor's server owns its 18 tools; this module registers it with OpenCode and adopts the entry a
+// pinned binary. The vendor's server owns its tools; this module registers it with OpenCode and adopts the entry a
 // person already has, so one `browse` server is configured and the pinned binary is what runs.
 import type { Plugin } from "@opencode/plugin"
 import { join } from "node:path"
@@ -7,7 +7,6 @@ import { errorText, SERVER_NAME } from "../constants.js"
 import { packageRoot } from "../package.js"
 import { reasonOf } from "../redact.js"
 import type { BinaryInfo } from "./binary.js"
-import type { Options } from "../options.js"
 
 /** The MCP entry: a wrapper that re-verifies the pinned binary at every spawn. */
 export const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
@@ -16,15 +15,15 @@ export const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
 export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]
 
 /**
- * The entry's environment. browse's own two switches are always set: `MCP_DIRECT=1` makes the binary serve instead of
- * supervising, so it can never hand off to another `browse` on this machine, and `AUTO_UPDATE=off` stops the relay from
- * replacing the pinned file. The session pin is set only by a scope, and removed when the scope is removed.
+ * The entry's environment. `AUTO_UPDATE=off` stops the relay from replacing the pinned file, and `TOOLS=plain` pins the
+ * surface this plugin classifies: browse's plain browser tools, the ones an OpenCode agent composes, rather than the
+ * `execute` tool it gives clients without Code Mode. Both are browse's own switches (`rust/crates/browse-relay/src/
+ * surface.rs` and `update.rs`).
  */
-export function serverEnvironment(options: Options): Record<string, string> {
+export function serverEnvironment(): Record<string, string> {
   return {
-    OPENCODE_BROWSER_MCP_DIRECT: "1",
+    OPENCODE_BROWSER_TOOLS: "plain",
     OPENCODE_BROWSER_AUTO_UPDATE: "off",
-    ...(options.scope === undefined ? {} : { OPENCODE_BROWSER_SESSION: options.scope.session }),
   }
 }
 
@@ -52,9 +51,9 @@ export function owned(command: unknown): boolean {
 
 /**
  * Registers `browse` as a local MCP server running our verifying wrapper, or adopts the person's own browse entry by
- * replacing only its command and the two switches plus the session pin, so the pinned binary is what runs. Everything
- * else the person set — `disabled`, timeouts, other environment keys — is kept. An entry under this name that is not a
- * browse command is a conflict, and nothing is registered. Synchronous and never throws.
+ * replacing only its command and the two switches, so the pinned binary is what runs. Everything else the person set
+ * (`disabled`, timeouts, other environment keys) is kept. An entry under this name that is not a browse command is a
+ * conflict, and nothing is registered. Synchronous and never throws.
  */
 export function registerServer(
   mcp: Pick<Plugin.Context["mcp"], "transform">,
@@ -93,10 +92,7 @@ export function registerServer(
         if (config.type !== "local") return
         config.command = [...entry.command]
         const environment = config.environment !== null && typeof config.environment === "object" && !Array.isArray(config.environment) ? config.environment : {}
-        const next = { ...environment, ...entry.environment }
-        // Removing `scope` unpins the session: the old pin must not survive in the entry.
-        if (!("OPENCODE_BROWSER_SESSION" in entry.environment)) delete next.OPENCODE_BROWSER_SESSION
-        config.environment = next
+        config.environment = { ...environment, ...entry.environment }
       })
       record({ type: "adopted", command: commandText(entry.command) }, legacyProblem)
     } catch (error) {

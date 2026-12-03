@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The MCP entry OpenCode runs. When the plugin passes `--pinned <sha256>`, it re-verifies the released browse binary at
-// every spawn, then serves it with browse's own supervision and auto-update switched off, so the pin binds: no other
-// `browse` executable on this machine can be handed off to, and the relay cannot replace the file under us.
+// every spawn, then serves it with browse's own auto-update switched off, so the pin binds: the relay cannot replace the
+// file under us.
 //
 //   <node> bin/mcp.mjs [--pinned <sha256>] <binary> mcp
 //
@@ -80,7 +80,7 @@ if (pinned !== undefined) {
 
 const child = spawn(binary, args.length ? args : ["mcp"], {
   stdio: "inherit",
-  env: { ...process.env, OPENCODE_BROWSER_MCP_DIRECT: "1", OPENCODE_BROWSER_AUTO_UPDATE: "off" },
+  env: { ...process.env, OPENCODE_BROWSER_AUTO_UPDATE: "off" },
 })
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
   process.on(signal, () => {

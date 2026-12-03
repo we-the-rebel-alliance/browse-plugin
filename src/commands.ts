@@ -7,9 +7,9 @@ import { redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { errorText, PINNED_VERSION } from "./constants.js"
 import type { BrowseProvider } from "./provider/index.js"
-import { parseJsonOutput, resolveBinary, runBinary, type BinaryInfo, type BrowseStatus, type ScopeResult } from "./provider/binary.js"
+import { resolveBinary, type BinaryInfo, type BrowseStatus } from "./provider/binary.js"
 import type { ManagedStatus } from "./provider/managed.js"
-import { formatRelayStop, stopRelaySafely } from "./provider/relay.js"
+import { formatRelayStop, relayVersion, stopRelaySafely } from "./provider/relay.js"
 import { formatRecording, recordingNextStep, type RecordingReadiness } from "./provider/recording.js"
 import { formatReport, type HostCheck } from "./report.js"
 import { agentRules } from "./report-build.js"
@@ -41,7 +41,7 @@ export function registerStatusCommand(ctx: CommandContext, manifest: Manifest, p
   return ctx.command.transform((editor) =>
     editor.add({
       name: "browse-status",
-      description: "Show Browse's mode, binary, relay, extension, scope, tools and the next step",
+      description: "Show Browse's mode, binary, relay, extension, tools and the next step",
       execute: async ({ sessionID }) => {
         const text = await readReport(ctx, manifest, provider).then(
           (report) => {
@@ -64,45 +64,16 @@ export interface DoctorInput {
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
   readonly host: HostCheck
+  /** The live `browse status --json` answer, or why it did not come. */
   readonly live: { readonly status?: BrowseStatus; readonly reason?: string }
-  readonly scope?: BrowseProvider["scope"]
-  readonly scopeResult?: ScopeResult
+  /** The relay's `/version` answer, when the port answered one. */
+  readonly relay?: Awaited<ReturnType<typeof relayVersion>>
   readonly problems: readonly string[]
 }
 
-/** The vendor doctor's shape, read defensively: its checks are advisory here. */
-interface VendorDoctor {
-  readonly status?: string
-  readonly cli?: { readonly version?: string }
-  readonly relay?: { readonly reachable?: boolean; readonly version?: string; readonly buildMatches?: boolean | null; readonly error?: string | null }
-  readonly extension?: { readonly connected?: boolean; readonly version?: string | null; readonly protocolCompatible?: boolean | null; readonly protocolVersion?: number | null; readonly error?: string | null }
-  readonly checks?: readonly { readonly label?: string; readonly status?: string; readonly message?: string }[]
-  readonly recommendations?: readonly string[]
-}
-
-function vendorLines(raw: unknown): string[] {
-  if (raw === null || typeof raw !== "object") return []
-  const report = raw as VendorDoctor
-  const lines: string[] = []
-  const checks = Array.isArray(report.checks) ? report.checks : []
-  for (const check of checks.slice(0, 20)) {
-    if (typeof check !== "object" || check === null) continue
-    const label = typeof check.label === "string" ? shortReason(check.label) : undefined
-    const message = typeof check.message === "string" ? shortReason(check.message) : undefined
-    if (!label) continue
-    lines.push(`  ${check.status === "ok" ? "✓" : check.status === "warn" ? "!" : "✗"} ${label}${message ? `: ${message}` : ""}`)
-  }
-  const recommendations = (Array.isArray(report.recommendations) ? report.recommendations : []).flatMap((entry) => {
-    const text = typeof entry === "string" ? shortReason(entry) : undefined
-    return text ? [text] : []
-  })
-  if (recommendations.length) lines.push(`  Vendor next steps: ${recommendations.slice(0, 3).join(" ")}`)
-  return lines
-}
-
 /** The one text `/browse-doctor` prints. Pure, so a test can drive every branch without a process. */
-export function renderDoctor(input: DoctorInput, vendor?: unknown): string {
-  const { binary, live, scope, scopeResult } = input
+export function renderDoctor(input: DoctorInput): string {
+  const { binary, live } = input
   const lines = ["Browse doctor"]
   if (binary === undefined) {
     lines.push("- Binary: none", "- Next step: Run /browse-install, then restart OpenCode.")
@@ -115,7 +86,11 @@ export function renderDoctor(input: DoctorInput, vendor?: unknown): string {
     } · ${binary.platform}`,
   )
   if (input.recording !== undefined) lines.push(`- Recording: ${formatRecording(input.recording)}`)
-  lines.push(`- Relay: ${live.status ? (live.status.relay.running ? `running${live.status.relay.version ? ` · ${live.status.relay.version}` : ""}${live.status.relay.stale ? " · stale build" : ""} · auto-update off` : "stopped") : `unknown (${live.reason ?? "no answer"})`}`)
+  lines.push(
+    `- Relay: ${
+      live.status ? (live.status.relay.running ? `running${live.status.relay.version ? ` · ${live.status.relay.version}` : ""}${live.status.relay.stale ? " · not this CLI's build" : ""} · auto-update off` : "stopped") : `unknown (${live.reason ?? "no answer"})`
+    }`,
+  )
   if (live.status?.relay.running) lines.push("- Stop relay: /browse-stop-relay")
   lines.push(
     `- Extension: ${
@@ -137,35 +112,30 @@ export function renderDoctor(input: DoctorInput, vendor?: unknown): string {
     if (managed.state !== "running") lines.push(`- Install browser: /browse-install-browser (asks nothing; it downloads and verifies the pinned Chrome for Testing)`)
   } else {
     lines.push("- Mode: real browser (the Web Store extension)")
-    if (!live.status?.extension.connected) lines.push(`- Pair: "${binary.path}" pair`)
+    if (!live.status?.extension.connected) lines.push("- Pair: open the browse extension's options page and enter the code `browse pair` prints")
   }
-  if (scope) {
-    const state = scopeResult === undefined ? "not prepared" : scopeResult.changed ? scopeResult.action : `ready (${scopeResult.action})`
-    lines.push(`- Scope: ${scope.session}${scope.readOnly ? " (read-only)" : ""}${scope.allowedOrigins.length ? ` · ${scope.allowedOrigins.join(", ")}` : " · no allowlist"} · ${state}`)
-  }
-  lines.push(...vendorLines(vendor))
   if (input.problems.length) lines.push(`- Problems: ${input.problems.join(" ")}`)
   lines.push(`- OpenCode: ${input.host.version ?? "unknown version"} (${input.host.tested ? "tested" : "untested"}; supported range ${input.host.range})`)
-  lines.push(`- Next step: ${nextStep(input, live, scopeResult)}`)
+  lines.push(`- Next step: ${nextStep(input)}`)
   return lines.join("\n")
 }
 
-function nextStep(input: DoctorInput, live: DoctorInput["live"], scopeResult: ScopeResult | undefined): string {
+function nextStep(input: DoctorInput): string {
+  const { live, relay } = input
   if (input.binary === undefined) return "Run /browse-install, then restart OpenCode."
   if (input.binary.source === "option") return "The binary is your own path option, not the packaged one; remove \"path\" to use the pinned release."
   if (!input.binary.tested) return `The binary is not the pinned ${PINNED_VERSION}; update the plugin.`
-  if (scopeResult?.changed) return `${scopeResult.action[0]?.toUpperCase() + scopeResult.action.slice(1)}.`
   const recording = recordingNextStep(input.recording)
   if (recording) return recording
   if (input.managed?.state === "not_installed") return "Run /browse-install-browser to download and verify the pinned Chrome for Testing."
   if (input.managed?.state === "failed") return `The managed browser failed: ${input.managed.lastError ?? "see the browser log"}. Run /browse-doctor again after fixing it.`
   if (input.managed?.state === "starting") return "The managed browser is starting; run /browse-doctor again in a few seconds."
-  if (input.scope && scopeResult === undefined) return `Run /browse-doctor again to prepare session "${input.scope.session}", or pair the browser first with \`browse pair\`.`
   if (!live.status) return `Run \`${input.binary.path} status\` in a terminal and fix what it reports.`
   if (!live.status.relay.running) return "Ask the agent to open a page, which starts the relay."
+  if (relay === undefined) return "Something answers on the relay port that is not a browse relay. Stop it, or set OPENCODE_BROWSER_PORT to another port."
   if (!live.status.extension.connected) {
     if (live.status.extension.nextStep) return live.status.extension.nextStep
-    return "Pair the browse extension: run `browse pair`, then enter the code on the extension's options page."
+    return "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page."
   }
   return "Nothing to do."
 }
@@ -174,31 +144,19 @@ export function registerDoctorCommand(ctx: CommandContext, provider: BrowseProvi
   return ctx.command.transform((editor) =>
     editor.add({
       name: "browse-doctor",
-      description: "Check Browse's binary, relay, extension and scope, and repair the pinned session",
+      description: "Check Browse's binary, relay, extension and managed browser, and print the one next step",
       execute: async ({ sessionID }) => {
         const binary = provider.binary
-        let vendor: unknown
-        const problems = [...provider.problems()]
-        if (binary !== undefined) {
-          const result = await runBinary(binary.path, ["doctor", "--json"], { timeoutMs: 30_000 })
-          vendor = parseJsonOutput(result.stdout)
-          if (result.code !== 0) problems.push(errorText("DOCTOR_FAILED", "The vendor doctor exited non-zero.", "Read its checks above, fix the first failing one, then run /browse-doctor again."))
-        }
-        let scopeResult: ScopeResult | undefined
-        if (provider.scope !== undefined) scopeResult = await provider.applyScope(true).catch(() => undefined)
-        const text = renderDoctor(
-          {
-            ...(binary ? { binary } : {}),
-            host: provider.host,
-            live: await provider.live(true),
-            ...(provider.scope ? { scope: provider.scope } : {}),
-            ...(provider.managed ? { managed: provider.managed.status() } : {}),
-            ...(provider.recording ? { recording: provider.recording } : {}),
-            ...(scopeResult ? { scopeResult } : {}),
-            problems,
-          },
-          vendor,
-        )
+        const live = await provider.live(true)
+        const text = renderDoctor({
+          ...(binary ? { binary } : {}),
+          host: provider.host,
+          live,
+          ...(live.status?.relay.running ? { relay: await relayVersion() } : {}),
+          ...(provider.managed ? { managed: provider.managed.status() } : {}),
+          ...(provider.recording ? { recording: provider.recording } : {}),
+          problems: provider.problems(),
+        })
         await ctx.session.synthetic({ sessionID, text, description: "Browse doctor", resume: false })
       },
     }),
@@ -210,7 +168,7 @@ export function registerInstallCommands(ctx: CommandContext, provider: BrowsePro
   const install = ctx.command.transform((editor) =>
     editor.add({
       name: "browse-install",
-      description: "Download and verify the pinned browse binary (about 115-135 MB), then restart OpenCode",
+      description: "Download and verify the pinned browse binary (about 5-7 MB), then restart OpenCode",
       execute: async ({ sessionID }) => {
         let text: string
         const options = provider.options
@@ -281,4 +239,3 @@ export function registerStopRelayCommand(
     }),
   )
 }
-

@@ -1,4 +1,4 @@
-// The `report` method: browse's full diagnostic answer — binary, relay, extension, scope, managed browser, recording
+// The `report` method: browse's full diagnostic answer — binary, relay, extension, managed browser, recording
 // readiness, the agents that lack the rules, and the one next step. `/browse-status` prints it and the status dialog
 // reads it over the contract's one RPC id; the contract's `status` is the short answer for apps and agents.
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
@@ -13,7 +13,7 @@ export interface ReportParts {
 
 export function reportHandler(parts: ReportParts): MethodHandler {
   return {
-    description: "Read Browse's diagnostic report: binary, relay, extension, scope, managed browser, recording readiness and the next step.",
+    description: "Read Browse's diagnostic report: binary, relay, extension, managed browser, recording readiness and the next step.",
     input: EMPTY,
     output: REPORT_SCHEMA,
     async run(_input, call) {

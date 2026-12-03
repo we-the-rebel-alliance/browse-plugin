@@ -50,7 +50,7 @@ describe("the tarball", () => {
     expect(notice).toContain("public manifest key")
     expect(notice).toContain("solid-js 1.9.18")
     expect(notice).toContain("Copyright (c) 2016-2025 Ryan Carniato")
-    expect(notice).toContain("b2c22c020b8e8f3930d8d15bfa3f8a52f25dc260")
+    expect(notice).toContain("be5528ff2194c8defab74d41e13abb7cb149548e")
     expect(notice).toContain("solid-sonner 0.3.1")
     expect(notice).toContain("Copyright (c) 2022 Robert Soriano")
     expect(notice).toContain("yaml 2.9.1 (ISC), in dist/index.js")

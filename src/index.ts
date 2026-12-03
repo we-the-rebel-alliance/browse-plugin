@@ -8,7 +8,6 @@ import { createHandlers } from "./handlers/index.js"
 import { manifest, packageVersion } from "./manifest.js"
 import { parseOptions } from "./options.js"
 import { createProvider } from "./provider/index.js"
-import { applyScopeNarrowing } from "./scope.js"
 import { readSkills, registerSkills } from "./skills.js"
 
 export default Plugin.define({
@@ -24,8 +23,6 @@ export default Plugin.define({
       const handlers = createHandlers({ manifest, version: packageVersion, hostVersion: ctx.app.version, report: provider.report })
       const registration = await register(ctx, manifest, handlers)
 
-      // The scoped profile narrows the contract's rules; it runs after `register` so its rules come after them.
-      if (provider.options !== undefined) await applyScopeNarrowing(ctx, manifest, provider.options, (problem) => provider.note(problem))
       const skillRegistration = await registerSkills(ctx, skills)
       await registerStatusCommand(ctx, manifest, provider)
       await registerDoctorCommand(ctx, provider)

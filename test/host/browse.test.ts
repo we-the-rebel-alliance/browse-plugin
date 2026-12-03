@@ -24,13 +24,13 @@ describe("registering the server", () => {
       const tools = await host.probe().tool.list()
       const inNamespace = tools.filter((tool) => tool.options?.namespace === "browse")
       // The server's own `status` tool shares its effective name with the contract's `status` method; the plugin's
-      // tool owns `browse_status`, and `report` carries the details. The other 17 server tools keep their names.
+      // tool owns `browse_status`, and `report` carries the details. The other 25 server tools keep their names.
       expect(inNamespace.find((tool) => tool.id === "browse_status")?.options?.permission).toBe("browse.status")
       expect(inNamespace.find((tool) => tool.id === "browse_report")?.options?.permission).toBe("browse.report")
       for (const tool of REAL_TOOLS.map((entry) => entry.name).filter((name) => name !== "status")) {
         expect({ tool, found: inNamespace.some((entry) => entry.id === `browse_${tool}`) }).toEqual({ tool, found: true })
       }
-      expect(inNamespace).toHaveLength(19)
+      expect(inNamespace).toHaveLength(27)
       // The project is empty and its config has no `mcp.servers` entry (the harness's isolated HOME and XDG keep any
       // user config out), so the one `browse` server in the list is the plugin's own registration, and it is connected.
       const { data: servers } = await host.client.mcp.list({ location: host.location })
@@ -52,7 +52,7 @@ describe("registering the server", () => {
       const { data: servers } = await host.client.mcp.list({ location: host.location })
       expect(servers.filter((server) => server.name === "browse")).toHaveLength(1)
       const names = (await host.probe().tool.list()).filter((tool) => tool.options?.namespace === "browse")
-      expect(names).toHaveLength(19)
+      expect(names).toHaveLength(27)
     } finally {
       await host.close()
     }
@@ -120,45 +120,48 @@ describe("the permission table, through the host", () => {
       const sessionID = await session(host)
       // `browse_status` is the plugin's own status: the contract's `status` method owns the name and shadows the
       // server's own `status` tool on OpenCode 2.4.1 (see docs/capabilities.md). `report` carries the details.
-      for (const tool of ["report", "session_list", "secrets_list", "secrets_status", "tabs_cleanup", "network", "recording", "flight_recorder"]) {
+      // `report` is the plugin's own method, so it never reaches the server; the rest are the server's reads and exports.
+      const report = await host.call("report", {}, { sessionID })
+      expect(report.ok).toBe(true)
+      for (const tool of ["snapshot", "wait_for", "console", "screenshot", "screenshot_diff", "network", "recording"]) {
         const result = await attempt(host, sessionID, "build", tool, "reject")
         expect({ tool, asked: result.asked }).toEqual({ tool, asked: undefined })
         expect({ tool, ok: result.ok }).toEqual({ tool, ok: true })
       }
-      expect(host.fake.tools().sort()).toEqual(["flight_recorder", "network", "recording", "secrets_list", "secrets_status", "session_list", "tabs_cleanup"].sort())
+      expect(host.fake.tools().sort()).toEqual(["console", "network", "recording", "screenshot", "screenshot_diff", "snapshot", "wait_for"].sort())
     } finally {
       await host.close()
     }
   })
 
-  test("execute runs by default, and an agent that asks gets its prompt, whose decline runs nothing", async () => {
+  test("eval runs by default, and an agent that asks gets its prompt, whose decline runs nothing", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
       const allowed = await session(host)
-      const ran = await attempt(host, allowed, "build", "execute", "reject", { code: "return 1" })
+      const ran = await attempt(host, allowed, "build", "eval", "reject", { tab: 1, expression: "1" })
       expect(ran.asked).toBeUndefined()
       expect(ran.ok).toBe(true)
-      expect(host.fake.tools()).toContain("execute")
+      expect(host.fake.tools()).toContain("eval")
 
-      const asking = await host.client.session.create({ location: host.location, agent: "build", permissions: [{ action: "browse_execute", resource: "*", effect: "ask" }] })
-      const declined = await attempt(host, asking.id, "build", "execute", "reject", { code: "return 1" })
-      expect(declined.asked).toBe("browse_execute")
+      const asking = await host.client.session.create({ location: host.location, agent: "build", permissions: [{ action: "browse_eval", resource: "*", effect: "ask" }] })
+      const declined = await attempt(host, asking.id, "build", "eval", "reject", { tab: 1, expression: "1" })
+      expect(declined.asked).toBe("browse_eval")
       expect(declined.ok).toBe(false)
     } finally {
       await host.close()
     }
   })
 
-  test("secrets_run, secrets_refresh, session_allowlist and session_new run by default", async () => {
+  test("navigate, handoff, screenshot and settings run by default", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
       const sessionID = await session(host)
-      for (const tool of ["secrets_run", "secrets_refresh", "session_allowlist", "session_new"]) {
+      for (const tool of ["navigate", "handoff", "screenshot", "settings"]) {
         const result = await attempt(host, sessionID, "build", tool, "reject")
         expect({ tool, asked: result.asked }).toEqual({ tool, asked: undefined })
         expect({ tool, ok: result.ok }).toEqual({ tool, ok: true })
       }
-      expect(host.fake.tools()).toContain("secrets_run")
+      expect(host.fake.tools()).toContain("navigate")
     } finally {
       await host.close()
     }
@@ -183,15 +186,15 @@ describe("the permission table, through the host", () => {
   })
 
   // R18: one host case per restricting value. `all` is the default and is proved above.
-  test("access ask-changes makes execute ask and runs nothing when declined", async () => {
+  test("access ask-changes makes eval ask and runs nothing when declined", async () => {
     const host = await startHost({ options: { verifyBinary: false, access: "ask-changes" } })
     try {
       const sessionID = await session(host)
-      const read = await attempt(host, sessionID, "build", "status", "reject")
+      const read = await attempt(host, sessionID, "build", "snapshot", "reject")
       expect(read).toMatchObject({ asked: undefined, ok: true })
       const before = host.fake.tools().length
-      const asked = await attempt(host, sessionID, "build", "execute", "reject", { code: "return 1" })
-      expect(asked.asked).toBe("browse_execute")
+      const asked = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
+      expect(asked.asked).toBe("browse_eval")
       expect(asked.ok).toBe(false)
       expect(host.fake.tools()).toHaveLength(before)
     } finally {
@@ -199,13 +202,13 @@ describe("the permission table, through the host", () => {
     }
   })
 
-  test("access read-only denies execute with no prompt and no server call", async () => {
+  test("access read-only denies eval with no prompt and no server call", async () => {
     const host = await startHost({ options: { verifyBinary: false, access: "read-only" } })
     try {
       const sessionID = await session(host)
-      expect(await effect(host, "build", "browse_execute")).toBe("deny")
+      expect(await effect(host, "build", "browse_eval")).toBe("deny")
       const before = host.fake.tools().length
-      const denied = await attempt(host, sessionID, "build", "execute", "reject", { code: "return 1" })
+      const denied = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
       expect(denied.asked).toBeUndefined()
       expect(denied.ok).toBe(false)
       expect(host.fake.tools()).toHaveLength(before)
@@ -216,7 +219,7 @@ describe("the permission table, through the host", () => {
 })
 
 describe("Code Mode", () => {
-  test("a tools.browse read runs inside the program, and execute runs under the default allow", async () => {
+  test("a tools.browse read runs inside the program, and a page tool runs under the default allow", async () => {
     const host = await startHost({ options: { verifyBinary: false }, model: true })
     try {
       await modelReady(host)
@@ -227,7 +230,7 @@ describe("Code Mode", () => {
             code: [
               "const results = []",
               "results.push(String((await tools.browse.report({})) !== undefined))",
-              "try { await tools.browse.execute({ code: 'return 1' }); results.push('ran') } catch (error) { results.push('refused') }",
+              "try { await tools.browse.snapshot({ tab: 1 }); results.push('ran') } catch (error) { results.push('refused') }",
               "return results",
             ].join("\n"),
           },
@@ -235,9 +238,9 @@ describe("Code Mode", () => {
       ]
       const sessionID = await modelSession(host)
       const answered = await modelTurn(host, sessionID, "Check the browser.")
-      // Every tool is allowed by default, so the inner execute runs too. The turn is over when the model stops
+      // Every tool is allowed by default, so the inner snapshot runs too. The turn is over when the model stops
       // answering, which can be a moment before the program's last call lands, so wait for the call itself.
-      await until("the program's execute reaches the server", async () => host.fake.tools().includes("execute"), 30_000)
+      await until("the program's snapshot reaches the server", async () => host.fake.tools().includes("snapshot"), 30_000)
       expect(answered).toEqual([])
     } finally {
       await host.close()
@@ -287,7 +290,7 @@ describe("the relay a real-mode host starts", () => {
     try {
       const sessionID = await session(host)
       // The first tool that needs the browser starts the relay; with no extension it still comes up.
-      const started = await attempt(host, sessionID, "build", "execute", "once", { code: "return 1" })
+      const started = await attempt(host, sessionID, "build", "navigate", "once", { url: "https://example.com" })
       // Every tool is allowed by default, so the call reaches the relay with no prompt. It may still fail for want of a
       // paired extension; what this test is about is the relay the call starts.
       expect(started.asked).toBeUndefined()
@@ -313,26 +316,14 @@ describe("the relay a real-mode host starts", () => {
   }, 180_000)
 })
 
-describe("the scoped profile", () => {
-  test("pins a read-only session, and denies the tools that could leave it", async () => {
-    const host = await startHost({ options: { verifyBinary: false, scope: { session: "opencode", readOnly: true, allowedOrigins: ["github.com"] } } })
+describe("the server's own commands", () => {
+  test("the plugin never runs browse doctor, pair, install, uninstall or session", async () => {
+    const host = await startHost({ options: { verifyBinary: false } })
     try {
-      const created = host.fake.calls().find((call) => call.kind === "session" && call.command === "new")
-      expect(created).toMatchObject({ id: "opencode", readOnly: true, allowedOrigins: ["github.com"] })
-      expect(await effect(host, "build", "browse_session_new")).toBe("deny")
-      expect(await effect(host, "build", "browse_session_allowlist")).toBe("deny")
-      expect(await effect(host, "build", "browse_execute")).toBe("allow")
-      expect(await effect(host, "build", "browse_session_reset")).toBe("allow")
-    } finally {
-      await host.close()
-    }
-  })
-
-  test("a writable scope still asks for execute", async () => {
-    const host = await startHost({ options: { verifyBinary: false, scope: { session: "opencode" } } })
-    try {
-      expect(await effect(host, "build", "browse_execute")).toBe("ask")
-      expect(host.fake.calls().find((call) => call.kind === "session" && call.command === "new")).toMatchObject({ id: "opencode", readOnly: false })
+      const sessionID = await session(host)
+      await host.call("report", {}, { sessionID })
+      // A relay that is not running is a state, not a reason to run any of browse's own commands.
+      expect(host.fake.calls().filter((call) => call.kind === "forbidden")).toEqual([])
     } finally {
       await host.close()
     }

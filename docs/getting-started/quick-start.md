@@ -7,11 +7,12 @@
    opencode
    ```
 
-2. Run `/browse-status`. It shows the binary, relay, extension, scope and the one next step.
+2. Run `/browse-status`. It shows the binary, relay, extension and the one next step.
 
-3. Run `/browse-doctor` and pair the extension with the command it prints. The extension needs the pairing once.
+3. Pair the extension once: run `/browse-doctor` for the next step, run `browse pair` in a terminal, and enter the code
+   on the extension's options page.
 
-4. Ask the agent to open a page with the browse tools. The first browser call starts the relay.
+4. Ask the agent to open a page. The first browser call starts the relay.
 
 5. Watch the browser, or take over for a login, 2FA or a payment. The agent hands those steps to the person.
 
@@ -19,5 +20,5 @@
 
 - [The person's browser](../guides/real-browser.md) for real mode and the hand-back.
 - [Managed browser](../guides/managed-browser.md) for a separate Chromium with its own profile.
-- [Sessions and scope](../guides/sessions.md) to keep an agent inside one session.
+- [Access and tabs](../reference/access.md) to choose what a call may do, and to keep a tab on a few sites.
 - [Troubleshooting](../guides/troubleshooting.md) when a step does not start.

@@ -38,11 +38,11 @@ function ready(agents: readonly string[] = []): Report {
     host,
     level: "all",
     mode: "real",
-    binary: { path: "/opt/browse", version: "0.0.15", source: "package", verified: true, tested: true, supported: true },
+    binary: { path: "/opt/browse", version: "0.1.5", source: "package", verified: true, tested: true, supported: true },
     server: { status: "connected" },
-    relay: { running: true, version: "0.0.15", stale: false },
-    extension: { connected: true, version: "0.0.15", pairingState: "paired", compatible: true, nextStep: null },
-    tools: ["status", "session_list"],
+    relay: { running: true, version: "0.1.5", stale: false },
+    extension: { connected: true, version: "0.1.5", pairingState: "paired", compatible: true, nextStep: null },
+    tools: ["status", "snapshot"],
     unguardedAgents: agents,
   })
 }
@@ -73,10 +73,10 @@ describe("the status method", () => {
       host,
       level: "all",
       mode: "real",
-      binary: { path: "/opt/browse", version: "0.0.15", source: "package", verified: true, tested: true, supported: true },
+      binary: { path: "/opt/browse", version: "0.1.5", source: "package", verified: true, tested: true, supported: true },
       server: { status: "connected" },
-      relay: { running: true, version: "0.0.15", stale: false },
-      extension: { connected: true, version: "0.0.15", pairingState: "paired", compatible: true, nextStep: null },
+      relay: { running: true, version: "0.1.5", stale: false },
+      extension: { connected: true, version: "0.1.5", pairingState: "paired", compatible: true, nextStep: null },
       problems: [...extra],
       unguardedAgents: agents,
     })
@@ -93,6 +93,6 @@ describe("the report method", () => {
     const handlers = createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.1", report: async (agents) => ready(agents) })
     const report = (await handlers.report.run({}, call(async () => ({ ok: true, agents: ["build"] })))) as Record<string, unknown>
     expect(report).toMatchObject({ version: pkg.version, state: "connected", mode: "real", unguardedAgents: ["build"] })
-    expect(report.access).toEqual({ run: 18, ask: 0, off: 0 })
+    expect(report.access).toEqual({ run: 26, ask: 0, off: 0 })
   })
 })
