@@ -59,11 +59,62 @@ jobs:
       - run: npm run test:skills
       - run: npm run test:parity
 
+  # The brand guard reads the repository's own text and its paths, and fails on a platform product name
+  # (principle 4.5). `dist/`, `vendor/` and `managed-extension/` are generated or vendored output and are out of its
+  # scope, exactly as they are for the organisation's own brand rule.
+  brand:
+    name: brand
+    runs-on: boxd-public
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/brand-guard.mjs
+
+  # The site builds with the pinned tools and `--strict` fails on a warning, and the proof below fails when the built
+  # site carries no face or asks a font host (decision 0040).
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned docs tools
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -r docs/requirements.txt
+      - name: Build the site
+        run: .venv/bin/mkdocs build --strict
+      - name: The site carries its faces and asks no font host
+        run: |
+          set -euo pipefail
+          for file in OpenMono-Regular.woff2 OpenMono-Italic.woff2 OpenMono-SemiBold.woff2 OpenMono-Bold.woff2; do
+            test -f "site/fonts/openmono/${file}"
+          done
+          test -f site/fonts/openmono/OFL.txt
+          test -f site/fonts/inter/InterVariable.woff2
+          test -f site/fonts/inter/InterVariable-Italic.woff2
+          test -f site/fonts/inter/OFL.txt
+          grep -q -- '--md-code-font: "OpenMono"' site/stylesheets/extra.css
+          grep -q -- '--md-text-font: "Inter"' site/stylesheets/extra.css
+          if grep -rIlE 'fonts\.googleapis\.com|fonts\.gstatic\.com' site; then
+            echo "the built site asks a font host" >&2
+            exit 1
+          fi
+
   # The one check the branch rule requires (`ci`): it passes only when every job above passed.
   ci:
     name: ci
     if: always()
-    needs: [plugin, suite]
+    needs: [plugin, suite, brand, docs]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

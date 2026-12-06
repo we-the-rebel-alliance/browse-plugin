@@ -35,7 +35,7 @@ The MCP wrapper (`bin/mcp.mjs`) re-verifies the pin at every spawn, so a stale f
 Every reason the plugin shows is one line, at most 160 characters, with URL query strings and fragments dropped,
 `Bearer`/`Basic` values, JWTs and token-shaped words replaced, and control characters removed. `status` uses the
 contract's `redactReason`; the diagnostic report uses the same shapes. No credential, token or query string is written
-to status, the dialog, a log or a session message.
+to status, the view, a log or a session message.
 
 ## Permissions
 

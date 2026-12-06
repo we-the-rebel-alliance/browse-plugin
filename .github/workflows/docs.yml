@@ -1,8 +1,11 @@
 name: docs
 
 # Builds the documentation site on every push to master and every manual run, and publishes it to GitHub Pages only
-# from a push to master. The organisation's reusable workflow carries the deploy condition, the pinned docs tools and
-# the Pages actions, so this repository keeps no copy of them.
+# from a push to master. The deploy job carries the condition itself, so a manual run on another branch builds and
+# stops. The site sets code in OpenMono and text in Inter, both self-hosted under `docs/fonts/` (decision 0040).
+#
+# Every action is pinned to a full commit, and every job runs on the organisation's public runner, `boxd-public`
+# (decision 0025).
 
 on:
   push:
@@ -12,13 +15,63 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  pages:
-    name: pages
+  build:
+    name: build
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned docs tools
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -r docs/requirements.txt
+      - name: Build the site
+        run: .venv/bin/mkdocs build --strict
+      - name: The site carries its faces and asks no font host
+        run: |
+          set -euo pipefail
+          for file in OpenMono-Regular.woff2 OpenMono-Italic.woff2 OpenMono-SemiBold.woff2 OpenMono-Bold.woff2; do
+            test -f "site/fonts/openmono/${file}"
+          done
+          test -f site/fonts/openmono/OFL.txt
+          test -f site/fonts/inter/InterVariable.woff2
+          test -f site/fonts/inter/InterVariable-Italic.woff2
+          test -f site/fonts/inter/OFL.txt
+          grep -q -- '--md-code-font: "OpenMono"' site/stylesheets/extra.css
+          grep -q -- '--md-text-font: "Inter"' site/stylesheets/extra.css
+          if grep -rIlE 'fonts\.googleapis\.com|fonts\.gstatic\.com' site; then
+            echo "the built site asks a font host" >&2
+            exit 1
+          fi
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: deploy
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: boxd-public
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
-    with:
-      runner: boxd-public
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

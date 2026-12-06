@@ -55,7 +55,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0
 opencode
 ```
 

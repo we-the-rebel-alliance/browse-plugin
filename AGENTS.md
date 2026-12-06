@@ -36,6 +36,7 @@ OpenCode and reports its state. There are no accounts, no sources and no actions
 | `npm run test:skills` | the skills on the real 2.4.1 host: every `skills/*/SKILL.md` registers, and a broken one is skipped and reported (part of `npm run check`) |
 | `npm run test:parity` | the browser tool names the fixture records, both skills, five commands, status/report, every agent's rules and the local identity, on the real 2.4.1 host (part of `npm run check`) |
 | `npm run test:managed` | managed mode's download and pairing checks (network, slow) |
+| `npm run brand:guard` | reads the repository's own text and paths and fails on a platform product name; the `brand` CI job runs it |
 | `npm run drift` | compares the manifest's pass-through tools with the pinned fixture, captured with `OPENCODE_BROWSER_TOOLS=plain` |
 | `npm run bin:ensure` | fetches and verifies the pinned binary into `.cache/bin` |
 | `npx plugin-kit release <version>` | cuts a release tag; CI publishes it |
@@ -46,11 +47,11 @@ OpenCode and reports its state. There are no accounts, no sources and no actions
 src/index.ts        one register call, assertHost, setup's disposal
 src/handlers/       status and report: the plugin's own methods
 src/provider/       the binary, the MCP server, managed mode, the relay, recording
-src/report.ts       the report's types, its formatting and the dialog's RPC definition
+src/report.ts       the report's types, its formatting and the view's RPC definition
 src/report-build.ts the report's builder and the manifest's access counts
 src/skills.ts       the two shipped skills, registered through ctx.skill
 src/commands.ts     the five slash commands
-src/tui.ts          the status dialog
+src/tui.ts          the status view
 skills/             browse and browse-capture
 test/unit/          handlers, options, manifest, the provider's pure parts
 test/host/          the plugin in a real OpenCode 2.4.1 host
