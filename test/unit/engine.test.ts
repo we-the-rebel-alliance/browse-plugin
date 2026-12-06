@@ -20,7 +20,7 @@ describe("version", () => {
   test("reads a bare or prefixed version and ignores a suffix", () => {
     expect(parseVersion("0.1.4")).toBe("0.1.4")
     expect(parseVersion("browse 0.1.4\n")).toBe("0.1.4")
-    expect(parseVersion("0.1.5-dev.3")).toBe("0.1.5")
+    expect(parseVersion("0.3.1-dev.3")).toBe("0.3.1")
     expect(parseVersion("no version")).toBeUndefined()
   })
 })
@@ -34,21 +34,21 @@ describe("JSON from the CLI", () => {
   })
 
   test("parses the status envelope defensively", () => {
-    // browse 0.1.5's own answer: the relay, the extension, the tabs, and the CLI's setup.
+    // browse 0.3.1's own answer: the relay, the extension, the tabs, and the CLI's setup.
     expect(
       parseStatus({
         connected: true,
         pairingState: "connected",
         nextStep: null,
-        relay: { version: "0.1.5", endpoint: "http://127.0.0.1:19988", instanceId: "i", startedAt: "now", pid: 42 },
-        extension: { connected: true, pairingState: "connected", version: "0.1.5", protocolCompatible: true, nextStep: null, browsers: [] },
+        relay: { version: "0.3.1", endpoint: "http://127.0.0.1:19988", instanceId: "i", startedAt: "now", pid: 42 },
+        extension: { connected: true, pairingState: "connected", version: "0.3.1", protocolCompatible: true, nextStep: null, browsers: [] },
         tabs: [],
-        autoUpdate: { mode: "on", effective: "off", version: "0.1.5" },
-        setup: { installed: false, version: "0.1.5", executable: "/opt/browse", agents: [] },
+        autoUpdate: { mode: "on", effective: "off", version: "0.3.1" },
+        setup: { installed: false, version: "0.3.1", executable: "/opt/browse", agents: [] },
       }),
     ).toEqual({
-      relay: { running: true, version: "0.1.5", stale: false },
-      extension: { connected: true, version: "0.1.5", pairingState: "connected", protocolCompatible: true, nextStep: null },
+      relay: { running: true, version: "0.3.1", stale: false },
+      extension: { connected: true, version: "0.3.1", pairingState: "connected", protocolCompatible: true, nextStep: null },
       autoUpdate: "off",
       updateAvailable: null,
       relayError: null,
@@ -63,10 +63,10 @@ describe("JSON from the CLI", () => {
     })
     expect(parseStatus("x")).toBeUndefined()
     // The relay runs another build than the CLI that answers: stale, not the pinned relay.
-    expect(parseStatus({ relay: { version: "0.1.4" }, setup: { version: "0.1.5" } })?.relay.stale).toBe(true)
+    expect(parseStatus({ relay: { version: "0.1.5" }, setup: { version: "0.3.1" } })?.relay.stale).toBe(true)
     // A newer release the update check found is named; the running one is not.
-    expect(parseStatus({ relay: {}, setup: { version: "0.1.5" }, autoUpdate: { effective: "on", latest: "0.2.0" } })?.updateAvailable).toBe("0.2.0")
-    expect(parseStatus({ relay: {}, setup: { version: "0.1.5" }, autoUpdate: { effective: "on", latest: "0.1.5" } })?.updateAvailable).toBeNull()
+    expect(parseStatus({ relay: {}, setup: { version: "0.3.1" }, autoUpdate: { effective: "on", latest: "0.4.0" } })?.updateAvailable).toBe("0.4.0")
+    expect(parseStatus({ relay: {}, setup: { version: "0.3.1" }, autoUpdate: { effective: "on", latest: "0.3.1" } })?.updateAvailable).toBeNull()
     // A relay that panicked says so, and the extension's own next step is carried.
     expect(parseStatus({ relay: { error: "the relay panicked" } })?.relayError).toBe("the relay panicked")
     expect(parseStatus({ pairingState: "not-seen", nextStep: "Add the extension." })?.extension.nextStep).toBe("Add the extension.")
@@ -86,7 +86,7 @@ describe("resolution", () => {
     const cacheRoot = join(root, "cache")
     mkdirSync(join(root, "manifest"), { recursive: true })
     writeFileSync(join(root, "manifest", "browse.json"), JSON.stringify({
-      version: "0.1.5",
+      version: "0.3.1",
       upstream: "https://github.com/anomalyco/browse",
       licence: "MIT",
       targets: { [key]: { target: "test", sha256: options.pinned ?? sha(binary), bytes: Buffer.byteLength(binary) } },
@@ -126,7 +126,7 @@ describe("resolution", () => {
     const r = release("binary")
     place(r.cached, "binary")
     const info = await resolveBinary({ packageRoot: r.root, cacheRoot: r.cacheRoot })
-    expect(info).toMatchObject({ source: "package", version: "0.1.5", verified: true, pinned: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
+    expect(info).toMatchObject({ source: "package", version: "0.3.1", verified: true, pinned: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
   })
 
   test("a cached binary that is not the pinned bytes is never run: without permission it is refused, and the file stays", async () => {

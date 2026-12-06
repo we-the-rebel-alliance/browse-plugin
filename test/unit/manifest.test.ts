@@ -115,7 +115,7 @@ describe("the capabilities manifest", () => {
 
   test("declares the same tool names the pinned fixture recorded", () => {
     const fixture = JSON.parse(read("test/fixtures/live-tools.json")) as { serverInfo: { version: string }; surface: string; tools: { name: string }[] }
-    expect(fixture.serverInfo.version).toBe("0.1.5")
+    expect(fixture.serverInfo.version).toBe("0.3.1")
     expect(fixture.surface).toBe("plain")
     expect(fixture.tools).toHaveLength(26)
   })

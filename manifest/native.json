@@ -13,45 +13,45 @@
       "darwin-arm64": {
         "name": "browse-darwin-arm64.gz",
         "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-darwin-arm64.gz",
-        "bytes": 2915307,
-        "sha256": "dc77544766542bda1cb6335d3c3ad40528d2724bbd06346cd9b27f69d1c5e079",
+        "bytes": 3281619,
+        "sha256": "3fec50704801c1d8b6040742e3f3b3964add5e734cbb358a6a5f33baca3a372d",
         "executable": {
           "name": "browse",
-          "bytes": 5040320,
-          "sha256": "fda262b858353944c9ec8d92a00ccfe648fca778e2f7e340eee0613082333a0b"
+          "bytes": 5676336,
+          "sha256": "7faa93a29580f63fbb6ff38368155ede29b22f1604f05c55d4979e34e235a86a"
         }
       },
       "darwin-x64": {
         "name": "browse-darwin-x64.gz",
         "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-darwin-x64.gz",
-        "bytes": 3074626,
-        "sha256": "893ed9fe44bee34a990a2049b464dd62a6b2342066cd533cd91777580bd8e5e5",
+        "bytes": 3494249,
+        "sha256": "010f1360e0995f7ea3f5470599c56da87ea27debd5de5b183176bb5f49fac903",
         "executable": {
           "name": "browse",
-          "bytes": 6098088,
-          "sha256": "4a9bb7e851a8e49a13899859c28dc0479a4df655febb9239560bc96465a3bdb3"
+          "bytes": 6968800,
+          "sha256": "bc0211fa2c8b09e286737f3b6c1273966bcc3ac210fa8f85f4b7a279a8386f29"
         }
       },
       "linux-arm64-gnu": {
         "name": "browse-linux-arm64-gnu.gz",
         "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-linux-arm64-gnu.gz",
-        "bytes": 3275464,
-        "sha256": "bf343aea3345aa221f9ebeda835da60a2bc884c8524f71f53eb03c5850db02e2",
+        "bytes": 3719092,
+        "sha256": "f9ee6b399e3289a1d00d3c22fdf08769e5415225db9394a90eedc65f36792ced",
         "executable": {
           "name": "browse",
-          "bytes": 6148936,
-          "sha256": "7c08066a58144dfcafb67f97c33e288d298bbd4f7a9d0b306f34dae247e8ba32"
+          "bytes": 6982056,
+          "sha256": "fd5dedcb52a65ccf0e3d637a084444a8d5bddd3163e48bb6002f484b9d065963"
         }
       },
       "linux-x64-gnu": {
         "name": "browse-linux-x64-gnu.gz",
         "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-linux-x64-gnu.gz",
-        "bytes": 3415355,
-        "sha256": "49b4c387e23b51be1c265ff0f473c847fafeeef457c98132a5c8e7111caceb82",
+        "bytes": 3897809,
+        "sha256": "cbd450fed45b5aade4701c54630626922b6f68a3982f4531670b866cb1959f4c",
         "executable": {
           "name": "browse",
-          "bytes": 7238496,
-          "sha256": "3e78752afc665d8aab122449abdf6f3ae9f22667588ea90c3d6319b7b80d0af8"
+          "bytes": 8313400,
+          "sha256": "7298d7d6f5d4ea7247150f3f9b6289343cb31838ae9d0f53fd7375a1a39039d9"
         }
       }
     }

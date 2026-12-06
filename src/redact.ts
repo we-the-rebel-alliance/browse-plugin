@@ -44,6 +44,12 @@ export function shortReason(text: string): string | undefined {
   return cut(reason, REASON_LIMIT)
 }
 
+/** What a thrown value says: an error's message, a plain object's `message` (the engine rejects an RPC with one), else the value. */
+const said = (error: unknown): string => {
+  if (error instanceof Error) return error.message
+  const message = typeof error === "object" && error !== null ? (error as { message?: unknown }).message : undefined
+  return typeof message === "string" ? message : String(error)
+}
+
 /** An error's message, or the value itself, as a short reason; `fallback` when nothing is left. */
-export const reasonOf = (error: unknown, fallback = "no reason given") =>
-  shortReason(error instanceof Error ? error.message : String(error)) ?? fallback
+export const reasonOf = (error: unknown, fallback = "no reason given") => shortReason(said(error)) ?? fallback

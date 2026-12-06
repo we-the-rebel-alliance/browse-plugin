@@ -23,11 +23,15 @@ Ask the agent to open a page. The first call starts the relay. If the extension 
 ## When a desktop app lends the browser
 
 On a host that runs the agent away from the person's computer, a desktop app on that computer can lend its Chrome to the
-agent. The host then declares the `chrome` capability to every plugin in the engine, and this plugin uses its device
-transport: no relay runs beside the engine, nothing is downloaded there, and each tool call is sent to the host as one
-request that the desktop answers. The desktop holds the per-task allowance and shows the person what the agent asks, so
-the plugin adds no gate of its own, and the local commands (`/browse-doctor`, `/browse-install`,
-`/browse-install-browser`, `/browse-stop-relay`) are not offered: there is nothing local to install, diagnose or stop.
+agent. The host then declares the `chrome` capability to every plugin in the engine (or `"browser": "device"` is set),
+and this plugin uses its device transport: no relay runs beside the engine, nothing is downloaded there, `access`
+defaults safely to `ask-changes`, only the 13 safe remote tools (`navigate`, `snapshot`, `click`, `fill`, `type`,
+`press`, `select`, `hover`, `scroll`, `wait_for`, `screenshot`, `tabs`, `handoff`) are registered, and each allowed call
+is sent to the host as one request that the desktop answers. High-risk tools (`execute`, `eval`, `upload`, `network`,
+`settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`) are refused remotely, as is a `screenshot` that
+names a `path` (the file would be saved on the person's computer), and the local commands
+(`/browse-doctor`, `/browse-install`, `/browse-install-browser`, `/browse-stop-relay`) are not offered: there is
+nothing local to install, diagnose or stop.
 
 `status` says the plugin is in device mode. A refusal from the desktop, such as Not now or Stop, comes back as the tool's
 error with the desktop's own words; hand it to the person and do not retry around it.

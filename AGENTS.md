@@ -87,7 +87,7 @@ The browse tools have two transports, and the host's declaration chooses between
 plugin registers the pinned browse MCP server and the server's own `browse_<tool>` tools drive a relay beside the engine.
 **Device** is used only when the host publishes `globalThis[Symbol.for("metal.capabilities")]?.chrome === true`: a desktop
 app on the person's own computer lends their Chrome, so no local relay, binary or managed browser is started, and the
-plugin registers the browse server's tools itself and sends each call to the host as one `chrome` request. Never detect
+plugin registers the browse server's tools itself and sends each call to the host as one `device.chrome` request. Never detect
 an app, and never start a local relay while the capability is declared. The desktop holds the per-task allowance, so the
 plugin adds no gate of its own.
 

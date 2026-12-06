@@ -19706,7 +19706,7 @@ function assertHost(context, manifest2) {
 
 // src/constants.ts
 var SERVER_NAME = "browse";
-var PINNED_VERSION = "0.1.5";
+var PINNED_VERSION = "0.3.1";
 var PLUGIN_CODES = [
   "SERVER_NOT_REGISTERED",
   "SERVER_LEGACY",
@@ -19727,7 +19727,10 @@ var PLUGIN_CODES = [
   "CHROMIUM_UNVERIFIED",
   "CHROMIUM_INSTALL_FAILED",
   "EXTENSION_UNVERIFIED",
-  "DEVICE_UNAVAILABLE"
+  "DEVICE_UNAVAILABLE",
+  "DEVICE_TOOL_REFUSED",
+  "CAPTURE_REFUSED",
+  "COMPUTER_UNAVAILABLE"
 ];
 var isPluginCode = (value) => typeof value === "string" && PLUGIN_CODES.includes(value);
 var errorText = (code, message, nextStep2) => `${code}: ${message} Next step: ${nextStep2}`;
@@ -20165,7 +20168,7 @@ function parseStatus(raw) {
   const relayVersion2 = text4(relay?.version);
   const cliVersion = text4(setup?.version);
   return {
-    // 0.1.5 answers a running relay with its version, and a stopped one with `running: false` and its endpoint. The
+    // 0.3.1 answers a running relay with its version, and a stopped one with `running: false` and its endpoint. The
     // version is the reliable signal: a stopped relay has none.
     relay: { running: relayVersion2 !== null, version: relayVersion2, stale: relayVersion2 !== null && cliVersion !== null && relayVersion2 !== cliVersion },
     extension: {
@@ -20365,7 +20368,12 @@ function shortReason(text5) {
   if (reason === "") return void 0;
   return cut(reason, REASON_LIMIT);
 }
-var reasonOf2 = (error2, fallback = "no reason given") => shortReason(error2 instanceof Error ? error2.message : String(error2)) ?? fallback;
+var said = (error2) => {
+  if (error2 instanceof Error) return error2.message;
+  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
+  return typeof message === "string" ? message : String(error2);
+};
+var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
 
 // src/report.ts
 var strings = { type: "array", items: { type: "string" } };
@@ -20950,8 +20958,11 @@ var EXAMPLE = `"plugins": [{ "package": "github:we-the-rebel-alliance/browse-plu
 var ACCEPTED = ["path", "browser", "chromiumPath", "headless", "verifyBinary", "allowUntestedHost", "access"];
 var invalid2 = (problem) => new Error(`OPTIONS_INVALID: ${problem}. Next step: fix the plugin options in opencode.json, for example ${EXAMPLE}.`);
 var describe3 = (value) => value === null ? "null" : Array.isArray(value) ? "an array" : typeof value === "string" ? JSON.stringify(value) : typeof value === "object" ? "an object" : String(value);
-function parseOptions(raw) {
-  const defaults = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all" };
+function parseOptions(raw, context = {}) {
+  const deviceDeclared = context.deviceDeclared === true;
+  const defaultBrowser = deviceDeclared ? "device" : "real";
+  const defaultAccess = deviceDeclared ? "ask-changes" : "all";
+  const defaults = { browser: defaultBrowser, headless: false, verifyBinary: true, allowUntestedHost: false, access: defaultAccess };
   try {
     if (raw === void 0 || raw === null) return { ok: true, options: defaults };
     if (typeof raw !== "object" || Array.isArray(raw)) throw invalid2(`The plugin options must be an object, found ${describe3(raw)}`);
@@ -20961,21 +20972,27 @@ function parseOptions(raw) {
         throw invalid2(`Unknown option "${key}". Accepted options: ${ACCEPTED.map((name) => `"${name}"`).join(", ")}`);
       }
     }
-    const { path, browser = "real", chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false, access = "all" } = input;
+    const { path, browser = defaultBrowser, chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false } = input;
     if (path !== void 0 && (typeof path !== "string" || path.trim() === "")) {
       throw invalid2(`The option "path" must be a file path, found ${describe3(path)}`);
     }
-    if (browser !== "real" && browser !== "managed") throw invalid2(`The option "browser" must be "real" or "managed", found ${describe3(browser)}`);
+    if (browser !== "real" && browser !== "managed" && browser !== "device") {
+      throw invalid2(`The option "browser" must be "real", "managed" or "device", found ${describe3(browser)}`);
+    }
     if (chromiumPath !== void 0 && (typeof chromiumPath !== "string" || chromiumPath.trim() === "")) throw invalid2(`The option "chromiumPath" must be a file path, found ${describe3(chromiumPath)}`);
     if (typeof headless !== "boolean") throw invalid2(`The option "headless" must be true or false, found ${describe3(headless)}`);
     if (typeof verifyBinary !== "boolean") throw invalid2(`The option "verifyBinary" must be true or false, found ${describe3(verifyBinary)}`);
     if (typeof allowUntestedHost !== "boolean") throw invalid2(`The option "allowUntestedHost" must be true or false, found ${describe3(allowUntestedHost)}`);
-    if (typeof access !== "string" || !ACCESS_LEVELS.includes(access)) throw invalid2(`The option "access" must be ${ACCESS_LEVELS.map((value) => `"${value}"`).join(", ")}, found ${describe3(access)}`);
+    const effectiveDevice = deviceDeclared || browser === "device";
+    const access = input.access === void 0 ? effectiveDevice ? "ask-changes" : "all" : input.access;
+    if (typeof access !== "string" || !ACCESS_LEVELS.includes(access)) {
+      throw invalid2(`The option "access" must be ${ACCESS_LEVELS.map((value) => `"${value}"`).join(", ")}, found ${describe3(access)}`);
+    }
     return {
       ok: true,
       options: {
         ...typeof path === "string" ? { path: path.trim() } : {},
-        browser,
+        browser: effectiveDevice ? "device" : browser,
         ...typeof chromiumPath === "string" ? { chromiumPath: chromiumPath.trim() } : {},
         headless,
         verifyBinary,
@@ -21006,13 +21023,13 @@ var device_tools_default = [
   },
   {
     name: "tabs",
-    description: "List, open or close tabs. Tabs are the handle every other tool takes as `tab`. `list` returns every agent tab and every tab the user lent (tab id, id when one was chosen, url, title, group, options, lent, lastUsed, busy and browser). An id or group from that list tells you which tabs you opened; use only those unless the user asks you to touch another. `new` opens a background tab (at `url`, else about:blank), waits for it to load and returns its `tab` id; `navigate` without `tab` does the same. Give it an `id` like `work-mail` to name the tab yourself: opening that id again returns the tab it already names, without navigating it, and the id lasts while the tab is open (a relay restart or extension reload keeps it; a browser restart loses it, and opening the id again is a fresh tab). Use it as `tab` in every tool. `keepOpen: true` keeps the tab until an agent or the user closes it, instead of idle cleanup. `close` needs explicit tabs: `tab`, `tabs` or a whole `group`; a lent tab is given back to the user instead of closed. Tabs open in the background and never take focus from the user; close the ones you opened when you're done.",
+    description: "List, open or close tabs. Tabs are the handle every other tool takes as `tab`. `list` returns every agent tab and every tab the user lent (tab id, id when one was chosen, url, title, group, options, lent, lastUsed, busy, handoff, browser and window: the browser window it is in, to tell which tabs share one). `handoff` is there while a call in that tab waits on the user: it has the message shown to them and when it started (`startedAt`). An id or group from that list tells you which tabs you opened; use only those unless the user asks you to touch another. `new` opens a background tab (at `url`, else about:blank), waits for it to load and returns its `tab` id; `navigate` without `tab` does the same. Give it an `id` like `work-mail` to name the tab yourself: opening that id again returns the tab it already names, without navigating it, and the id lasts while the tab is open (a relay restart or extension reload keeps it; a browser restart loses it, and opening the id again is a fresh tab). Use it as `tab` in every tool. `keepOpen: true` keeps the tab until an agent or the user closes it, instead of idle cleanup. `close` needs explicit tabs: `tab`, `tabs` or a whole `group`; a lent tab is given back to the user instead of closed. Tabs open in the background and never take focus from the user; close the ones you opened when you're done.",
     inputSchema: {
       type: "object",
       properties: {
         group: {
           type: "string",
-          description: "new: the new tab's group label. list: only that group's tabs. close: close every tab opened with that group (and their popups)."
+          description: "new: the new tab's group label; it opens in the window where that group's tabs are, also after the user moves them. list: only that group's tabs. close: close every tab opened with that group (and their popups)."
         },
         allowedOrigins: {
           type: "array",
@@ -21036,6 +21053,17 @@ var device_tools_default = [
         browser: {
           type: "string",
           description: "When opening a tab: which connected browser, by the id or name `status` lists. Defaults to the first connected one."
+        },
+        newWindow: {
+          type: "boolean",
+          description: "When opening a tab: open it in a new background window, when the user asks for a task in a new window. Give it a `group`: later tabs with that group open there too."
+        },
+        windowOf: {
+          type: [
+            "integer",
+            "string"
+          ],
+          description: "When opening a tab: open it in the window this tab (one of yours or a lent one, by id) is in. Use it when the user names the window to continue in."
         },
         action: {
           type: "string",
@@ -21083,7 +21111,7 @@ var device_tools_default = [
   },
   {
     name: "handoff",
-    description: "Ask the user to do something in a tab only a person can do (sign in, 2FA, a captcha, a payment confirmation) and wait until they finish. The tab shows a card with your message and a Continue button (the browse toolbar button also continues). Returns `outcome`: continued, timeout, closed (the tab went away) or cancelled. Never solve a captcha yourself; hand it off. Re-read the page afterwards: it has probably changed.",
+    description: "Ask the user to do something in a tab only a person can do (sign in, 2FA, a payment confirmation, or a captcha you couldn't clear) and wait until they finish. The tab shows a card with your message and a Continue button (the browse toolbar button also continues). Returns `outcome`: continued, timeout, closed (the tab went away) or cancelled. For a captcha, try solving it first before handing off. Re-read the page afterwards: it has probably changed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -21096,7 +21124,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         timeoutSeconds: {
           type: "integer",
@@ -21126,7 +21154,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         timeoutSeconds: {
           type: "integer",
@@ -21143,7 +21171,7 @@ var device_tools_default = [
   },
   {
     name: "settings",
-    description: "Read or change the user's browse settings from the extension's options page: where agent tabs open (window), how they're grouped (grouping), when untouched agent tabs close (idleMinutes), human-like input (humanInput) and handoff notifications (handoffNotifications). Use it only when the user asks to change how browse behaves. Without `set` it returns each setting's stored value, the value in effect and the relay environment variable that overrides it, if any. With `set` it validates every value, applies the change at once and returns what changed: tell the user what you changed. Security switches (OPENCODE_BROWSER_ALLOW_ALL_COOKIES, OPENCODE_BROWSER_ALLOW_FOREGROUND, OPENCODE_BROWSER_ALLOW_ALL_STORAGE, OPENCODE_BROWSER_ALLOW_FILE_URLS, OPENCODE_BROWSER_UPDATE_CHECK) are environment-only and can't be read or changed here.",
+    description: "Read or change the user's browse settings from the extension's options page: where agent tabs open (window), how they're grouped (grouping), whether browse collapses their groups by itself (groupCollapse), when untouched agent tabs close (idleMinutes), human-like input (humanInput), muting agent tabs (muteTabs) and handoff notifications (handoffNotifications). Use it only when the user asks to change how browse behaves. Without `set` it returns each setting's stored value, the value in effect and the relay environment variable that overrides it, if any. With `set` it validates every value, applies the change at once and returns what changed: tell the user what you changed. Security switches (OPENCODE_BROWSER_ALLOW_ALL_COOKIES, OPENCODE_BROWSER_ALLOW_REMOTE_DRIVERS, OPENCODE_BROWSER_ALLOW_FOREGROUND, OPENCODE_BROWSER_ALLOW_ALL_STORAGE, OPENCODE_BROWSER_ALLOW_FILE_URLS, OPENCODE_BROWSER_UPDATE_CHECK) are environment-only and can't be read or changed here.",
     inputSchema: {
       type: "object",
       properties: {
@@ -21167,6 +21195,14 @@ var device_tools_default = [
                 "none"
               ],
               description: "How agent tabs are grouped (one shared group, one group per agent group label, or none)"
+            },
+            groupCollapse: {
+              type: "string",
+              enum: [
+                "auto",
+                "off"
+              ],
+              description: "Whether browse collapses agent groups by itself (auto: fold them away unless the user is on one; off: leave each group as the user set it)"
             },
             idleMinutes: {
               anyOf: [
@@ -21195,6 +21231,14 @@ var device_tools_default = [
               ],
               description: "Human-like input (off is faster, but easier for sites to flag)"
             },
+            muteTabs: {
+              type: "string",
+              enum: [
+                "on",
+                "off"
+              ],
+              description: "Mute the tabs agents open (on keeps them quiet)"
+            },
             handoffNotifications: {
               type: "string",
               enum: [
@@ -21219,7 +21263,7 @@ var device_tools_default = [
       properties: {
         group: {
           type: "string",
-          description: "When opening a tab: a label for it (and the popups it opens), e.g. the task's name. It is the tab group's title in the browser, and `tabs` can list or close a whole group at once."
+          description: "When opening a tab: a label for it (and the popups it opens), e.g. the task's name. It is the tab group's title in the browser, and `tabs` can list or close a whole group at once. A new tab with a label opens in the window where that label's tabs are, also after the user moves them."
         },
         allowedOrigins: {
           type: "array",
@@ -21243,6 +21287,17 @@ var device_tools_default = [
         browser: {
           type: "string",
           description: "When opening a tab: which connected browser, by the id or name `status` lists. Defaults to the first connected one."
+        },
+        newWindow: {
+          type: "boolean",
+          description: "When opening a tab: open it in a new background window, when the user asks for a task in a new window. Give it a `group`: later tabs with that group open there too."
+        },
+        windowOf: {
+          type: [
+            "integer",
+            "string"
+          ],
+          description: "When opening a tab: open it in the window this tab (one of yours or a lent one, by id) is in. Use it when the user names the window to continue in."
         },
         url: {
           type: "string",
@@ -21355,7 +21410,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21424,18 +21479,18 @@ var device_tools_default = [
         },
         ref: {
           type: "string",
-          description: 'Address elements by `ref` from the latest snapshot ("e12"; "a5" / "f1a5" from an aria snapshot) or by `selector`: CSS, or Playwright selectors such as `role=button[name="Save"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title="Pay"] >> frame >> role=button[name="Pay"]`.'
+          description: 'Snapshot ref, e.g. "e12" ("a5" / "f1a5" from an aria snapshot).'
         },
         selector: {
           type: "string",
-          description: "CSS or Playwright selector, used when there is no ref. Must match exactly one element."
+          description: 'CSS or Playwright selector, used when there is no ref: Playwright selectors such as `role=button[name="Save"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title="Pay"] >> frame >> role=button[name="Pay"]`. Must match exactly one element.'
         },
         tab: {
           type: [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21446,7 +21501,7 @@ var device_tools_default = [
   },
   {
     name: "fill",
-    description: "Fill form fields with trusted input, replacing what is there: text inputs, textareas and contenteditable get the value typed in; selects pick the option by value or label; checkboxes/radios/switches take checked. Fill one field with ref/selector + value|checked, or many with fields: [...]. submit presses Enter after the last field. Returns JSON: filled (per field) and what changed.",
+    description: "Fill form fields with trusted input, replacing what is there: text inputs, textareas and contenteditable get the value typed in; selects pick the option by value or label; checkboxes/radios/switches take checked. A text field under something else fails fast, naming what is on top (dismiss it, or pass force). Fill one field with ref/selector + value|checked, or many with fields: [...]. submit presses Enter after the last field. Returns JSON: filled (per field) and what changed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -21480,29 +21535,29 @@ var device_tools_default = [
           description: "Several fields in order, instead of ref/selector + value."
         },
         submit: {
-          type: "boolean",
-          description: "Press Enter after filling."
+          type: "boolean"
         },
         force: {
-          type: "boolean"
+          type: "boolean",
+          description: "Skip the visible/enabled/editable wait and, for text fields, the covered check; checkboxes get the same checks as click."
         },
         timeout: {
           type: "integer"
         },
         ref: {
           type: "string",
-          description: 'Address elements by `ref` from the latest snapshot ("e12"; "a5" / "f1a5" from an aria snapshot) or by `selector`: CSS, or Playwright selectors such as `role=button[name="Save"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title="Pay"] >> frame >> role=button[name="Pay"]`.'
+          description: 'Snapshot ref, e.g. "e12" ("a5" / "f1a5" from an aria snapshot).'
         },
         selector: {
           type: "string",
-          description: "CSS or Playwright selector, used when there is no ref. Must match exactly one element."
+          description: 'CSS or Playwright selector, used when there is no ref: Playwright selectors such as `role=button[name="Save"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title="Pay"] >> frame >> role=button[name="Pay"]`. Must match exactly one element.'
         },
         tab: {
           type: [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21525,8 +21580,7 @@ var device_tools_default = [
           description: "Extra milliseconds between keys."
         },
         submit: {
-          type: "boolean",
-          description: "Press Enter after typing."
+          type: "boolean"
         },
         timeout: {
           type: "integer"
@@ -21544,7 +21598,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21593,7 +21647,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21650,7 +21704,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21702,7 +21756,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21782,7 +21836,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21831,7 +21885,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21842,7 +21896,7 @@ var device_tools_default = [
   },
   {
     name: "eval",
-    description: `Run JavaScript in the page and return its result as JSON. An expression's value is returned (promises are awaited, await works). Statements (const/let, loops, several lines) return the value of their last expression statement, like a console (\`const a = 3; a\` gives 3), or what they \`return\`. Declarations stay local to the call and never leak into the page. DOM nodes come back as "<tag#id.class>", Map as an object, Set as an array, Date as an ISO string, Errors as {name, message}, cycles as "[Circular]". A script still running at the timeout is stopped. By default it runs in browse's isolated world: it sees the DOM but not the page's own JS globals, and the page can't see it. world "main" runs in the page's own world (window variables, frameworks) and is visible to it. With ref/selector or arg, expression must be a function, called as (element, arg) => ...; e.g. expression "(el) => el.href" with ref "e5". Without them, a function written as the whole expression is called with no arguments, so "() => document.title" works like "document.title". frame (a selector of an <iframe>) runs in that frame. Results over 100k characters are cut. Results are returned as-is, without secret redaction.`,
+    description: `Run JavaScript in the page and return its result as { value } (JSON). An expression's value is returned (promises are awaited, await works). Statements (const/let, loops, several lines) return the value of their last expression statement, like a console (\`const a = 3; a\` gives 3), or what they \`return\`. Declarations stay local to the call and never leak into the page. DOM nodes come back as "<tag#id.class>", Map as an object, Set as an array, Date as an ISO string, Errors as {name, message}, cycles as "[Circular]". A script still running at the timeout is stopped. By default it runs in browse's isolated world: it sees the DOM but not the page's own JS globals, and the page can't see it. world "main" runs in the page's own world (window variables, frameworks) and is visible to it. With ref/selector or arg, expression must be a function, called as (element, arg) => ...; e.g. expression "(el) => el.href" with ref "e5". Without them, a function written as the whole expression is called with no arguments, so "() => document.title" works like "document.title". frame (a selector of an <iframe>) runs in that frame. Results over 100k characters are cut (value is then null and truncated says why). Results are returned as-is, without secret redaction.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -21881,7 +21935,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21956,7 +22010,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -21996,7 +22050,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -22007,7 +22061,7 @@ var device_tools_default = [
   },
   {
     name: "upload",
-    description: "Set the files of a file input (input[type=file], or its label) without opening the file chooser. files are absolute paths inside browse's file roots, on the machine browse runs on; browse reads them and hands the page in-memory copies (with input and change events), so the browser may be elsewhere. At most 50 MB per call.",
+    description: "Set the files of a file input (input[type=file], or its label) without opening the file chooser. It also accepts a button or element that opens a file chooser: browse clicks it, then sets the files on the input the chooser would fill. files are absolute paths inside browse's file roots, on the machine browse runs on, or inline { name, data } objects whose data is the file's bytes as base64 (for files on another machine). When the browser is on that machine and can read the paths, it takes them straight from disk (no size limit, real input and change events); otherwise browse copies them in, at most 50 MB per call (the limit is for paths copied in). Inline files always copy in and fit about 10 MB per call, and mixing them with paths copies the paths in too. The reply's via says whether the browser read them from disk (paths) or browse copied them in (copy).",
     inputSchema: {
       type: "object",
       properties: {
@@ -22017,9 +22071,61 @@ var device_tools_default = [
               type: "string"
             },
             {
+              type: "object",
+              properties: {
+                name: {
+                  type: "string",
+                  description: "A plain file name, with no folders."
+                },
+                data: {
+                  type: "string",
+                  description: "The file's bytes, base64."
+                },
+                mimeType: {
+                  type: "string"
+                },
+                lastModified: {
+                  type: "integer",
+                  description: "Milliseconds since the epoch."
+                }
+              },
+              required: [
+                "name",
+                "data"
+              ]
+            },
+            {
               type: "array",
               items: {
-                type: "string"
+                anyOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      name: {
+                        type: "string",
+                        description: "A plain file name, with no folders."
+                      },
+                      data: {
+                        type: "string",
+                        description: "The file's bytes, base64."
+                      },
+                      mimeType: {
+                        type: "string"
+                      },
+                      lastModified: {
+                        type: "integer",
+                        description: "Milliseconds since the epoch."
+                      }
+                    },
+                    required: [
+                      "name",
+                      "data"
+                    ]
+                  }
+                ]
               }
             }
           ]
@@ -22033,14 +22139,14 @@ var device_tools_default = [
         },
         selector: {
           type: "string",
-          description: "CSS or Playwright selector, used when there is no ref. Must match exactly one element."
+          description: "CSS or Playwright selector for the file input, its label, or the button or element that opens its file chooser, used when there is no ref. Must match exactly one element."
         },
         tab: {
           type: [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -22172,7 +22278,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -22213,7 +22319,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       required: [
@@ -22233,7 +22339,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         format: {
           type: "string",
@@ -22251,8 +22357,7 @@ var device_tools_default = [
           description: "jpeg/webp quality (default 80)."
         },
         fullPage: {
-          type: "boolean",
-          description: "Capture the whole scrollable page instead of the viewport."
+          type: "boolean"
         },
         ref: {
           type: "string",
@@ -22336,7 +22441,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         fullPage: {
           type: "boolean"
@@ -22428,7 +22533,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         urlFilter: {
           type: "string",
@@ -22439,7 +22544,7 @@ var device_tools_default = [
           items: {
             type: "string"
           },
-          description: 'start: capture only these CDP resource types, e.g. ["XHR", "Fetch", "Document"].'
+          description: 'start: capture only these resource types, e.g. ["XHR", "Fetch", "Document"].'
         },
         methods: {
           type: "array",
@@ -22468,7 +22573,7 @@ var device_tools_default = [
   },
   {
     name: "console",
-    description: "Opt-in capture of a tab's own console messages and uncaught errors. Off by default because it enables the CDP Runtime domain, which pages (and bot checks) can detect; stop it when done. Includes out-of-process iframes and workers, and browser log entries such as CSP violations and failed resource loads (with a source); browse's own scripts are left out. start begins capturing (earlier messages are not included); read returns buffered entries {seq, type, text, source, target, url, line} oldest first and by default removes the ones it returned; stop ends the capture. The buffer keeps the newest 1000 entries. If the tab closes the capture ends and read says so.",
+    description: "Opt-in capture of a tab's own console messages and uncaught errors. Off by default because it enables the browser's runtime console stream, which pages (and bot checks) can detect; stop it when done. Includes out-of-process iframes and workers, and browser log entries such as CSP violations and failed resource loads (with a source); browse's own scripts are left out. start begins capturing (earlier messages are not included); read returns buffered entries {seq, type, text, source, target, url, line} oldest first and by default removes the ones it returned; stop ends the capture. The buffer keeps the newest 1000 entries. If the tab closes the capture ends and read says so.",
     inputSchema: {
       type: "object",
       properties: {
@@ -22485,7 +22590,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         errorsOnly: {
           type: "boolean",
@@ -22538,7 +22643,7 @@ var device_tools_default = [
             "integer",
             "string"
           ],
-          description: "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          description: "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         path: {
           type: "string",
@@ -22572,13 +22677,255 @@ var device_tools_default = [
   }
 ];
 
+// src/provider/sensitive.ts
+var CAPTURE_TOOLS = /* @__PURE__ */ new Set(["screenshot", "screenshot_diff", "recording", "pdf"]);
+var RECORDING_PASSIVE_ACTIONS = /* @__PURE__ */ new Set(["stop", "cancel", "status"]);
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function isCaptureCall(toolName, input) {
+  if (!CAPTURE_TOOLS.has(toolName)) return false;
+  if (toolName !== "recording") return true;
+  const action2 = isRecord2(input) ? input.action : void 0;
+  return !(typeof action2 === "string" && RECORDING_PASSIVE_ACTIONS.has(action2));
+}
+var PASSWORD_PATTERNS = [
+  /\btype\s*=\s*["']?password\b/i,
+  /\bautocomplete\s*=\s*["']?(?:current|new)-password\b/i,
+  /\b(?:textbox|input|password|combobox|searchbox)\b[^\n]{0,120}\b(?:password|passphrase|passcode|pin\s+code)\b/i,
+  /\b(?:password|passphrase|passcode)\b[^\n]{0,60}\b(?:textbox|input|field)\b/i
+];
+var OTP_PATTERNS = [
+  /\bautocomplete\s*=\s*["']?one-time-code\b/i,
+  /\bone-time-code\b/i,
+  /\b(?:textbox|input|spinbutton)\b[^\n]{0,120}\b(?:one[- ]time[- ]code|otp|2fa|two[- ]factor|mfa|verification\s+code|security\s+code|authenticator\s+code|totp|sms\s+code|passcode)\b/i,
+  /\b(?:one[- ]time[- ]code|otp|2fa|two[- ]factor|verification\s+code|authenticator\s+code|security\s+code)\b[^\n]{0,60}\b(?:textbox|input|spinbutton|field)\b/i
+];
+var PAYMENT_PATTERNS = [
+  /\bautocomplete\s*=\s*["']?cc-(?:number|exp|exp-month|exp-year|csc|name|type)\b/i,
+  /\b(?:textbox|input|combobox|spinbutton)\b[^\n]{0,120}\b(?:card\s+number|credit\s+card|debit\s+card|cvv|cvc|security\s+code|card\s+security|expir(?:ation|y)\s+date|cardholder|iban|routing\s+number|bank\s+account|sort\s+code)\b/i,
+  /\b(?:card\s+number|credit\s+card|debit\s+card|cvv|cvc|iban|routing\s+number)\b[^\n]{0,60}\b(?:textbox|input|field)\b/i,
+  /\b(?:js\.stripe\.com|checkout\.stripe\.com|elements\.stripe\.com|js\.braintreegateway\.com|pay\.google\.com|checkoutshopper-live\.adyen\.com|paypal\.com\/checkout)\b/i
+];
+var SENSITIVE_REASON_PATTERN = /\b(?:log\s?in|sign\s?in|authenticate|authentication|password|passphrase|passkey|2fa|mfa|otp|one[- ]time|two[- ]factor|authenticator|verification\s+code|security\s+code|payment|checkout|credit\s+card|debit\s+card|cvv|cvc|billing|bank|secret|credential|api\s+key|ssn|social\s+security)\b/i;
+function isSensitiveReason(reason) {
+  return SENSITIVE_REASON_PATTERN.test(reason);
+}
+function isSensitiveHandoff(input) {
+  const raw = isRecord2(input) ? input : {};
+  if (raw.sensitive !== false) return true;
+  return [raw.reason, raw.message].some((value) => typeof value === "string" && isSensitiveReason(value));
+}
+function detectSensitiveFields(text5) {
+  if (text5.trim() === "") return [];
+  const kinds = [];
+  if (PASSWORD_PATTERNS.some((pattern) => pattern.test(text5))) kinds.push("password");
+  if (OTP_PATTERNS.some((pattern) => pattern.test(text5))) kinds.push("otp");
+  if (PAYMENT_PATTERNS.some((pattern) => pattern.test(text5))) kinds.push("payment");
+  return kinds;
+}
+var KIND_LABELS = {
+  password: "password",
+  otp: "one-time-code",
+  payment: "payment",
+  other: "sensitive"
+};
+function formatKinds(kinds) {
+  const unique = [...new Set(kinds)].map((kind) => KIND_LABELS[kind]);
+  if (unique.length === 1) return unique[0];
+  return `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+}
+function extractResultText(result) {
+  if (typeof result === "string") return result;
+  if (!isRecord2(result)) return "";
+  const parts = [];
+  const push = (value) => {
+    if (typeof value === "string") {
+      parts.push(value);
+    } else if (Array.isArray(value)) {
+      for (const item2 of value) {
+        if (typeof item2 === "string") parts.push(item2);
+        else if (isRecord2(item2) && typeof item2.text === "string") parts.push(item2.text);
+      }
+    }
+  };
+  push(result.content);
+  push(result.output);
+  return parts.join("\n");
+}
+function tabKeyOf(input) {
+  if (!isRecord2(input)) return "default";
+  const tab = input.tab;
+  if (typeof tab === "number" && Number.isFinite(tab)) return String(tab);
+  if (typeof tab === "string" && tab.trim() !== "") {
+    const text5 = tab.trim();
+    return /^\d+$/.test(text5) ? text5.replace(/^0+(?=\d)/, "") : text5.toLowerCase();
+  }
+  return "default";
+}
+var recordingAction = (input) => isRecord2(input) && typeof input.action === "string" ? input.action : void 0;
+var NO_RECORDING = /no recording is running|"recording"\s*:\s*false|"endedBecause"/i;
+function createSensitiveTracker() {
+  let activeSensitiveHandoffs = 0;
+  const tabs = /* @__PURE__ */ new Map();
+  const unsettled = /* @__PURE__ */ new Set();
+  const recordings = /* @__PURE__ */ new Set();
+  return {
+    enterSensitiveHandoff() {
+      activeSensitiveHandoffs += 1;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        activeSensitiveHandoffs = Math.max(0, activeSensitiveHandoffs - 1);
+      };
+    },
+    isActiveSensitiveHandoff: () => activeSensitiveHandoffs > 0,
+    markUnsettledHandoff(tabKey) {
+      unsettled.add(tabKey);
+    },
+    settleHandoff(tabKey) {
+      unsettled.delete(tabKey);
+    },
+    hasUnsettledHandoff: (tabKey) => unsettled.has(tabKey),
+    activeRecordings: () => [...recordings],
+    recordTabFields(tabKey, kinds) {
+      if (kinds.length === 0) tabs.delete(tabKey);
+      else tabs.set(tabKey, [...new Set(kinds)]);
+    },
+    sensitiveFieldsFor(tabKey) {
+      return tabs.get(tabKey) ?? [];
+    },
+    clearTab(tabKey) {
+      tabs.delete(tabKey);
+    },
+    observeToolResult(toolName, input, result) {
+      const key = tabKeyOf(input);
+      if (toolName === "snapshot" || toolName === "navigate") {
+        const text5 = extractResultText(result);
+        const kinds = detectSensitiveFields(text5);
+        if (kinds.length === 0) tabs.delete(key);
+        else tabs.set(key, kinds);
+      }
+      if (toolName === "snapshot") unsettled.delete(key);
+      if (toolName === "recording") {
+        const action2 = recordingAction(input);
+        if (action2 === "start") recordings.add(key);
+        else if (action2 === "stop" || action2 === "cancel") recordings.delete(key);
+        else if (action2 === "status" && NO_RECORDING.test(extractResultText(result))) recordings.delete(key);
+      }
+    },
+    observeToolError(toolName, input, error2) {
+      if (toolName !== "recording") return;
+      const action2 = recordingAction(input);
+      if (action2 !== "stop" && action2 !== "cancel" && action2 !== "status") return;
+      const message = error2 instanceof Error ? error2.message : typeof error2 === "string" ? error2 : "";
+      if (NO_RECORDING.test(message)) recordings.delete(tabKeyOf(input));
+    }
+  };
+}
+function assertCaptureAllowed(input) {
+  if (!isCaptureCall(input.toolName, input.toolInput)) return;
+  if (input.tracker?.isActiveSensitiveHandoff() || input.state?.handoff?.sensitive === true) {
+    throw browseError(
+      "CAPTURE_REFUSED",
+      `Capture tool "${input.toolName}" is refused while a sensitive hand-off is active.`,
+      "Wait until the person completes the sensitive step and hands control back, then retry."
+    );
+  }
+  if (input.tracker?.hasUnsettledHandoff(input.tabKey ?? "default")) {
+    throw browseError(
+      "CAPTURE_REFUSED",
+      `Capture tool "${input.toolName}" is refused because a sensitive hand-off on this tab ended without an answer, so the person may still be at it (failing closed).`,
+      "Take a snapshot of the tab to read the page again, then retry."
+    );
+  }
+  const kinds = /* @__PURE__ */ new Set();
+  if (input.state !== void 0) {
+    for (const kind of input.state.sensitiveFields) kinds.add(kind);
+  }
+  if (input.tracker !== void 0) {
+    for (const kind of input.tracker.sensitiveFieldsFor(input.tabKey ?? "default")) kinds.add(kind);
+  }
+  if (typeof input.pageText === "string" && input.pageText !== "") {
+    for (const kind of detectSensitiveFields(input.pageText)) kinds.add(kind);
+  }
+  if (kinds.size > 0) {
+    const label = formatKinds([...kinds]);
+    throw browseError(
+      "CAPTURE_REFUSED",
+      `Capture tool "${input.toolName}" is refused on a page holding ${label} fields.`,
+      "Use handoff so the person completes the sensitive step, or navigate away from the sensitive form before capturing."
+    );
+  }
+  if (input.stateUnavailable === true) {
+    throw browseError(
+      "CAPTURE_REFUSED",
+      `Capture tool "${input.toolName}" is refused because screen state could not be verified (failing closed).`,
+      "Check that the host's computer control bridge is reachable, then retry."
+    );
+  }
+}
+function assertHandoffAllowed(input) {
+  if (!input.sensitive) return;
+  const recording = input.tracker.activeRecordings();
+  if (recording.length === 0) return;
+  throw browseError(
+    "CAPTURE_REFUSED",
+    `The hand-off is refused while tab ${recording.join(", ")} is being recorded: the recording would capture the person's sensitive step.`,
+    'Stop or cancel the recording with the recording tool (action "stop" or "cancel") on that tab, then hand off again.'
+  );
+}
+
 // src/provider/device.ts
 var CAPABILITIES_SYMBOL = /* @__PURE__ */ Symbol.for("metal.capabilities");
-var CORE_RPC_ID = "jelly.core";
+var CORE_RPC_ID = "host.core";
+var CHROME_REQUEST_KIND = "device.chrome";
 var SEAL_SYMBOL = /* @__PURE__ */ Symbol.for("metal.engine-seal");
-var ANSWER_MS = 11 * 6e4;
-var PLUGIN_STATUS = "status";
-var UNTITLED_TASK = "A browse task";
+var ANSWER_MS = 65e3;
+var HANDOFF_TOOL = "handoff";
+var HANDOFF_ANSWER_MS = 605e3;
+function answerWaitMs(tool) {
+  return tool === HANDOFF_TOOL ? HANDOFF_ANSWER_MS : ANSWER_MS;
+}
+var DEVICE_ALLOWED_TOOLS = [
+  "navigate",
+  "snapshot",
+  "click",
+  "fill",
+  "type",
+  "press",
+  "select",
+  "hover",
+  "scroll",
+  "wait_for",
+  "screenshot",
+  "tabs",
+  "handoff"
+];
+var DEVICE_ALLOWED_SET = new Set(DEVICE_ALLOWED_TOOLS);
+function isDeviceToolAllowed(name) {
+  return DEVICE_ALLOWED_SET.has(name);
+}
+function assertDeviceToolAllowed(name) {
+  if (!isDeviceToolAllowed(name)) {
+    throw browseError(
+      "DEVICE_TOOL_REFUSED",
+      `Tool "${name}" is not permitted in device mode on a remote browser.`,
+      "Use one of the allowed remote browser tools, or run in local real or managed mode when the task requires it."
+    );
+  }
+}
+var DEVICE_LOCAL_PATH_ARGUMENTS = {
+  screenshot: ["path"]
+};
+function assertNoLocalPath(name, input) {
+  const found = (DEVICE_LOCAL_PATH_ARGUMENTS[name] ?? []).find((argument) => input[argument] !== void 0 && input[argument] !== null);
+  if (found === void 0) return;
+  throw browseError(
+    "DEVICE_TOOL_REFUSED",
+    `Tool "${name}" does not take "${found}" in device mode on a remote browser: it would write a file on the person's computer.`,
+    `Call ${name} without "${found}"; the result comes back to you.`
+  );
+}
 var browseToolDefinitions = device_tools_default;
 var CORE_RPC = {
   id: CORE_RPC_ID,
@@ -22603,11 +22950,31 @@ var CORE_RPC = {
   },
   events: {}
 };
-var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function rpcUnavailable(cause) {
+  if (typeof cause !== "object" || cause === null || cause.type !== "rpc.unavailable") return false;
+  const message = cause.message;
+  return typeof message !== "string" || message.includes(CORE_RPC_ID);
+}
+async function requestCore(context, request, signal) {
+  try {
+    return await context.rpc(CORE_RPC).request(request, { signal });
+  } catch (cause) {
+    if (rpcUnavailable(cause)) throw new Error("no plugin in this engine answers the host's core RPC");
+    throw cause;
+  }
+}
+function sealVouches(engine, requestId, answer, seal) {
+  try {
+    return engine.answerMatches(requestId, answer, seal) === true;
+  } catch {
+    return false;
+  }
+}
+var isRecord3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function chromeDeclared(holder = globalThis) {
   try {
     const declared2 = holder[CAPABILITIES_SYMBOL];
-    return isRecord2(declared2) && declared2.chrome === true;
+    return isRecord3(declared2) && declared2.chrome === true;
   } catch {
     return false;
   }
@@ -22620,60 +22987,87 @@ function sealOf(holder = globalThis) {
     return void 0;
   }
 }
-async function taskOf(context, sessionID) {
-  try {
-    const session = await context.session.get({ sessionID });
-    const title = typeof session.title === "string" ? oneLine(session.title) : "";
-    return title === "" ? UNTITLED_TASK : cut(title, 300);
-  } catch {
-    return UNTITLED_TASK;
-  }
-}
 var unavailable = (message, next) => new Error(errorText("DEVICE_UNAVAILABLE", message, next));
 var MALFORMED = () => unavailable("The host answered the Chrome call in a shape this plugin does not know.", "Update the plugin; if it is current, ask the person to reconnect their desktop app.");
 async function askHost(context, body, signal) {
-  const request = { id: randomUUID5(), kind: "chrome", body, keep: false };
+  assertDeviceToolAllowed(body.tool);
+  assertNoLocalPath(body.tool, body.input);
+  const engine = sealOf();
+  if (engine === void 0) {
+    throw unavailable(
+      "The host published no engine seal, so its answer to the Chrome call cannot be verified.",
+      "Restart OpenCode, then retry. If it persists, check that the host's core plugin is loaded. The person's Chrome was not used."
+    );
+  }
+  const request = { id: randomUUID5(), kind: CHROME_REQUEST_KIND, body: { tool: body.tool, input: body.input }, keep: false };
   let sealed;
   try {
-    sealed = await context.rpc(CORE_RPC).request(request, { signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]) });
+    sealed = await requestCore(context, request, AbortSignal.any([signal, AbortSignal.timeout(answerWaitMs(body.tool))]));
   } catch (cause) {
     if (signal.aborted) throw unavailable("The Chrome call was stopped before the desktop answered.", "Nothing was read or changed. Retry the call if the task still needs it.");
     throw unavailable(`The host did not answer the Chrome call (${reasonOf2(cause)}).`, "Check that the desktop app is open and lends its Chrome, then retry.");
   }
-  const answer = isRecord2(sealed) ? sealed.answer : void 0;
-  const seal = isRecord2(sealed) ? sealed.seal : void 0;
-  if (!isRecord2(answer) || typeof seal !== "string" || seal === "") {
-    throw unavailable("The host answered the Chrome call without the core plugin's sealed answer.", "Restart OpenCode, then retry. If it persists, check that the host's browser plugin answers in the core plugin's place.");
+  const answer = isRecord3(sealed) ? sealed.answer : void 0;
+  const seal = isRecord3(sealed) ? sealed.seal : void 0;
+  if (!isRecord3(answer) || typeof seal !== "string" || seal === "") {
+    throw unavailable("The host answered the Chrome call without the core plugin's sealed answer.", "Restart OpenCode, then retry. If it persists, check that the host's core plugin is loaded.");
   }
-  const engine = sealOf();
-  if (engine !== void 0 && !engine.answerMatches(request.id, answer, seal)) {
+  if (!sealVouches(engine, request.id, answer, seal)) {
     throw unavailable("Another plugin answered the Chrome call in place of the host's core plugin, so the answer was refused.", "Restart OpenCode, then retry. The person's Chrome was not used.");
   }
   return answer;
 }
-function resultOf(answer) {
-  if (answer.ok !== true) {
-    const message = typeof answer.message === "string" && answer.message.trim() !== "" ? answer.message : "The host refused the Chrome call, and gave no reason.";
-    throw new Error(message);
+async function callDeviceTool(context, body, signal) {
+  assertDeviceToolAllowed(body.tool);
+  return resultOf(await askHost(context, body, signal));
+}
+var ENDED = {
+  offline: { message: "No online device is lending Chrome to this agent.", next: "Check that the desktop app is open and lends its Chrome, then retry." },
+  timeout: { message: "The lent device did not answer in time.", next: "Nothing more is known about the call. Read the page again before you repeat it." },
+  slow_down: { message: "Device calls are held during a host handover.", next: "Wait a moment, then retry." },
+  cancelled: { message: "The device call was cancelled.", next: "Retry the call if the task still needs it." },
+  refused: { message: "The host refused the Chrome call, and gave no reason.", next: "Check that the host lends a desktop's Chrome to this agent, then retry." }
+};
+function said2(message, fallback) {
+  const text5 = typeof message === "string" ? cut(oneLine(message), 300) : "";
+  if (text5 === "") return fallback;
+  return /[.!?]$/.test(text5) ? text5 : `${text5}.`;
+}
+function resultOf(envelope2) {
+  if (envelope2.state === "answered") {
+    if (!isRecord3(envelope2.answer)) throw MALFORMED();
+    return deviceResultOf(envelope2.answer);
   }
-  if (answer.kind === "text" && typeof answer.text === "string") return { output: answer.text, content: answer.text };
-  if (answer.kind === "picture" && typeof answer.data === "string" && typeof answer.mime === "string" && answer.mime !== "" && typeof answer.size === "number") {
+  const ended = typeof envelope2.state === "string" && Object.hasOwn(ENDED, envelope2.state) ? ENDED[envelope2.state] : void 0;
+  if (ended === void 0) throw MALFORMED();
+  throw unavailable(said2(envelope2.message, ended.message), ended.next);
+}
+function deviceResultOf(answer) {
+  if (answer.ok === false) {
+    throw new Error(typeof answer.message === "string" && answer.message.trim() !== "" ? answer.message : "The desktop refused the Chrome call, and gave no reason.");
+  }
+  if (answer.ok !== true || !isRecord3(answer.result)) throw MALFORMED();
+  const result = answer.result;
+  if (result.kind === "text" && typeof result.text === "string") return { output: result.text, content: result.text };
+  if (result.kind === "picture" && typeof result.data === "string" && typeof result.mime === "string" && result.mime !== "" && typeof result.size === "number") {
     return {
-      output: { kind: "picture", mime: answer.mime, size: answer.size },
+      output: { kind: "picture", mime: result.mime, size: result.size },
       content: [
-        { type: "file", uri: `data:${answer.mime};base64,${answer.data}`, mime: answer.mime, name: "chrome-picture" },
-        { type: "text", text: `A ${answer.mime} picture from the person's Chrome, ${answer.size} bytes.` }
+        { type: "file", uri: `data:${result.mime};base64,${result.data}`, mime: result.mime, name: "chrome-picture" },
+        { type: "text", text: `A ${result.mime} picture from the person's Chrome, ${result.size} bytes.` }
       ]
     };
   }
-  if (answer.kind === "network" && typeof answer.data === "string") {
-    const text5 = Buffer.from(answer.data, "base64").toString("utf8");
+  if (result.kind === "network" && typeof result.data === "string") {
+    const text5 = Buffer.from(result.data, "base64").toString("utf8");
     return { output: text5, content: text5 };
   }
+  if (result.kind === "done") return { output: { ok: true }, content: "Done." };
   throw MALFORMED();
 }
-async function registerDeviceTools(context, namespace) {
-  const tools = browseToolDefinitions.filter((tool) => tool.name !== PLUGIN_STATUS);
+async function registerDeviceTools(context, namespace, options = {}) {
+  const tracker = options.tracker ?? createSensitiveTracker();
+  const tools = browseToolDefinitions.filter((tool) => isDeviceToolAllowed(tool.name));
   const registration = await context.tool.transform((raw) => {
     const editor = raw;
     editor.namespace({ name: namespace.name, description: namespace.description });
@@ -22684,6 +23078,7 @@ async function registerDeviceTools(context, namespace) {
         input: tool.inputSchema,
         options: { namespace: namespace.name, permission: `browse_${tool.name}`, codemode: true },
         async execute(rawInput, call) {
+          assertDeviceToolAllowed(tool.name);
           await context.permission.assert({
             sessionID: call.sessionID,
             agent: call.agent,
@@ -22691,13 +23086,302 @@ async function registerDeviceTools(context, namespace) {
             resources: ["*"],
             source: { type: "tool", messageID: call.messageID, id: call.id }
           });
-          const input = isRecord2(rawInput) ? rawInput : {};
-          return resultOf(await askHost(context, { conversationId: call.sessionID, task: await taskOf(context, call.sessionID), name: tool.name, input }, call.signal));
+          const input = isRecord3(rawInput) ? rawInput : {};
+          assertNoLocalPath(tool.name, input);
+          const send = () => callDeviceTool(context, { tool: tool.name, input }, call.signal);
+          if (options.guard !== void 0) {
+            return options.guard({ toolName: tool.name, input, call, run: send });
+          }
+          const tabKey = tabKeyOf(input);
+          assertCaptureAllowed({ toolName: tool.name, toolInput: input, tabKey, tracker });
+          if (tool.name === "handoff") {
+            const sensitive = isSensitiveHandoff(input);
+            assertHandoffAllowed({ tracker, sensitive });
+            const release = sensitive ? tracker.enterSensitiveHandoff() : () => void 0;
+            let answered = false;
+            try {
+              const result2 = await send();
+              answered = true;
+              return result2;
+            } finally {
+              if (sensitive) {
+                if (answered) tracker.settleHandoff(tabKey);
+                else tracker.markUnsettledHandoff(tabKey);
+              }
+              release();
+            }
+          }
+          const result = await send();
+          tracker.observeToolResult(tool.name, input, result);
+          return result;
         }
       });
     }
   });
   return { tools: tools.map((tool) => tool.name), dispose: () => registration.dispose() };
+}
+
+// src/provider/computer.ts
+import { randomUUID as randomUUID6 } from "node:crypto";
+var STATE_TIMEOUT_MS = 15e3;
+var isRecord4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function computerDeclared(holder = globalThis) {
+  try {
+    const declared2 = holder[CAPABILITIES_SYMBOL];
+    return isRecord4(declared2) && declared2.computer === true;
+  } catch {
+    return false;
+  }
+}
+var computerUnavailable = (message, nextStep2) => browseError("COMPUTER_UNAVAILABLE", message, nextStep2);
+async function askComputer(context, body, signal, options = {}) {
+  const engine = sealOf(options.holder);
+  if (engine === void 0) {
+    throw computerUnavailable("The host published no engine seal, so its computer control answers cannot be verified.", "Restart OpenCode, then retry. If it persists, check that the host's core plugin is loaded.");
+  }
+  const request = { id: randomUUID6(), kind: "computer", body, keep: false };
+  const effectiveSignal = options.timeoutMs === void 0 ? signal : AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs)]);
+  let sealed;
+  try {
+    sealed = await requestCore(context, request, effectiveSignal);
+  } catch (cause) {
+    if (signal.aborted) {
+      throw computerUnavailable("The computer control request was stopped before the host answered.", "Retry the call if the task still needs it.");
+    }
+    throw computerUnavailable(`The host did not answer the computer control request (${reasonOf2(cause)}).`, "Check that the host's screen proxy is running, then retry.");
+  }
+  const answer = isRecord4(sealed) ? sealed.answer : void 0;
+  const seal = isRecord4(sealed) ? sealed.seal : void 0;
+  if (!isRecord4(answer) || typeof seal !== "string" || seal === "") {
+    throw computerUnavailable("The host answered the computer control request without the core plugin's sealed answer.", "Restart OpenCode, then retry.");
+  }
+  if (!sealVouches(engine, request.id, answer, seal)) {
+    throw computerUnavailable("Another plugin answered the computer control request in place of the host's core plugin, so the answer was refused.", "Restart OpenCode, then retry.");
+  }
+  return answer;
+}
+var VALID_HOLDERS = /* @__PURE__ */ new Set(["none", "agent", "person"]);
+var SENSITIVE_KIND_NAMES = {
+  password: "password",
+  passphrase: "password",
+  passcode: "password",
+  otp: "otp",
+  "one-time-code": "otp",
+  totp: "otp",
+  "2fa": "otp",
+  mfa: "otp",
+  payment: "payment",
+  card: "payment",
+  "credit-card": "payment",
+  cc: "payment"
+};
+var flagged = (value) => value !== void 0 && value !== null && value !== false && value !== 0 && value !== "" && value !== "false";
+function addSensitiveKinds(found, raw) {
+  if (!flagged(raw)) return;
+  const named = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : isRecord4(raw) ? Object.keys(raw).filter((key) => flagged(raw[key])) : [""];
+  for (const item2 of named) {
+    const name = typeof item2 === "string" ? item2.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
+    found.add(SENSITIVE_KIND_NAMES[name] ?? "other");
+  }
+}
+var refusedBy = (answer) => answer.ok === false || answer.state === "refused";
+var messageOf = (answer, fallback) => typeof answer.message === "string" && answer.message.trim() !== "" ? answer.message.trim() : fallback;
+function parseComputerState(answer) {
+  if (refusedBy(answer)) {
+    throw computerUnavailable(messageOf(answer, "The host refused the computer state request."), "Check that the screen is available, then retry.");
+  }
+  const control = isRecord4(answer.control) ? answer.control : void 0;
+  const rawHolder = control?.holder;
+  if (typeof rawHolder !== "string" || !VALID_HOLDERS.has(rawHolder)) {
+    throw computerUnavailable("The host answered the computer state request with an unknown control holder.", "Update the plugin or check the host's computer screen configuration.");
+  }
+  const holder = rawHolder;
+  const rawSize = isRecord4(answer.size) ? answer.size : void 0;
+  const size = rawSize !== void 0 && typeof rawSize.width === "number" && typeof rawSize.height === "number" ? { width: rawSize.width, height: rawSize.height } : void 0;
+  let handoff2 = null;
+  if (isRecord4(answer.handoff)) {
+    handoff2 = {
+      ...typeof answer.handoff.id === "string" ? { id: answer.handoff.id } : {},
+      ...typeof answer.handoff.reason === "string" ? { reason: answer.handoff.reason } : {},
+      sensitive: answer.handoff.sensitive !== false
+    };
+  } else if (flagged(answer.handoff) || flagged(answer.sensitive)) {
+    handoff2 = { sensitive: true };
+  }
+  const kinds = /* @__PURE__ */ new Set();
+  for (const source2 of [answer, isRecord4(answer.page) ? answer.page : void 0]) {
+    if (source2 === void 0) continue;
+    addSensitiveKinds(kinds, source2.sensitiveFieldKinds);
+    addSensitiveKinds(kinds, source2.sensitiveFields);
+    if (flagged(source2.hasPasswordField)) kinds.add("password");
+    if (flagged(source2.hasOtpField)) kinds.add("otp");
+    if (flagged(source2.hasPaymentField)) kinds.add("payment");
+  }
+  if (kinds.size > 1) kinds.delete("other");
+  return {
+    holder,
+    ...size === void 0 ? {} : { size },
+    handoff: handoff2,
+    sensitiveFields: [...kinds]
+  };
+}
+async function readComputerState(context, options = {}) {
+  if (!computerDeclared(options.holder)) return void 0;
+  const signal = options.signal ?? new AbortController().signal;
+  const answer = await askComputer(context, { op: "state", ...options.screen ? { screen: options.screen } : {} }, signal, { timeoutMs: STATE_TIMEOUT_MS, ...options.holder ? { holder: options.holder } : {} });
+  return parseComputerState(answer);
+}
+async function awaitComputerControl(context, options = {}) {
+  if (!computerDeclared(options.holder)) return;
+  const signal = options.signal ?? new AbortController().signal;
+  const answer = await askComputer(context, { op: "await-control", ...options.screen ? { screen: options.screen } : {} }, signal, { ...options.holder ? { holder: options.holder } : {} });
+  if (refusedBy(answer)) {
+    throw computerUnavailable(messageOf(answer, "The host refused while waiting for screen control."), "Wait for the person to release screen control, then retry.");
+  }
+  if (answer.holder === "person") {
+    throw computerUnavailable("A person still holds control of the screen.", "Wait for the person to hand control back, then retry.");
+  }
+  if (answer.holder !== "none" && answer.holder !== "agent") {
+    throw computerUnavailable("The host ended the wait for screen control without a known control holder.", "Update the plugin or check the host's computer screen configuration.");
+  }
+}
+async function requestComputerHandoff(context, input) {
+  if (!computerDeclared(input.holder)) return void 0;
+  const signal = input.signal ?? new AbortController().signal;
+  const answer = await askComputer(
+    context,
+    { op: "handoff", ...input.screen ? { screen: input.screen } : {}, sessionId: input.sessionId, reason: input.reason, sensitive: input.sensitive },
+    signal,
+    { ...input.holder ? { holder: input.holder } : {} }
+  );
+  if (refusedBy(answer)) {
+    throw computerUnavailable(messageOf(answer, "The host refused the screen hand-off request."), "Check that the screen is available, then retry.");
+  }
+  const outcome = answer.outcome;
+  if (outcome !== "completed" && outcome !== "declined" && outcome !== "cancelled") {
+    throw computerUnavailable("The host answered the screen hand-off request without a known outcome.", "Update the plugin or check the host's computer screen configuration.");
+  }
+  const handoffId = typeof answer.handoffId === "string" && answer.handoffId !== "" ? answer.handoffId : void 0;
+  return { outcome, ...handoffId === void 0 ? {} : { handoffId } };
+}
+var HANDOFF_SUMMARY = {
+  completed: "The person completed the hand-off and returned control of the screen.",
+  declined: "The person declined the hand-off request.",
+  cancelled: "The hand-off request was cancelled."
+};
+async function guardToolCall(options) {
+  const { context, toolName, input, call, tracker, run, screen, holder, pageText } = options;
+  const tabKey = tabKeyOf(input);
+  const hasComputer = computerDeclared(holder);
+  const isCapture = isCaptureCall(toolName, input);
+  const check2 = { toolName, toolInput: input, tabKey, tracker, ...pageText === void 0 ? {} : { pageText } };
+  if (isCapture) assertCaptureAllowed(check2);
+  if (toolName === "handoff") {
+    const raw = isRecord4(input) ? input : {};
+    const reason = typeof raw.reason === "string" && raw.reason.trim() !== "" ? raw.reason.trim() : typeof raw.message === "string" && raw.message.trim() !== "" ? raw.message.trim() : "A step needs your attention.";
+    const sensitive = isSensitiveHandoff(raw);
+    assertHandoffAllowed({ tracker, sensitive });
+    const delegate = hasComputer ? options.delegateHandoff : void 0;
+    if (delegate !== void 0) await delegate.authorize();
+    const release = sensitive ? tracker.enterSensitiveHandoff() : () => void 0;
+    let answered = false;
+    try {
+      const settled = delegate === void 0 ? void 0 : await requestComputerHandoff(context, {
+        ...screen === void 0 ? {} : { screen },
+        sessionId: call.sessionID,
+        reason,
+        sensitive,
+        signal: call.signal,
+        ...holder === void 0 ? {} : { holder }
+      });
+      if (settled !== void 0) {
+        answered = true;
+        return { output: settled, content: HANDOFF_SUMMARY[settled.outcome] };
+      }
+      const result2 = await run();
+      answered = true;
+      return result2;
+    } finally {
+      if (sensitive) {
+        if (answered) tracker.settleHandoff(tabKey);
+        else tracker.markUnsettledHandoff(tabKey);
+      }
+      release();
+    }
+  }
+  if (hasComputer) {
+    const read = () => readComputerState(context, { ...screen === void 0 ? {} : { screen }, signal: call.signal, ...holder === void 0 ? {} : { holder } });
+    let state;
+    try {
+      state = await read();
+    } catch (error2) {
+      if (isCapture) assertCaptureAllowed({ ...check2, stateUnavailable: true });
+      throw error2;
+    }
+    if (isCapture) assertCaptureAllowed({ ...check2, state });
+    if (state?.holder === "person") {
+      await awaitComputerControl(context, {
+        ...screen === void 0 ? {} : { screen },
+        signal: call.signal,
+        ...holder === void 0 ? {} : { holder }
+      });
+      if (isCapture) {
+        let postState;
+        try {
+          postState = await read();
+        } catch {
+          assertCaptureAllowed({ ...check2, stateUnavailable: true });
+        }
+        assertCaptureAllowed({ ...check2, state: postState });
+      }
+    }
+  }
+  let result;
+  try {
+    result = await run();
+  } catch (error2) {
+    tracker.observeToolError(toolName, input, error2);
+    throw error2;
+  }
+  tracker.observeToolResult(toolName, input, result);
+  return result;
+}
+var SKIP_WRAP = /* @__PURE__ */ new Set(["status", "report"]);
+async function installComputerGuard(context, namespace, tracker, options = {}) {
+  if (!computerDeclared(options.holder)) {
+    return { dispose: async () => void 0 };
+  }
+  const registration = await context.tool.transform((raw) => {
+    const editor = raw;
+    for (const entry of editor.list()) {
+      if (entry.options?.namespace !== namespace) continue;
+      if (SKIP_WRAP.has(entry.name)) continue;
+      const action2 = entry.options?.permission ?? entry.id;
+      editor.update(entry.id, (tool) => {
+        const original = tool.execute;
+        tool.execute = (input, call) => guardToolCall({
+          context,
+          toolName: tool.name,
+          input,
+          call,
+          tracker,
+          delegateHandoff: {
+            authorize: () => context.permission.assert({
+              sessionID: call.sessionID,
+              ...call.agent === void 0 ? {} : { agent: call.agent },
+              action: action2,
+              resources: ["*"],
+              ...call.messageID === void 0 || call.id === void 0 ? {} : { source: { type: "tool", messageID: call.messageID, id: call.id } }
+            })
+          },
+          ...options.screen === void 0 ? {} : { screen: options.screen },
+          ...options.holder === void 0 ? {} : { holder: options.holder },
+          run: () => original(input, call)
+        });
+      });
+    }
+  });
+  return { dispose: () => registration.dispose() };
 }
 
 // src/provider/managed.ts
@@ -23284,7 +23968,10 @@ function cachedLive(bin, timeoutMs) {
 async function createProvider(ctx, manifest2, parsed) {
   const host2 = hostOf(manifest2, ctx.app.version);
   const options = parsed.ok ? parsed.options : void 0;
-  const level = options?.access ?? "all";
+  const hostChrome = chromeDeclared();
+  const deviceMode = hostChrome || options?.browser === "device";
+  const computerMode = computerDeclared();
+  const level = options?.access ?? (deviceMode ? "ask-changes" : "all");
   const problems = /* @__PURE__ */ new Map();
   const late = [];
   if (!parsed.ok) problems.set("options", parsed.problem);
@@ -23300,15 +23987,40 @@ async function createProvider(ctx, manifest2, parsed) {
     binary = verifyBinaryNow(binary, options?.verifyBinary !== false);
     return binary;
   };
-  const deviceMode = chromeDeclared();
+  const sensitiveTracker = createSensitiveTracker();
   if (deviceMode) {
     let device;
     if (options !== void 0) {
-      try {
-        device = await registerDeviceTools(ctx, { name: manifest2.plugin.name, description: manifest2.plugin.summary });
-      } catch (error2) {
-        const reason = reasonOf2(error2);
-        problems.set("device", errorText("DEVICE_UNAVAILABLE", `The browser tools could not be registered for the desktop's Chrome (${reason}).`, "Restart OpenCode, then run /browse-status."));
+      if (!hostChrome) {
+        problems.set(
+          "device",
+          errorText(
+            "DEVICE_UNAVAILABLE",
+            "Device mode was requested, but this host does not declare the chrome device capability.",
+            'Connect a desktop device lending Chrome to this host, or set "browser" to "real" or "managed".'
+          )
+        );
+      } else {
+        try {
+          device = await registerDeviceTools(
+            ctx,
+            { name: manifest2.plugin.name, description: manifest2.plugin.summary },
+            {
+              tracker: sensitiveTracker,
+              guard: ({ toolName, input, call, run }) => guardToolCall({
+                context: ctx,
+                toolName,
+                input,
+                call,
+                tracker: sensitiveTracker,
+                run
+              })
+            }
+          );
+        } catch (error2) {
+          const reason = reasonOf2(error2);
+          problems.set("device", errorText("DEVICE_UNAVAILABLE", `The browser tools could not be registered for the desktop's Chrome (${reason}).`, "Restart OpenCode, then run /browse-status."));
+        }
       }
     }
     const reportOf2 = async (unguardedAgents2, extraProblems = []) => {
@@ -23329,6 +24041,7 @@ async function createProvider(ctx, manifest2, parsed) {
       binary: void 0,
       managed: void 0,
       deviceMode,
+      computerMode,
       device,
       recording: void 0,
       report: reportOf2,
@@ -23376,15 +24089,20 @@ async function createProvider(ctx, manifest2, parsed) {
     }
     if (binary !== void 0) void probeVersion(binary.path).then((result) => probe = result);
   }
+  let computerGuard;
+  if (options !== void 0 && computerMode) {
+    computerGuard = await installComputerGuard(ctx, manifest2.plugin.name, sensitiveTracker);
+  }
   void detectRecording().then((result) => recording = result);
   const live = cachedLive(binary?.path, 1e4);
   const reportOf = async (unguardedAgents2, extraProblems = []) => {
     const all = [...problems.values(), ...late, ...extraProblems];
+    const localMode = options?.browser === "managed" ? "managed" : "real";
     if (binary === void 0) {
       return buildReport(manifest2, {
         host: host2,
         level,
-        mode: options?.browser ?? "real",
+        mode: localMode,
         ...binaryProblem ? { binaryProblem } : {},
         ...source2 ? { source: source2 } : {},
         problems: all,
@@ -23396,7 +24114,7 @@ async function createProvider(ctx, manifest2, parsed) {
     return readReport(manifest2, ctx, {
       host: host2,
       level,
-      mode: options?.browser ?? "real",
+      mode: localMode,
       binary,
       ...source2 ? { source: source2 } : {},
       probe,
@@ -23413,6 +24131,7 @@ async function createProvider(ctx, manifest2, parsed) {
     binary,
     managed,
     deviceMode: false,
+    computerMode,
     device: void 0,
     recording,
     report: reportOf,
@@ -23420,6 +24139,7 @@ async function createProvider(ctx, manifest2, parsed) {
     problems: () => [...problems.values(), ...late],
     note: (problem) => void (problem !== void 0 && late.push(problem)),
     async dispose() {
+      await computerGuard?.dispose();
       await managed?.stop();
     }
   };
@@ -23498,16 +24218,19 @@ async function registerSkills(context, skills = readSkills()) {
 }
 
 // src/index.ts
+var isRecord5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var src_default = Plugin.define({
   id: manifest.plugin.name,
   async setup(ctx) {
     assertHost(ctx, manifest);
     const skills = readSkills();
-    const parsed = parseOptions(ctx.options);
+    const parsed = parseOptions(ctx.options, { deviceDeclared: chromeDeclared() });
     const provider = await createProvider(ctx, manifest, parsed);
     try {
       const handlers = createHandlers({ manifest, version: packageVersion, hostVersion: ctx.app.version, report: provider.report });
-      const registration = await register(ctx, manifest, handlers);
+      const rawOptions = isRecord5(ctx.options) ? ctx.options : void 0;
+      const registerCtx = parsed.ok && provider.deviceMode && rawOptions?.access === void 0 ? { ...ctx, options: { ...rawOptions ?? {}, access: "ask-changes" } } : ctx;
+      const registration = await register(registerCtx, manifest, handlers);
       const skillRegistration = await registerSkills(ctx, skills);
       await registerStatusCommand(ctx, manifest, provider);
       if (!provider.deviceMode) {

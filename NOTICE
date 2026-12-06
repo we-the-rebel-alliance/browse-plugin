@@ -16,13 +16,13 @@ own, the extension is installed from the Chrome Web Store, under its own listing
 The shipped extension tree is the pinned stable ZIP unpacked, not the ZIP byte for byte: the local public manifest key
 is added to `managed-extension/manifest.json` so Chrome derives the extension id the relay expects. The key is public,
 not a secret, and is not reproduced here. `manifest/extension.json` records the upstream ZIP's SHA-256 and every shipped
-file's SHA-256. The pinned extension is 0.1.5, the same release as the CLI.
+file's SHA-256. The pinned extension is 0.3.1, the same release as the CLI.
 
 ## solid-js 1.9.18
 
 The managed extension's scripts bundle the Solid runtime, marked `solid-proxy` and `solid-track` in
-`managed-extension/assets/relay-form-BpHbMJL3.js`. The upstream `v0.1.5` lock at commit
-`be5528ff2194c8defab74d41e13abb7cb149548e` resolves `solid-js` 1.9.18. MIT, Copyright (c) 2016-2025 Ryan Carniato.
+`managed-extension/assets/relay-form-DBKSb2-K.js`. The upstream `v0.3.1` lock at commit
+`b064d985178468b75a3a3312504ec0b79ede4f94` resolves `solid-js` 1.9.18. MIT, Copyright (c) 2016-2025 Ryan Carniato.
 Its licence:
 
 ```
@@ -52,8 +52,8 @@ SOFTWARE.
 ## solid-sonner 0.3.1
 
 The managed extension's settings page contains Sonner-derived toast markup and CSS (`data-sonner-toast`,
-`data-sonner-toaster`, `data-sonner-theme`, `.sonner-*`) in `managed-extension/assets/settings-aqN1TiL1.js`. That local
-fingerprint plus the upstream `v0.1.5` lock at commit `be5528ff2194c8defab74d41e13abb7cb149548e`, which resolves
+`data-sonner-toaster`, `data-sonner-theme`, `.sonner-*`) in `managed-extension/assets/settings-qwK3F8Bx.js`. That local
+fingerprint plus the upstream `v0.3.1` lock at commit `b064d985178468b75a3a3312504ec0b79ede4f94`, which resolves
 `solid-sonner` 0.3.1, identifies the component. The published `solid-sonner` README describes a Solid implementation of the React Sonner API
 and does not pin a React package; this NOTICE does not assert a React Sonner version. MIT, Copyright (c) 2022 Robert
 Soriano <https://github.com/wobsoriano>. Its licence:
@@ -84,8 +84,8 @@ SOFTWARE.
 
 ## Scope
 
-The local bundle fingerprints and the upstream `v0.1.5` lock identify the Solid and solid-sonner components above.
-This NOTICE does not claim to enumerate every module in the vendor build. The same lock names `@opencode/ui` 2.2.5;
+The local bundle fingerprints and the upstream `v0.3.1` lock identify the Solid and solid-sonner components above.
+This NOTICE does not claim to enumerate every module in the vendor build. The same lock names `@opencode/ui` 2.4.3;
 this checkout does not prove which of its modules are bundled, so it is not attributed separately here.
 
 ## @we-the-rebel-alliance/plugin-contract 0.1.1 (MIT), in dist/index.js

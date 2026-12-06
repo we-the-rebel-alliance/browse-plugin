@@ -59,7 +59,7 @@ export function startFakeBinary(scenario: FakeScenario = {}): FakeBinary {
       join(dir, "fake-browse.json"),
       `${JSON.stringify(
         {
-          version: next.version ?? "0.1.5",
+          version: next.version ?? "0.3.1",
           tools: next.tools ?? REAL_TOOLS,
           ...(next.status === undefined ? {} : { status: next.status }),
           ...(next.statusExit === undefined ? {} : { statusExit: next.statusExit }),

@@ -11,13 +11,13 @@
   },
   {
     "name": "tabs",
-    "description": "List, open or close tabs. Tabs are the handle every other tool takes as `tab`. `list` returns every agent tab and every tab the user lent (tab id, id when one was chosen, url, title, group, options, lent, lastUsed, busy and browser). An id or group from that list tells you which tabs you opened; use only those unless the user asks you to touch another. `new` opens a background tab (at `url`, else about:blank), waits for it to load and returns its `tab` id; `navigate` without `tab` does the same. Give it an `id` like `work-mail` to name the tab yourself: opening that id again returns the tab it already names, without navigating it, and the id lasts while the tab is open (a relay restart or extension reload keeps it; a browser restart loses it, and opening the id again is a fresh tab). Use it as `tab` in every tool. `keepOpen: true` keeps the tab until an agent or the user closes it, instead of idle cleanup. `close` needs explicit tabs: `tab`, `tabs` or a whole `group`; a lent tab is given back to the user instead of closed. Tabs open in the background and never take focus from the user; close the ones you opened when you're done.",
+    "description": "List, open or close tabs. Tabs are the handle every other tool takes as `tab`. `list` returns every agent tab and every tab the user lent (tab id, id when one was chosen, url, title, group, options, lent, lastUsed, busy, handoff, browser and window: the browser window it is in, to tell which tabs share one). `handoff` is there while a call in that tab waits on the user: it has the message shown to them and when it started (`startedAt`). An id or group from that list tells you which tabs you opened; use only those unless the user asks you to touch another. `new` opens a background tab (at `url`, else about:blank), waits for it to load and returns its `tab` id; `navigate` without `tab` does the same. Give it an `id` like `work-mail` to name the tab yourself: opening that id again returns the tab it already names, without navigating it, and the id lasts while the tab is open (a relay restart or extension reload keeps it; a browser restart loses it, and opening the id again is a fresh tab). Use it as `tab` in every tool. `keepOpen: true` keeps the tab until an agent or the user closes it, instead of idle cleanup. `close` needs explicit tabs: `tab`, `tabs` or a whole `group`; a lent tab is given back to the user instead of closed. Tabs open in the background and never take focus from the user; close the ones you opened when you're done.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "group": {
           "type": "string",
-          "description": "new: the new tab's group label. list: only that group's tabs. close: close every tab opened with that group (and their popups)."
+          "description": "new: the new tab's group label; it opens in the window where that group's tabs are, also after the user moves them. list: only that group's tabs. close: close every tab opened with that group (and their popups)."
         },
         "allowedOrigins": {
           "type": "array",
@@ -41,6 +41,17 @@
         "browser": {
           "type": "string",
           "description": "When opening a tab: which connected browser, by the id or name `status` lists. Defaults to the first connected one."
+        },
+        "newWindow": {
+          "type": "boolean",
+          "description": "When opening a tab: open it in a new background window, when the user asks for a task in a new window. Give it a `group`: later tabs with that group open there too."
+        },
+        "windowOf": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "When opening a tab: open it in the window this tab (one of yours or a lent one, by id) is in. Use it when the user names the window to continue in."
         },
         "action": {
           "type": "string",
@@ -88,7 +99,7 @@
   },
   {
     "name": "handoff",
-    "description": "Ask the user to do something in a tab only a person can do (sign in, 2FA, a captcha, a payment confirmation) and wait until they finish. The tab shows a card with your message and a Continue button (the browse toolbar button also continues). Returns `outcome`: continued, timeout, closed (the tab went away) or cancelled. Never solve a captcha yourself; hand it off. Re-read the page afterwards: it has probably changed.",
+    "description": "Ask the user to do something in a tab only a person can do (sign in, 2FA, a payment confirmation, or a captcha you couldn't clear) and wait until they finish. The tab shows a card with your message and a Continue button (the browse toolbar button also continues). Returns `outcome`: continued, timeout, closed (the tab went away) or cancelled. For a captcha, try solving it first before handing off. Re-read the page afterwards: it has probably changed.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -101,7 +112,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "timeoutSeconds": {
           "type": "integer",
@@ -131,7 +142,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "timeoutSeconds": {
           "type": "integer",
@@ -148,7 +159,7 @@
   },
   {
     "name": "settings",
-    "description": "Read or change the user's browse settings from the extension's options page: where agent tabs open (window), how they're grouped (grouping), when untouched agent tabs close (idleMinutes), human-like input (humanInput) and handoff notifications (handoffNotifications). Use it only when the user asks to change how browse behaves. Without `set` it returns each setting's stored value, the value in effect and the relay environment variable that overrides it, if any. With `set` it validates every value, applies the change at once and returns what changed: tell the user what you changed. Security switches (OPENCODE_BROWSER_ALLOW_ALL_COOKIES, OPENCODE_BROWSER_ALLOW_FOREGROUND, OPENCODE_BROWSER_ALLOW_ALL_STORAGE, OPENCODE_BROWSER_ALLOW_FILE_URLS, OPENCODE_BROWSER_UPDATE_CHECK) are environment-only and can't be read or changed here.",
+    "description": "Read or change the user's browse settings from the extension's options page: where agent tabs open (window), how they're grouped (grouping), whether browse collapses their groups by itself (groupCollapse), when untouched agent tabs close (idleMinutes), human-like input (humanInput), muting agent tabs (muteTabs) and handoff notifications (handoffNotifications). Use it only when the user asks to change how browse behaves. Without `set` it returns each setting's stored value, the value in effect and the relay environment variable that overrides it, if any. With `set` it validates every value, applies the change at once and returns what changed: tell the user what you changed. Security switches (OPENCODE_BROWSER_ALLOW_ALL_COOKIES, OPENCODE_BROWSER_ALLOW_REMOTE_DRIVERS, OPENCODE_BROWSER_ALLOW_FOREGROUND, OPENCODE_BROWSER_ALLOW_ALL_STORAGE, OPENCODE_BROWSER_ALLOW_FILE_URLS, OPENCODE_BROWSER_UPDATE_CHECK) are environment-only and can't be read or changed here.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -172,6 +183,14 @@
                 "none"
               ],
               "description": "How agent tabs are grouped (one shared group, one group per agent group label, or none)"
+            },
+            "groupCollapse": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "off"
+              ],
+              "description": "Whether browse collapses agent groups by itself (auto: fold them away unless the user is on one; off: leave each group as the user set it)"
             },
             "idleMinutes": {
               "anyOf": [
@@ -200,6 +219,14 @@
               ],
               "description": "Human-like input (off is faster, but easier for sites to flag)"
             },
+            "muteTabs": {
+              "type": "string",
+              "enum": [
+                "on",
+                "off"
+              ],
+              "description": "Mute the tabs agents open (on keeps them quiet)"
+            },
             "handoffNotifications": {
               "type": "string",
               "enum": [
@@ -224,7 +251,7 @@
       "properties": {
         "group": {
           "type": "string",
-          "description": "When opening a tab: a label for it (and the popups it opens), e.g. the task's name. It is the tab group's title in the browser, and `tabs` can list or close a whole group at once."
+          "description": "When opening a tab: a label for it (and the popups it opens), e.g. the task's name. It is the tab group's title in the browser, and `tabs` can list or close a whole group at once. A new tab with a label opens in the window where that label's tabs are, also after the user moves them."
         },
         "allowedOrigins": {
           "type": "array",
@@ -248,6 +275,17 @@
         "browser": {
           "type": "string",
           "description": "When opening a tab: which connected browser, by the id or name `status` lists. Defaults to the first connected one."
+        },
+        "newWindow": {
+          "type": "boolean",
+          "description": "When opening a tab: open it in a new background window, when the user asks for a task in a new window. Give it a `group`: later tabs with that group open there too."
+        },
+        "windowOf": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "When opening a tab: open it in the window this tab (one of yours or a lent one, by id) is in. Use it when the user names the window to continue in."
         },
         "url": {
           "type": "string",
@@ -360,7 +398,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -429,18 +467,18 @@
         },
         "ref": {
           "type": "string",
-          "description": "Address elements by `ref` from the latest snapshot (\"e12\"; \"a5\" / \"f1a5\" from an aria snapshot) or by `selector`: CSS, or Playwright selectors such as `role=button[name=\"Save\"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title=\"Pay\"] >> frame >> role=button[name=\"Pay\"]`."
+          "description": "Snapshot ref, e.g. \"e12\" (\"a5\" / \"f1a5\" from an aria snapshot)."
         },
         "selector": {
           "type": "string",
-          "description": "CSS or Playwright selector, used when there is no ref. Must match exactly one element."
+          "description": "CSS or Playwright selector, used when there is no ref: Playwright selectors such as `role=button[name=\"Save\"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title=\"Pay\"] >> frame >> role=button[name=\"Pay\"]`. Must match exactly one element."
         },
         "tab": {
           "type": [
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -451,7 +489,7 @@
   },
   {
     "name": "fill",
-    "description": "Fill form fields with trusted input, replacing what is there: text inputs, textareas and contenteditable get the value typed in; selects pick the option by value or label; checkboxes/radios/switches take checked. Fill one field with ref/selector + value|checked, or many with fields: [...]. submit presses Enter after the last field. Returns JSON: filled (per field) and what changed.",
+    "description": "Fill form fields with trusted input, replacing what is there: text inputs, textareas and contenteditable get the value typed in; selects pick the option by value or label; checkboxes/radios/switches take checked. A text field under something else fails fast, naming what is on top (dismiss it, or pass force). Fill one field with ref/selector + value|checked, or many with fields: [...]. submit presses Enter after the last field. Returns JSON: filled (per field) and what changed.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -485,29 +523,29 @@
           "description": "Several fields in order, instead of ref/selector + value."
         },
         "submit": {
-          "type": "boolean",
-          "description": "Press Enter after filling."
+          "type": "boolean"
         },
         "force": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Skip the visible/enabled/editable wait and, for text fields, the covered check; checkboxes get the same checks as click."
         },
         "timeout": {
           "type": "integer"
         },
         "ref": {
           "type": "string",
-          "description": "Address elements by `ref` from the latest snapshot (\"e12\"; \"a5\" / \"f1a5\" from an aria snapshot) or by `selector`: CSS, or Playwright selectors such as `role=button[name=\"Save\"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title=\"Pay\"] >> frame >> role=button[name=\"Pay\"]`."
+          "description": "Snapshot ref, e.g. \"e12\" (\"a5\" / \"f1a5\" from an aria snapshot)."
         },
         "selector": {
           "type": "string",
-          "description": "CSS or Playwright selector, used when there is no ref. Must match exactly one element."
+          "description": "CSS or Playwright selector, used when there is no ref: Playwright selectors such as `role=button[name=\"Save\"]`, `text=Sign in`, `label=Email`, `placeholder=Search`, `testid=submit`, chained with `>>` (`form >> role=button`, `>> nth=0`). Enter an iframe with `iframe[title=\"Pay\"] >> frame >> role=button[name=\"Pay\"]`. Must match exactly one element."
         },
         "tab": {
           "type": [
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -530,8 +568,7 @@
           "description": "Extra milliseconds between keys."
         },
         "submit": {
-          "type": "boolean",
-          "description": "Press Enter after typing."
+          "type": "boolean"
         },
         "timeout": {
           "type": "integer"
@@ -549,7 +586,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -598,7 +635,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -655,7 +692,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -707,7 +744,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -787,7 +824,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -836,7 +873,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -847,7 +884,7 @@
   },
   {
     "name": "eval",
-    "description": "Run JavaScript in the page and return its result as JSON. An expression's value is returned (promises are awaited, await works). Statements (const/let, loops, several lines) return the value of their last expression statement, like a console (`const a = 3; a` gives 3), or what they `return`. Declarations stay local to the call and never leak into the page. DOM nodes come back as \"<tag#id.class>\", Map as an object, Set as an array, Date as an ISO string, Errors as {name, message}, cycles as \"[Circular]\". A script still running at the timeout is stopped. By default it runs in browse's isolated world: it sees the DOM but not the page's own JS globals, and the page can't see it. world \"main\" runs in the page's own world (window variables, frameworks) and is visible to it. With ref/selector or arg, expression must be a function, called as (element, arg) => ...; e.g. expression \"(el) => el.href\" with ref \"e5\". Without them, a function written as the whole expression is called with no arguments, so \"() => document.title\" works like \"document.title\". frame (a selector of an <iframe>) runs in that frame. Results over 100k characters are cut. Results are returned as-is, without secret redaction.",
+    "description": "Run JavaScript in the page and return its result as { value } (JSON). An expression's value is returned (promises are awaited, await works). Statements (const/let, loops, several lines) return the value of their last expression statement, like a console (`const a = 3; a` gives 3), or what they `return`. Declarations stay local to the call and never leak into the page. DOM nodes come back as \"<tag#id.class>\", Map as an object, Set as an array, Date as an ISO string, Errors as {name, message}, cycles as \"[Circular]\". A script still running at the timeout is stopped. By default it runs in browse's isolated world: it sees the DOM but not the page's own JS globals, and the page can't see it. world \"main\" runs in the page's own world (window variables, frameworks) and is visible to it. With ref/selector or arg, expression must be a function, called as (element, arg) => ...; e.g. expression \"(el) => el.href\" with ref \"e5\". Without them, a function written as the whole expression is called with no arguments, so \"() => document.title\" works like \"document.title\". frame (a selector of an <iframe>) runs in that frame. Results over 100k characters are cut (value is then null and truncated says why). Results are returned as-is, without secret redaction.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -886,7 +923,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -961,7 +998,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -1001,7 +1038,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -1012,7 +1049,7 @@
   },
   {
     "name": "upload",
-    "description": "Set the files of a file input (input[type=file], or its label) without opening the file chooser. files are absolute paths inside browse's file roots, on the machine browse runs on; browse reads them and hands the page in-memory copies (with input and change events), so the browser may be elsewhere. At most 50 MB per call.",
+    "description": "Set the files of a file input (input[type=file], or its label) without opening the file chooser. It also accepts a button or element that opens a file chooser: browse clicks it, then sets the files on the input the chooser would fill. files are absolute paths inside browse's file roots, on the machine browse runs on, or inline { name, data } objects whose data is the file's bytes as base64 (for files on another machine). When the browser is on that machine and can read the paths, it takes them straight from disk (no size limit, real input and change events); otherwise browse copies them in, at most 50 MB per call (the limit is for paths copied in). Inline files always copy in and fit about 10 MB per call, and mixing them with paths copies the paths in too. The reply's via says whether the browser read them from disk (paths) or browse copied them in (copy).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1022,9 +1059,61 @@
               "type": "string"
             },
             {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "A plain file name, with no folders."
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The file's bytes, base64."
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "lastModified": {
+                  "type": "integer",
+                  "description": "Milliseconds since the epoch."
+                }
+              },
+              "required": [
+                "name",
+                "data"
+              ]
+            },
+            {
               "type": "array",
               "items": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "A plain file name, with no folders."
+                      },
+                      "data": {
+                        "type": "string",
+                        "description": "The file's bytes, base64."
+                      },
+                      "mimeType": {
+                        "type": "string"
+                      },
+                      "lastModified": {
+                        "type": "integer",
+                        "description": "Milliseconds since the epoch."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "data"
+                    ]
+                  }
+                ]
               }
             }
           ]
@@ -1038,14 +1127,14 @@
         },
         "selector": {
           "type": "string",
-          "description": "CSS or Playwright selector, used when there is no ref. Must match exactly one element."
+          "description": "CSS or Playwright selector for the file input, its label, or the button or element that opens its file chooser, used when there is no ref. Must match exactly one element."
         },
         "tab": {
           "type": [
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -1177,7 +1266,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -1218,7 +1307,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         }
       },
       "required": [
@@ -1238,7 +1327,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "format": {
           "type": "string",
@@ -1256,8 +1345,7 @@
           "description": "jpeg/webp quality (default 80)."
         },
         "fullPage": {
-          "type": "boolean",
-          "description": "Capture the whole scrollable page instead of the viewport."
+          "type": "boolean"
         },
         "ref": {
           "type": "string",
@@ -1341,7 +1429,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "fullPage": {
           "type": "boolean"
@@ -1433,7 +1521,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "urlFilter": {
           "type": "string",
@@ -1444,7 +1532,7 @@
           "items": {
             "type": "string"
           },
-          "description": "start: capture only these CDP resource types, e.g. [\"XHR\", \"Fetch\", \"Document\"]."
+          "description": "start: capture only these resource types, e.g. [\"XHR\", \"Fetch\", \"Document\"]."
         },
         "methods": {
           "type": "array",
@@ -1473,7 +1561,7 @@
   },
   {
     "name": "console",
-    "description": "Opt-in capture of a tab's own console messages and uncaught errors. Off by default because it enables the CDP Runtime domain, which pages (and bot checks) can detect; stop it when done. Includes out-of-process iframes and workers, and browser log entries such as CSP violations and failed resource loads (with a source); browse's own scripts are left out. start begins capturing (earlier messages are not included); read returns buffered entries {seq, type, text, source, target, url, line} oldest first and by default removes the ones it returned; stop ends the capture. The buffer keeps the newest 1000 entries. If the tab closes the capture ends and read says so.",
+    "description": "Opt-in capture of a tab's own console messages and uncaught errors. Off by default because it enables the browser's runtime console stream, which pages (and bot checks) can detect; stop it when done. Includes out-of-process iframes and workers, and browser log entries such as CSP violations and failed resource loads (with a source); browse's own scripts are left out. start begins capturing (earlier messages are not included); read returns buffered entries {seq, type, text, source, target, url, line} oldest first and by default removes the ones it returned; stop ends the capture. The buffer keeps the newest 1000 entries. If the tab closes the capture ends and read says so.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1490,7 +1578,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "errorsOnly": {
           "type": "boolean",
@@ -1543,7 +1631,7 @@
             "integer",
             "string"
           ],
-          "description": "The tab to act on: the id navigate or tabs new returned (or a lent tab's id from tabs list), or a chosen id like `work-mail` given to tabs new."
+          "description": "Tab id (a number or digit string) from navigate or tabs, or a chosen id like `work-mail`."
         },
         "path": {
           "type": "string",

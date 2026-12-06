@@ -1,48 +1,48 @@
 {
   "app": "browse",
-  "version": "0.1.5",
+  "version": "0.3.1",
   "channel": "stable",
   "manifest": "https://anoma.ly/release/browse/cli/stable.json",
   "upstream": "https://github.com/anomalyco/browse",
   "licence": "MIT",
   "copyright": "Copyright (c) 2025 opencode",
-  "pinnedAt": "2026-12-03T01:32:44.622Z",
+  "pinnedAt": "2026-12-05T21:14:02.538Z",
   "targets": {
     "darwin-arm64": {
       "target": "macos-arm64",
-      "asset": "opencode-browse-darwin-arm64-0.1.5.tgz",
-      "url": "https://anoma.ly/release/browse/files/d63b30d9b89d05070a3310d2d80435e06ab9cc35216b801acc68f969e14202bf/opencode-browse-darwin-arm64-0.1.5.tgz",
-      "tgzSha256": "d63b30d9b89d05070a3310d2d80435e06ab9cc35216b801acc68f969e14202bf",
-      "tgzBytes": 2916603,
-      "sha256": "fda262b858353944c9ec8d92a00ccfe648fca778e2f7e340eee0613082333a0b",
-      "bytes": 5040320
+      "asset": "opencode-browse-darwin-arm64-0.3.1.tgz",
+      "url": "https://anoma.ly/release/browse/files/f0c1fd235248db78f601cf52c1a9d49fdd59ac5f2a80c27a2c84b98e1df02ad8/opencode-browse-darwin-arm64-0.3.1.tgz",
+      "tgzSha256": "f0c1fd235248db78f601cf52c1a9d49fdd59ac5f2a80c27a2c84b98e1df02ad8",
+      "tgzBytes": 3282992,
+      "sha256": "7faa93a29580f63fbb6ff38368155ede29b22f1604f05c55d4979e34e235a86a",
+      "bytes": 5676336
     },
     "darwin-x64": {
       "target": "macos-x64",
-      "asset": "opencode-browse-darwin-x64-0.1.5.tgz",
-      "url": "https://anoma.ly/release/browse/files/fcf89a40a9db348618edca914fe84ba284b48c7ecf58299e174805607263b589/opencode-browse-darwin-x64-0.1.5.tgz",
-      "tgzSha256": "fcf89a40a9db348618edca914fe84ba284b48c7ecf58299e174805607263b589",
-      "tgzBytes": 3075905,
-      "sha256": "4a9bb7e851a8e49a13899859c28dc0479a4df655febb9239560bc96465a3bdb3",
-      "bytes": 6098088
+      "asset": "opencode-browse-darwin-x64-0.3.1.tgz",
+      "url": "https://anoma.ly/release/browse/files/c3f094d29ff6494e91f4bfcefa358e912a71bb5ff7ca61ff204d6b8a75a992dd/opencode-browse-darwin-x64-0.3.1.tgz",
+      "tgzSha256": "c3f094d29ff6494e91f4bfcefa358e912a71bb5ff7ca61ff204d6b8a75a992dd",
+      "tgzBytes": 3495487,
+      "sha256": "bc0211fa2c8b09e286737f3b6c1273966bcc3ac210fa8f85f4b7a279a8386f29",
+      "bytes": 6968800
     },
     "linux-x64-gnu": {
       "target": "linux-x64",
-      "asset": "opencode-browse-linux-x64-0.1.5.tgz",
-      "url": "https://anoma.ly/release/browse/files/8ba73f16322a42544cad3a97490bfd14957b97b108b58f43913e6ca088a3cdd7/opencode-browse-linux-x64-0.1.5.tgz",
-      "tgzSha256": "8ba73f16322a42544cad3a97490bfd14957b97b108b58f43913e6ca088a3cdd7",
-      "tgzBytes": 3416682,
-      "sha256": "3e78752afc665d8aab122449abdf6f3ae9f22667588ea90c3d6319b7b80d0af8",
-      "bytes": 7238496
+      "asset": "opencode-browse-linux-x64-0.3.1.tgz",
+      "url": "https://anoma.ly/release/browse/files/b3f6957a7b3a8d3cb2e7c0629f9a34a965c79aa0d31ef4f98fcec7077c2d1925/opencode-browse-linux-x64-0.3.1.tgz",
+      "tgzSha256": "b3f6957a7b3a8d3cb2e7c0629f9a34a965c79aa0d31ef4f98fcec7077c2d1925",
+      "tgzBytes": 3899226,
+      "sha256": "7298d7d6f5d4ea7247150f3f9b6289343cb31838ae9d0f53fd7375a1a39039d9",
+      "bytes": 8313400
     },
     "linux-arm64-gnu": {
       "target": "linux-arm64",
-      "asset": "opencode-browse-linux-arm64-0.1.5.tgz",
-      "url": "https://anoma.ly/release/browse/files/0b550e8b6623994a947bc998704b4bc5e796e307323de5f947cd4abd7c7d7dab/opencode-browse-linux-arm64-0.1.5.tgz",
-      "tgzSha256": "0b550e8b6623994a947bc998704b4bc5e796e307323de5f947cd4abd7c7d7dab",
-      "tgzBytes": 3276759,
-      "sha256": "7c08066a58144dfcafb67f97c33e288d298bbd4f7a9d0b306f34dae247e8ba32",
-      "bytes": 6148936
+      "asset": "opencode-browse-linux-arm64-0.3.1.tgz",
+      "url": "https://anoma.ly/release/browse/files/f1dce55957f6a1856a768e261c0b32e133a29902e0281499468b646c1c6b9af5/opencode-browse-linux-arm64-0.3.1.tgz",
+      "tgzSha256": "f1dce55957f6a1856a768e261c0b32e133a29902e0281499468b646c1c6b9af5",
+      "tgzBytes": 3720410,
+      "sha256": "fd5dedcb52a65ccf0e3d637a084444a8d5bddd3163e48bb6002f484b9d065963",
+      "bytes": 6982056
     }
   }
 }

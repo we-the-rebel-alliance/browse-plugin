@@ -82,7 +82,7 @@ if (args[0] === "mcp") {
   process.stdin.on("end", () => process.exit(0))
 } else if (args[0] === "status") {
   const status = config.status ?? {
-    relay: { version: "0.1.5", endpoint: "http://127.0.0.1:19988", instanceId: "fake", startedAt: "now", pid: 1 },
+    relay: { version: "0.3.1", endpoint: "http://127.0.0.1:19988", instanceId: "fake", startedAt: "now", pid: 1 },
     extension: { connected: false, pairingState: "not-seen", version: null, protocolCompatible: null, nextStep: null },
     tabs: [],
     autoUpdate: { mode: "on", effective: "off" },
