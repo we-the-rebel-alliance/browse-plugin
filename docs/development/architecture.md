@@ -6,11 +6,11 @@ src/
   manifest.ts       the installed `capabilities` manifest, read from package.json
   package.ts        the package root, one level up from `src/` and from `dist/`
   options.ts        the options schema's runtime checks; a bad value is a status problem
-  report.ts         the report's types, its formatting, and the dialog's RPC definition
+  report.ts         the report's types, its formatting, and the view's RPC definition
   report-build.ts   the report's builder and the manifest's access counts (server half only)
   skills.ts         the two shipped skills: YAML frontmatter parsed, then registered through ctx.skill
   commands.ts       /browse-status, /browse-doctor, /browse-install, /browse-install-browser, /browse-stop-relay
-  tui.ts            the status dialog
+  tui.ts            the status view
   handlers/
     index.ts        the handler table register takes: status and report
     status.ts       the contract's short status answer
@@ -134,7 +134,7 @@ Without the declaration nothing changes: the plugin behaves exactly as it did be
 
 Only the public `@opencode/plugin` 2.4.1 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`, `ctx.rpc`,
 `ctx.session`, `ctx.command`, `ctx.skill` and `ctx.mcp`. The contract's `register` uses `ctx.permission` for the
-call gate. The status dialog (`src/tui.ts`) uses `@opencode/plugin/tui`: the dialog, the keymap layer and the
+call gate. The status view (`src/tui.ts`) uses `@opencode/plugin/tui`: its `dialog` API, the keymap layer and the
 data events it subscribes to while open.
 
 ## What is cached

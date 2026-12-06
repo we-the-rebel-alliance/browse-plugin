@@ -67,7 +67,7 @@ Never solve a challenge yourself and never retry-loop a blocked site: it makes t
 address and accounts. If a result carries a `challenge`, hand off when it says hand off; stop when it says stop.
 
 Never click a final "Pay", "Buy", "Send" or "Delete" the person has not explicitly approved in this conversation, and
-never accept a native dialog globally. For destructive UI, read the candidates (`browse_snapshot`), get approval for
+never accept a native browser dialogue globally. For destructive UI, read the candidates (`browse_snapshot`), get approval for
 exact items, act, then verify through a fresh read.
 
 ## Settings

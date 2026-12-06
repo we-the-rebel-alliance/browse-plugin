@@ -14,5 +14,5 @@ browser.
 `/browse-install-browser` needs `"browser": "managed"` in the options. Without it the command says that managed mode is
 off.
 
-The status dialog shows the same report as `/browse-status`. The contract's short answer is the `status` tool; `report`
+The status view shows the same report as `/browse-status`. The contract's short answer is the `status` tool; `report`
 adds the diagnostic detail.

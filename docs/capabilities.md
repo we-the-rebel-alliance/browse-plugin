@@ -55,7 +55,7 @@ None.
 
 - `status` is the contract's short answer: the plugin's state, its host range and its (empty) account list. It is what
   an app reads.
-- `report` is the diagnostic report the status dialog and `/browse-status` show: the pinned binary, the relay, the
+- `report` is the diagnostic report the status view and `/browse-status` show: the pinned binary, the relay, the
   extension, the managed browser, recording readiness, and the one next step.
 - **`browse_status` is the plugin's `status`.** The browse server also lists a tool named `status`, and OpenCode
   2.4.1 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own

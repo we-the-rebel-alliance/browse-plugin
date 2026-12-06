@@ -15,6 +15,19 @@ interface Job {
   readonly permissions?: Record<string, string>
   readonly with?: Record<string, unknown>
   readonly if?: string
+  readonly "runs-on"?: string
+  readonly steps?: readonly Step[]
+}
+
+interface Step {
+  readonly run?: string
+  readonly uses?: string
+  readonly with?: Record<string, unknown>
+}
+
+/** Every `run` line of a job, so a test names the command it reads. */
+function runs(job: Job | undefined): string {
+  return (job?.steps ?? []).map((step) => step.run ?? "").join("\n")
 }
 
 const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
@@ -127,19 +140,26 @@ describe("the repository style", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's expression, not JavaScript's.
     expect(workflow.concurrency).toEqual({ group: "ci-${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": "${{ github.ref != 'refs/heads/master' }}" })
     expect(workflow.jobs?.ci?.if).toBe("always()")
-    expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite"]))
+    expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite", "brand", "docs"]))
+    expect(runs(workflow.jobs?.brand)).toContain("node scripts/brand-guard.mjs")
+    expect(workflow.jobs?.docs?.steps?.some((step) => (step.run ?? "").includes("mkdocs build --strict"))).toBe(true)
+    expect(workflow.jobs?.docs).toMatchObject({ "runs-on": "boxd-public" })
   })
 
-  test("the docs workflow calls the reusable pages workflow on a push to master", () => {
+  test("the docs workflow publishes to Pages itself, pinned, only from a push to master", () => {
     const workflow = parse(read(".github/workflows/docs.yml")) as {
       readonly on?: { readonly push?: { readonly branches?: readonly string[] } }
       readonly jobs?: Record<string, Job>
     }
     expect(workflow.on?.push?.branches).toContain("master")
-    const pages = workflow.jobs?.pages
-    expect(pages?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266")
-    expect(pages?.with).toMatchObject({ runner: "boxd-public" })
-    expect(pages?.permissions).toMatchObject({ pages: "write", "id-token": "write" })
+    const deploy = workflow.jobs?.deploy
+    expect(deploy?.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
+    expect(deploy?.permissions).toMatchObject({ pages: "write", "id-token": "write" })
+    const deployStep = deploy?.steps?.find((step) => step.uses?.startsWith("actions/deploy-pages@"))
+    expect(deployStep?.uses).toMatch(/^actions\/deploy-pages@[0-9a-f]{40}$/)
+    const buildStep = workflow.jobs?.build?.steps?.find((step) => step.uses?.startsWith("actions/upload-pages-artifact@"))
+    expect(buildStep?.uses).toMatch(/^actions\/upload-pages-artifact@[0-9a-f]{40}$/)
+    expect(buildStep?.with).toMatchObject({ path: "site" })
   })
 
   test("the organisation's defaults live in we-the-rebel-alliance/.github, not here", () => {
