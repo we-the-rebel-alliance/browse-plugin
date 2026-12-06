@@ -25,8 +25,10 @@ src/
     chromium.ts     the pinned Chrome for Testing download and verification
     extension.ts    the unpacked extension copy and its pairing file
     relay.ts        the relay's identity, ownership and shutdown
-    device.ts       the device transport: each browser tool call as one host request, when the host declares chrome
-    device-tools.json  browse 0.1.5's plain tools, recorded from the fixture for the device transport
+    device.ts       the device transport: allowlisted remote browser tool calls over the host's `chrome` bridge
+    device-tools.json  browse 0.3.1's plain tools, recorded from the fixture for the device transport
+    sensitive.ts    pure password/OTP/payment field detection and fail-closed capture guardrails
+    computer.ts     Phase 2 computer control bridge (`state`, `await-control`, `handoff`) and local tool wrapper
     paths.ts        the plugin's data and cache folders
     recording.ts    ffmpeg readiness for recording
 ```
@@ -51,13 +53,80 @@ app:
 
 - **Local.** The default: the plugin registers the pinned `browse` MCP server, which drives a relay beside the engine,
   and the tools are the server's own `browse_<tool>` tools.
-- **Device.** When the host publishes `globalThis[Symbol.for("metal.capabilities")]?.chrome === true`, a desktop app on
-  the person's own computer lends its Chrome. This engine's machine is not that computer, so no local relay, binary or
-  managed browser is started or offered. The plugin registers the browse server's 25 plain tools itself, under the same
-  names and input schemas, and each call is sent as one `chrome` request over the host's core plugin RPC
-  (`{ conversationId, task, name, input }`). The desktop holds the per-task allowance and witnesses the person's answer;
-  a refusal comes back as the host's own message and becomes the tool's error. The server's `status` is left out: the
-  plugin's own `status` method takes `browse_status`.
+- **Device.** When the host publishes `globalThis[Symbol.for("metal.capabilities")]?.chrome === true` (or `"browser": "device"`
+  is configured), a desktop app on the person's own computer lends its Chrome. This engine's machine is not that
+  computer, so no local relay, binary or managed browser is started or offered. The plugin defaults `access` safely to
+  `ask-changes`, registers only the 13 safe remote tools (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`,
+  `select`, `hover`, `scroll`, `wait_for`, `screenshot`, `tabs`, `handoff`) under the same names and input schemas,
+  refuses high-risk tools remotely with `DEVICE_TOOL_REFUSED`, and sends each call as one `device.chrome` request
+  over the host's core plugin RPC. A `screenshot` that names a `path` is refused too: the file would be written on the
+  person's computer. The desktop holds the per-task allowance and witnesses the person's answer.
+
+The Chrome wire is the host's core plugin's own. The body is the tool and its input and nothing else: it names no
+device, and carries nothing of the conversation.
+
+```text
+kind "device.chrome", body { tool, input }
+  -> { state: "answered", deviceId?, answer }
+       answer: { ok: true, result } | { ok: false, code, message }
+       result: { kind: "text", text, size } | { kind: "picture" | "network", data, mime, size } | { kind: "done", bytes }
+  -> { state: "offline" | "timeout" | "slow_down" | "cancelled" | "refused", deviceId?, code?, message }
+```
+
+An `answered` call carries the device's own answer: its result becomes the tool's result, and its refusal becomes the
+tool's error in the device's own words. Every other state is a call the host ended without one, and is
+`DEVICE_UNAVAILABLE` with the host's own words. A state, an answer or a result this plugin does not know is refused,
+never guessed. The host gives the device sixty seconds to answer one call, and holds a `handoff` for ten minutes,
+because that one waits for a person. The plugin waits five seconds past each (65 and 605 seconds), so a slow call ends
+in the host's own `timeout` and never in the plugin's.
+
+A request to the host's core plugin, for Chrome and for screen control alike, is filed once, under the id the host's
+own core plugin registers (`host.core`) and under no other. Only an answer the engine's seal vouches for with the
+boolean `true` is read. The engine keeps an RPC handler by its id alone, so the seal is the only proof that the core
+plugin answered: with no seal published nothing is asked and nothing is believed.
+
+## Screen control and capture
+
+When the host declares `computer`, the local tools are wrapped (`provider/computer.ts`): a call waits while a person
+holds the screen, and `handoff` is answered by the host. The wire is the host's core plugin's own, one body and one
+answer for each operation:
+
+```text
+{ op: "state", screen? }
+  -> { screen, control: { holder: "none" | "agent" | "person" }, handoff: { id, reason, sensitive, at } | null, size? }
+{ op: "handoff", screen?, sessionId, reason, sensitive }
+  -> { handoffId, outcome: "completed" | "declined" | "cancelled", screen }
+{ op: "await-control", screen? }
+  -> { screen, holder: "none" | "agent" }
+```
+
+An answer is read strictly. A `state` whose `control.holder` is not one of the three is refused, and so is a hand-off
+whose `outcome` is not one of the three, and a wait that ends with any other holder than `none` or `agent`: an answer
+that cannot be read never reads as a free screen or as a finished hand-off.
+
+The server's own tool is where the host asserts a tool's permission, and a hand-off the host answers never reaches it,
+so the wrapper asserts `browse_handoff` itself, before anything is filed: `read-only` still denies a hand-off and
+`ask-changes` still asks.
+
+Capture is paused with `CAPTURE_REFUSED` (`provider/sensitive.ts`), in the wrapper and in device mode alike:
+
+- While a hand-off is in flight. Every hand-off counts, unless the call passes the boolean `sensitive: false` and its
+  `reason` and `message` do not read like a login, a code or a payment. The server's `handoff` takes no `sensitive`
+  argument, so the default is to pause.
+- After a hand-off that ended with an error, on its tab, until a `snapshot` reads the page again: the person may still
+  be at the step.
+- When the host's `state` reports a hand-off, or sensitive fields, or cannot be read.
+- On a tab whose last `snapshot` showed a password, one-time-code or payment field.
+
+Starting a `recording` is a capture; its `stop`, `cancel` and `status` are never refused, so a recording can always be
+ended. A hand-off is refused while a recording this plugin saw start is still running, so a recording never spans the
+person's step.
+
+The last rule is a best effort, not a boundary. The server's snapshot gives a field's role and name (`textbox
+"Password"`), never its `type` or `autocomplete`, so a field is recognised by its English label alone: an unlabelled or
+translated password field, and a one-time-code field named "Code", are not seen. A page that was never read with
+`snapshot`, or was read under another handle of the same tab (a tab answers to its number and to a chosen id), is not
+known either. The hand-off rules above do not depend on the page, and they are the ones to rely on.
 
 Without the declaration nothing changes: the plugin behaves exactly as it did before the capability existed.
 

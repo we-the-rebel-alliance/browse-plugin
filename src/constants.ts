@@ -3,7 +3,7 @@ export const PLUGIN_ID = "browse"
 /** The MCP server name. Permission actions are `<server>_<tool>`, so this is also the rules' prefix. */
 export const SERVER_NAME = "browse"
 /** The browse release this plugin pins and ships. A person's own binary is reported untested. */
-export const PINNED_VERSION = "0.1.5"
+export const PINNED_VERSION = "0.3.1"
 
 /**
  * Every code this plugin's own code raises or prints. The contract's own codes (`HOST_UNTESTED`, `OPTIONS_INVALID`,
@@ -31,6 +31,9 @@ export type PluginCode =
   | "CHROMIUM_INSTALL_FAILED"
   | "EXTENSION_UNVERIFIED"
   | "DEVICE_UNAVAILABLE"
+  | "DEVICE_TOOL_REFUSED"
+  | "CAPTURE_REFUSED"
+  | "COMPUTER_UNAVAILABLE"
 
 export const PLUGIN_CODES: readonly PluginCode[] = [
   "SERVER_NOT_REGISTERED",
@@ -53,6 +56,9 @@ export const PLUGIN_CODES: readonly PluginCode[] = [
   "CHROMIUM_INSTALL_FAILED",
   "EXTENSION_UNVERIFIED",
   "DEVICE_UNAVAILABLE",
+  "DEVICE_TOOL_REFUSED",
+  "CAPTURE_REFUSED",
+  "COMPUTER_UNAVAILABLE",
 ]
 
 export const isPluginCode = (value: unknown): value is PluginCode => typeof value === "string" && (PLUGIN_CODES as readonly string[]).includes(value)

@@ -316,7 +316,7 @@ const text = (value: unknown): string | null => (typeof value === "string" && va
 const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null)
 
 /**
- * Parses the status envelope defensively: an absent or changed field becomes null, never a crash. browse 0.1.5 answers
+ * Parses the status envelope defensively: an absent or changed field becomes null, never a crash. browse 0.3.1 answers
  * `{ connected, pairingState, nextStep, relay, extension, tabs, autoUpdate, setup }`; a relay that is not running is
  * `relay.running` false, and then there is no extension answer. `stale` means the relay runs another build than the CLI.
  */
@@ -330,7 +330,7 @@ export function parseStatus(raw: unknown): BrowseStatus | undefined {
   const relayVersion = text(relay?.version)
   const cliVersion = text(setup?.version)
   return {
-    // 0.1.5 answers a running relay with its version, and a stopped one with `running: false` and its endpoint. The
+    // 0.3.1 answers a running relay with its version, and a stopped one with `running: false` and its endpoint. The
     // version is the reliable signal: a stopped relay has none.
     relay: { running: relayVersion !== null, version: relayVersion, stale: relayVersion !== null && cliVersion !== null && relayVersion !== cliVersion },
     extension: {

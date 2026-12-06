@@ -84,10 +84,11 @@
           "type": "string",
           "enum": [
             "real",
-            "managed"
+            "managed",
+            "device"
           ],
           "default": "real",
-          "description": "\"real\" drives the browser the person is signed in to; \"managed\" runs a separate Chromium with its own profile."
+          "description": "\"real\" drives the browser the person is signed in to; \"managed\" runs a separate Chromium with its own profile; \"device\" routes safe remote calls to a lent Chrome over the host's device bridge."
         },
         "chromiumPath": {
           "type": "string",

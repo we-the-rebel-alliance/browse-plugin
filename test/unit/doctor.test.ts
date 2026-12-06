@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest"
 import { renderDoctor } from "../../src/commands.js"
 
 const host = { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: true }
-const binary = { path: "/opt/browse", version: "0.1.5", source: "package" as const, verified: true, tested: true, supported: true, pinned: true, platform: "darwin-arm64" }
-const relay = { version: "0.1.5", buildId: "2026-11-17T22:58:45.000Z", managed: true }
+const binary = { path: "/opt/browse", version: "0.3.1", source: "package" as const, verified: true, tested: true, supported: true, pinned: true, platform: "darwin-arm64" }
+const relay = { version: "0.3.1", buildId: "2026-12-05T04:04:40.000Z", managed: true }
 const live = {
   status: {
-    relay: { running: true, version: "0.1.5", stale: false },
-    extension: { connected: true, version: "0.1.5", pairingState: "connected", protocolCompatible: true, nextStep: null },
+    relay: { running: true, version: "0.3.1", stale: false },
+    extension: { connected: true, version: "0.3.1", pairingState: "connected", protocolCompatible: true, nextStep: null },
     autoUpdate: "off",
     updateAvailable: null,
     relayError: null,
@@ -18,9 +18,9 @@ describe("renderDoctor", () => {
   test("says nothing to do when everything is right", () => {
     const text = renderDoctor({ binary, host, live, relay, problems: [] })
     expect(text).toContain("- Binary: /opt/browse")
-    expect(text).toContain("browse 0.1.5 · verified against its manifest · the pinned 0.1.5 · darwin-arm64")
-    expect(text).toContain("- Relay: running · 0.1.5 · auto-update off")
-    expect(text).toContain("- Extension: connected · 0.1.5")
+    expect(text).toContain("browse 0.3.1 · verified against its manifest · the pinned 0.3.1 · darwin-arm64")
+    expect(text).toContain("- Relay: running · 0.3.1 · auto-update off")
+    expect(text).toContain("- Extension: connected · 0.3.1")
     expect(text.endsWith("- Next step: Nothing to do.")).toBe(true)
   })
 
@@ -32,7 +32,7 @@ describe("renderDoctor", () => {
 
   test("an unverified or untested binary is named", () => {
     expect(renderDoctor({ binary: { ...binary, verified: false, source: "option" }, host, live, relay, problems: [] })).toContain("your own path option")
-    expect(renderDoctor({ binary: { ...binary, tested: false, version: "0.1.4" }, host, live, relay, problems: [] })).toContain("not the pinned 0.1.5")
+    expect(renderDoctor({ binary: { ...binary, tested: false, version: "0.1.5" }, host, live, relay, problems: [] })).toContain("not the pinned 0.3.1")
     // DR-19: the packaged binary with verifyBinary off is not called the user's own path.
     expect(renderDoctor({ binary: { ...binary, verified: false }, host, live, relay, problems: [] })).not.toContain("remove \"path\"")
   })
@@ -50,7 +50,7 @@ describe("renderDoctor", () => {
           state: "not_installed",
           chromium: { path: null, version: null, source: null, verified: false },
           chromiumPin: { version: "157.0.8103.38", supported: true, bytes: 196_562_867 },
-          extension: { version: "0.1.5", directory: null },
+          extension: { version: "0.3.1", directory: null },
           profile: "/p",
           pid: null,
           headless: false,

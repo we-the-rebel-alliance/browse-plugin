@@ -28,13 +28,20 @@ manifest until the plugin's next release; it follows the agent's own rules.
 The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
 plugin never patches it behind the person's back.
 
-When the host declares `chrome`, the plugin's device transport registers the same tools itself under the same
-`browse_<tool>` actions, so this table is the whole rule there too. The desktop app holds the per-task allowance and
-shows the person the ask: the plugin adds no gate of its own, and a refusal from the desktop is the tool's error.
+When the host declares `chrome` (or `"browser": "device"` is set), the plugin's device transport registers only the
+safe remote tool allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
+`wait_for`, `screenshot`, `tabs`, `handoff`) under their `browse_<tool>` actions, and defaults `access` to
+`ask-changes` unless the person explicitly configured another level. High-risk tools (`execute`, `eval`, `upload`,
+`network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`) are refused remotely. The desktop app
+holds the per-task allowance and shows the person the ask: a refusal from the desktop is the tool's error.
+
+When the host declares `computer`, it answers `handoff` in the server's place. The plugin asserts `browse_handoff`
+itself before it files the hand-off, so the level decides it as it decides every other tool: `read-only` denies it and
+`ask-changes` asks.
 
 ## One tab at a time
 
-browse 0.1.5 has no sessions: a tab is the handle, and every tool takes `tab`. `navigate` without a `tab` opens a new
+browse 0.3.1 has no sessions: a tab is the handle, and every tool takes `tab`. `navigate` without a `tab` opens a new
 background tab and returns its id; `tabs` lists every agent tab and every tab the person lent. A tab can carry its own
 limits when it is opened:
 

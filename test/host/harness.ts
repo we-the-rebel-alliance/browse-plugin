@@ -10,7 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import type { OpenCodeClient } from "@opencode/client"
 import { Plugin } from "@opencode/plugin"
 import plugin from "../../src/index.js"
-import { corePlugin, fakeHost } from "./fake-core.js"
+import { CORE_RPC_ID } from "../../src/provider/device.js"
+import { corePlugin, fakeHost, pageIsOpen, STAND_IN_SEAL } from "./fake-core.js"
 import { startFakeBinary, type FakeScenario } from "./fake-browse.js"
 import { pinnedBinary } from "../support/pinned.js"
 import { MODEL_ID, startFakeModel } from "./fake-model.js"
@@ -55,6 +56,12 @@ export interface HostInput {
   readonly packagedBinary?: boolean
   /** A stand-in host that declares `chrome` and answers the core plugin's RPC, as a desktop-lending host does. */
   readonly declareChrome?: boolean
+  /** A stand-in host that declares `computer` and answers Phase 2 `computer` control RPCs. */
+  readonly declareComputer?: boolean
+  /** The id the stand-in host registers its core RPC under; the host's own `host.core` when left out. */
+  readonly coreRpcId?: string
+  /** Whether the stand-in host publishes the engine's seal; it does when left out. */
+  readonly publishSeal?: boolean
 }
 
 let hosts = 0
@@ -89,11 +96,25 @@ export async function startHost(input: HostInput = {}) {
     ...(input.config ?? {}),
   }
   // A host that declares nothing must be read as one: a stand-in from an earlier test in this process leaves no trace.
-  if (!input.declareChrome) Reflect.deleteProperty(globalThis, Symbol.for("metal.capabilities"))
+  const useCore = input.declareChrome === true || input.declareComputer === true
+  if (useCore) {
+    fakeHost.requests.length = 0
+    fakeHost.handler = undefined
+    fakeHost.answer = { answer: pageIsOpen(), seal: STAND_IN_SEAL }
+    fakeHost.declares = {
+      ...(input.declareChrome ? { chrome: true } : {}),
+      ...(input.declareComputer ? { computer: true } : {}),
+    }
+    fakeHost.rpcId = input.coreRpcId ?? CORE_RPC_ID
+    fakeHost.publishSeal = input.publishSeal !== false
+  } else {
+    Reflect.deleteProperty(globalThis, Symbol.for("metal.capabilities"))
+    Reflect.deleteProperty(globalThis, Symbol.for("metal.engine-seal"))
+  }
   const { OpenCode } = (await import(pathToFileURL(join(SDK, "dist", "index.js")).href)) as typeof import("@opencode/sdk")
   const client: Client = await OpenCode.create({
     // The stand-in host comes first: the browse plugin reads the declaration while it sets up.
-    plugins: input.declareChrome ? [corePlugin, withOptions, probe] : [withOptions, probe],
+    plugins: useCore ? [corePlugin, withOptions, probe] : [withOptions, probe],
     app: { version: HOST_VERSION },
     config: { content: JSON.stringify(config), directory: join(base, "config"), project: false, claude: false },
     database: { path: join(base, "opencode.db") },
@@ -106,7 +127,7 @@ export async function startHost(input: HostInput = {}) {
     client,
     location,
     fake,
-    core: input.declareChrome ? fakeHost : undefined,
+    core: useCore ? fakeHost : undefined,
     model,
     probe: () => {
       const ctx = probes.get(work)

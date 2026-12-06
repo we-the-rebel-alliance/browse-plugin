@@ -88,7 +88,7 @@ test(
       } catch {}
       expect(status.state).toBe("running")
       expect(status.chromium.verified).toBe(true)
-      expect(status.extension.version).toBe("0.1.5")
+      expect(status.extension.version).toBe("0.3.1")
       expect(status.pid).toBeGreaterThan(1)
       expect(status.profile).toBe(join(process.env.XDG_DATA_HOME!, "browse-plugin", "managed", "profile"))
 

@@ -10,6 +10,7 @@ import { reasonOf } from "../redact.js"
 import { hostOf, type HostCheck, type Report } from "../report.js"
 import { buildReport, readReport } from "../report-build.js"
 import { probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe } from "./binary.js"
+import { computerDeclared, createSensitiveTracker, guardToolCall, installComputerGuard, type ComputerContext, type ComputerGuardContext } from "./computer.js"
 import { chromeDeclared, registerDeviceTools, type DeviceContext, type DeviceTransport } from "./device.js"
 import { ManagedBrowser } from "./managed.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
@@ -35,6 +36,8 @@ export interface BrowseProvider {
   readonly managed: ManagedBrowser | undefined
   /** The host declared that a desktop lends the person's Chrome: no local relay or managed browser is used. */
   readonly deviceMode: boolean
+  /** The host declared Phase 2 computer screen control (`metal.capabilities.computer === true`). */
+  readonly computerMode: boolean
   /** The device transport's tools, when the capability was declared and they registered. */
   readonly device: DeviceTransport | undefined
   readonly recording: RecordingReadiness | undefined
@@ -55,7 +58,10 @@ export interface BrowseProvider {
 export async function createProvider(ctx: Plugin.Context, manifest: Manifest, parsed: ParseResult): Promise<BrowseProvider> {
   const host = hostOf(manifest, ctx.app.version)
   const options = parsed.ok ? parsed.options : undefined
-  const level = options?.access ?? "all"
+  const hostChrome = chromeDeclared()
+  const deviceMode = hostChrome || options?.browser === "device"
+  const computerMode = computerDeclared()
+  const level = options?.access ?? (deviceMode ? "ask-changes" : "all")
   const problems = new Map<string, string>()
   const late: string[] = []
   if (!parsed.ok) problems.set("options", parsed.problem)
@@ -75,20 +81,45 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     return binary
   }
 
-  // The host's declaration comes first: when a desktop lends the person's Chrome, this engine's machine is not where
-  // their browser is, so the local relay, the binary and managed mode are neither started nor offered. The desktop
-  // holds the per-task allowance; the tools send one host request per call. It comes before the options are read, so a
-  // bad option cannot start a relay here either: it is reported in the device report, as it is in the local one.
-  const deviceMode = chromeDeclared()
+  // The host's declaration (or explicit `browser: "device"`) comes first: when a desktop lends the person's Chrome,
+  // this engine's machine is not where their browser is, so the local relay, the binary and managed mode are neither
+  // started nor offered. Only the safe remote tool allowlist registers, and `access` defaults safely to `ask-changes`.
+  const sensitiveTracker = createSensitiveTracker()
   if (deviceMode) {
     let device: DeviceTransport | undefined
     // A bad option registers nothing, as it does locally (DR-4): status and report still answer with the problem.
     if (options !== undefined) {
-      try {
-        device = await registerDeviceTools(ctx as unknown as DeviceContext, { name: manifest.plugin.name, description: manifest.plugin.summary })
-      } catch (error) {
-        const reason = reasonOf(error)
-        problems.set("device", errorText("DEVICE_UNAVAILABLE", `The browser tools could not be registered for the desktop's Chrome (${reason}).`, "Restart OpenCode, then run /browse-status."))
+      if (!hostChrome) {
+        problems.set(
+          "device",
+          errorText(
+            "DEVICE_UNAVAILABLE",
+            "Device mode was requested, but this host does not declare the chrome device capability.",
+            'Connect a desktop device lending Chrome to this host, or set "browser" to "real" or "managed".',
+          ),
+        )
+      } else {
+        try {
+          device = await registerDeviceTools(
+            ctx as unknown as DeviceContext,
+            { name: manifest.plugin.name, description: manifest.plugin.summary },
+            {
+              tracker: sensitiveTracker,
+              guard: ({ toolName, input, call, run }) =>
+                guardToolCall({
+                  context: ctx as unknown as ComputerContext,
+                  toolName,
+                  input,
+                  call,
+                  tracker: sensitiveTracker,
+                  run,
+                }),
+            },
+          )
+        } catch (error) {
+          const reason = reasonOf(error)
+          problems.set("device", errorText("DEVICE_UNAVAILABLE", `The browser tools could not be registered for the desktop's Chrome (${reason}).`, "Restart OpenCode, then run /browse-status."))
+        }
       }
     }
     const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
@@ -110,6 +141,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       binary: undefined,
       managed: undefined,
       deviceMode,
+      computerMode,
       device,
       recording: undefined,
       report: reportOf,
@@ -163,17 +195,25 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     if (binary !== undefined) void probeVersion(binary.path).then((result) => (probe = result))
   }
 
+  // Phase 2 computer control guard: when the host declares `computer`, wrap local browser tools so they await screen
+  // control when a person holds it, route `handoff` to the host, and fail closed on capture tools during sensitive steps.
+  let computerGuard: { dispose(): Promise<void> } | undefined
+  if (options !== undefined && computerMode) {
+    computerGuard = await installComputerGuard(ctx as unknown as ComputerGuardContext, manifest.plugin.name, sensitiveTracker)
+  }
+
   // Recording readiness: ffmpeg for agent-opened tabs, and the toolbar-click backend that needs nothing.
   void detectRecording().then((result) => (recording = result))
   const live = cachedLive(binary?.path, 10_000)
 
   const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
     const all = [...problems.values(), ...late, ...extraProblems]
+    const localMode: "real" | "managed" = options?.browser === "managed" ? "managed" : "real"
     if (binary === undefined) {
       return buildReport(manifest, {
         host,
         level,
-        mode: options?.browser ?? "real",
+        mode: localMode,
         ...(binaryProblem ? { binaryProblem } : {}),
         ...(source ? { source } : {}),
         problems: all,
@@ -185,7 +225,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     return readReport(manifest, ctx, {
       host,
       level,
-      mode: options?.browser ?? "real",
+      mode: localMode,
       binary,
       ...(source ? { source } : {}),
       probe,
@@ -203,6 +243,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     binary,
     managed,
     deviceMode: false,
+    computerMode,
     device: undefined,
     recording,
     report: reportOf,
@@ -210,6 +251,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     problems: () => [...problems.values(), ...late],
     note: (problem) => void (problem !== undefined && late.push(problem)),
     async dispose() {
+      await computerGuard?.dispose()
       await managed?.stop()
     },
   }

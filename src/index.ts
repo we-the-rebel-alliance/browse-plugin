@@ -7,8 +7,11 @@ import { registerDoctorCommand, registerInstallCommands, registerStatusCommand, 
 import { createHandlers } from "./handlers/index.js"
 import { manifest, packageVersion } from "./manifest.js"
 import { parseOptions } from "./options.js"
+import { chromeDeclared } from "./provider/device.js"
 import { createProvider } from "./provider/index.js"
 import { readSkills, registerSkills } from "./skills.js"
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
 export default Plugin.define({
   id: manifest.plugin.name,
@@ -17,11 +20,19 @@ export default Plugin.define({
     // Check every skill before anything registers, so a malformed file fails setup with one clear error.
     const skills = readSkills()
 
-    const parsed = parseOptions(ctx.options)
+    const parsed = parseOptions(ctx.options, { deviceDeclared: chromeDeclared() })
     const provider = await createProvider(ctx, manifest, parsed)
     try {
       const handlers = createHandlers({ manifest, version: packageVersion, hostVersion: ctx.app.version, report: provider.report })
-      const registration = await register(ctx, manifest, handlers)
+      // In device mode, when the person has not explicitly chosen an access level, pass the safer `ask-changes`
+      // default into the contract's `register` so generated agent permission rules ask before every remote change.
+      const rawOptions = isRecord(ctx.options) ? ctx.options : undefined
+      // The level is written out here, never read back from the parse: the default for a lent Chrome is this one line.
+      const registerCtx =
+        parsed.ok && provider.deviceMode && rawOptions?.access === undefined
+          ? ({ ...ctx, options: { ...(rawOptions ?? {}), access: "ask-changes" } } as typeof ctx)
+          : ctx
+      const registration = await register(registerCtx, manifest, handlers)
 
       const skillRegistration = await registerSkills(ctx, skills)
       await registerStatusCommand(ctx, manifest, provider)

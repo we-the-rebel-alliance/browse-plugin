@@ -34,8 +34,8 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
   plugin-contract v0.1.1), `conformance.json` (plugin-contract v0.1.1), `SHA256SUMS` (sha256sum format), the four
-  `browse-<platform>.gz` native files (browse 0.1.5), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.1.1 at commit `a6d5e945`; the browse MCP server 0.1.5, the browse extension 0.1.5
+  `browse-<platform>.gz` native files (browse 0.3.1), `LICENSE.browse` and `native.json` (schema 1).
+- **Consumes:** plugin-contract v0.1.1 at commit `a6d5e945`; the browse MCP server 0.3.1, the browse extension 0.3.1
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.1.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
@@ -228,4 +228,7 @@ None.
 | `CHROMIUM_UNVERIFIED` | the Chrome for Testing download does not match its pin; reinstall it |
 | `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
 | `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |
-| `DEVICE_UNAVAILABLE` | a call to the person's Chrome did not reach the desktop app, or its answer did not arrive; check the app is open and lends its Chrome |
+| `DEVICE_UNAVAILABLE` | a call to the person's Chrome did not reach the desktop app, the host ended it without the desktop's answer (offline, timed out, held, cancelled or refused), its answer could not be read, or the host published no engine seal to check it against; check the app is open and lends its Chrome |
+| `DEVICE_TOOL_REFUSED` | a browser tool is outside the safe remote tool allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
+| `CAPTURE_REFUSED` | a capture tool (`screenshot`, `screenshot_diff`, starting a `recording`, or `pdf`) was refused because a hand-off is in flight or ended without an answer, the page was seen to hold password, one-time-code or payment fields, or screen state could not be verified; or a hand-off was refused because a recording is still running |
+| `COMPUTER_UNAVAILABLE` | while `computer` is declared, the host published no engine seal, its computer control bridge did not answer or refused, its reply was unsealed or named no known control holder or hand-off outcome, or a wait ended while a person still holds the screen; check that the host screen proxy is running |

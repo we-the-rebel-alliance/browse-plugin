@@ -37,6 +37,25 @@ describe("the plugin's own options", () => {
   test("reads the three access levels", () => {
     for (const access of ["all", "ask-changes", "read-only"] as const) expect(optionsOf({ access }).access).toBe(access)
   })
+
+  test("accepts browser device mode and defaults access safely to ask-changes", () => {
+    expect(optionsOf({ browser: "device" })).toMatchObject({ browser: "device", access: "ask-changes" })
+    expect(optionsOf({ browser: "device", access: "read-only" })).toMatchObject({ browser: "device", access: "read-only" })
+    expect(optionsOf({ browser: "device", access: "all" })).toMatchObject({ browser: "device", access: "all" })
+  })
+
+  test("defaults browser to device and access to ask-changes when the host declares chrome", () => {
+    const parsed = parseOptions({}, { deviceDeclared: true })
+    expect(parsed).toEqual({
+      ok: true,
+      options: { browser: "device", headless: false, verifyBinary: true, allowUntestedHost: false, access: "ask-changes" },
+    })
+    const explicit = parseOptions({ access: "all" }, { deviceDeclared: true })
+    expect(explicit).toEqual({
+      ok: true,
+      options: { browser: "device", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all" },
+    })
+  })
 })
 
 describe("a bad option", () => {
