@@ -8,9 +8,9 @@ that work.
 |---|---|---|---|
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much browse's tools may do without asking: everything, ask before changes, or reads only. |
 | `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the supported range. |
-| `path` | string | — | A browse binary to run instead of the pinned release. It is reported unverified and untested. |
+| `path` | string | none | A browse binary to run instead of the pinned release. It is reported unverified and untested. |
 | `browser` | `real` \| `managed` \| `device` | `"real"` | "real" drives the browser the person is signed in to; "managed" runs a separate Chromium with its own profile; "device" routes safe remote calls to a lent Chrome over the host's device bridge. |
-| `chromiumPath` | string | — | A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. |
+| `chromiumPath` | string | none | A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. |
 | `headless` | boolean | `false` | Run the managed browser headless. Headed by default, so the person can watch. |
 | `verifyBinary` | boolean | `true` | Check the pinned binary's SHA-256 before running it. |
 <!-- /generated:configuration -->

@@ -33,9 +33,9 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.4.0), `conformance.json` (plugin-contract v0.4.0), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.4.1), `conformance.json` (plugin-contract v0.4.1), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.3.1), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.4.0 at commit `842ab988`; the browse MCP server 0.3.1, the browse extension 0.3.1
+- **Consumes:** plugin-contract v0.4.1 at commit `ae5b758c`; the browse MCP server 0.3.1, the browse extension 0.3.1
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.1.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
@@ -134,34 +134,34 @@ MIT. See [LICENSE](LICENSE).
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
-| `report` | read | none | — |
-| `mcp:status` | read | none | — |
-| `mcp:tabs` | delete | none | — |
-| `mcp:handoff` | write | none | — |
-| `mcp:demonstrate` | export | none | — |
-| `mcp:settings` | write | none | — |
-| `mcp:navigate` | write | none | — |
-| `mcp:snapshot` | read | none | — |
-| `mcp:click` | write | none | — |
-| `mcp:fill` | write | none | — |
-| `mcp:type` | write | none | — |
-| `mcp:press` | write | none | — |
-| `mcp:select` | write | none | — |
-| `mcp:hover` | write | none | — |
-| `mcp:drag` | write | none | — |
-| `mcp:scroll` | write | none | — |
-| `mcp:eval` | admin | none | — |
-| `mcp:wait_for` | read | none | — |
-| `mcp:dialog` | write | none | — |
-| `mcp:upload` | write | none | — |
-| `mcp:emulate` | write | none | — |
-| `mcp:webmcp` | write | none | — |
-| `mcp:screenshot` | export | none | — |
-| `mcp:screenshot_diff` | export | none | — |
-| `mcp:network` | export | none | — |
-| `mcp:console` | read | none | — |
-| `mcp:recording` | export | none | — |
+| `status` | read | none | none |
+| `report` | read | none | none |
+| `mcp:status` | read | none | none |
+| `mcp:tabs` | delete | none | none |
+| `mcp:handoff` | write | none | none |
+| `mcp:demonstrate` | export | none | none |
+| `mcp:settings` | write | none | none |
+| `mcp:navigate` | write | none | none |
+| `mcp:snapshot` | read | none | none |
+| `mcp:click` | write | none | none |
+| `mcp:fill` | write | none | none |
+| `mcp:type` | write | none | none |
+| `mcp:press` | write | none | none |
+| `mcp:select` | write | none | none |
+| `mcp:hover` | write | none | none |
+| `mcp:drag` | write | none | none |
+| `mcp:scroll` | write | none | none |
+| `mcp:eval` | admin | none | none |
+| `mcp:wait_for` | read | none | none |
+| `mcp:dialog` | write | none | none |
+| `mcp:upload` | write | none | none |
+| `mcp:emulate` | write | none | none |
+| `mcp:webmcp` | write | none | none |
+| `mcp:screenshot` | export | none | none |
+| `mcp:screenshot_diff` | export | none | none |
+| `mcp:network` | export | none | none |
+| `mcp:console` | read | none | none |
+| `mcp:recording` | export | none | none |
 
 ### Sources
 
