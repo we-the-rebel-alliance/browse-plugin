@@ -32,3 +32,6 @@ their tabs, logins and 2FA, and hands logins and payments back to them.
   SHA-256 pins, and the theme loads no font from another host.
 - Releases use the organisation's reusable plugin release workflow, carry bare-filename `SHA256SUMS` that a person
   checks in the download folder, and are not published to npm.
+- The contract pin moves to `plugin-contract` v0.4.0, commit `842ab9885458dc39c6264066802e19542062bbd2`, over
+  `git+https://`. `package.json`, the lockfile and the contract pages name the tag and the commit, and `dist/` is rebuilt
+  from it. The plugin declares no action, so the manifest is unchanged.

@@ -26,8 +26,8 @@ A `v*` tag publishes one GitHub Release, with these files:
 
 | Artefact | What it is | Schema or API version |
 |---|---|---|
-| `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.1.1 |
-| `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.1.1 |
+| `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.4.0 |
+| `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.4.0 |
 | `SHA256SUMS` | the tarball's and the report's SHA-256 | `sha256sum` format |
 | `browse-darwin-arm64.gz`, `browse-darwin-x64.gz`, `browse-linux-arm64-gnu.gz`, `browse-linux-x64-gnu.gz` | the gzipped browse executable for each target, built from the pin and attested | `native.json` schema 1, browse 0.3.1 |
 | `LICENSE.browse` | the browse executable's licence | the vendor's MIT text |
@@ -39,7 +39,7 @@ The tarball's `dist/` is committed; CI fails when it is not the bundle the sourc
 
 | Consumed | Version | Pin |
 |---|---|---|
-| `plugin-contract` | v0.1.1 | commit `a6d5e94509995a05c24724564a5beebfc176fad0` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
+| `plugin-contract` | v0.4.0 | commit `842ab9885458dc39c6264066802e19542062bbd2` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
 | the browse MCP server | 0.3.1 | `manifest/browse.json`: URL, size and SHA-256 for each of the four targets |
 | the browse extension | 0.3.1 | `manifest/extension.json`: the zip's size and SHA-256, and each file's |
 | Chrome for Testing, for managed mode | 157.0.8103.38 | `manifest/chromium.json`: URL, size and SHA-256 for each of the four platforms |
