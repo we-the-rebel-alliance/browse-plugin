@@ -1,6 +1,6 @@
-// The plugins v0.0.0 wave's invariants this repository can prove locally (principles#190): the release workflow is the
+// The plugins wave's invariants this repository can prove locally (principles#190): the release workflow is the
 // organisation's reusable one, the site is set in OpenMono and Inter from its own files, the repository names no
-// platform product, and package.json says 0.0.0.
+// platform product, and package.json names a released version.
 import { describe, expect, test } from "vitest"
 import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -79,17 +79,19 @@ describe("the v0.0.0 wave", () => {
     expect(release?.uses).toBe(`we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${PIN}`)
     expect(release?.steps).toBeUndefined()
     expect(release?.permissions).toMatchObject({ contents: "write" })
+    // The reusable writes SHA256SUMS over the tarball and conformance.json; `attach` adds the native files and must
+    // rewrite the sums over all of them, because a host refuses a release with a file the sums do not name.
     expect(JSON.stringify(workflow.jobs?.native)).not.toContain("sha256sum")
-    expect(JSON.stringify(workflow.jobs?.attach)).not.toContain("sha256sum")
+    expect(JSON.stringify(workflow.jobs?.attach)).toContain("sha256sum")
   })
 
-  test("the package is private and version 0.0.0", () => {
+  test("the package is private and names the released version", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string; private?: boolean; publishConfig?: unknown }
-    expect(pkg.version).toBe("0.0.0")
+    expect(pkg.version).toBe("0.0.6")
     expect(pkg.private).toBe(true)
     expect(pkg.publishConfig).toBeUndefined()
-    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.0 \(/m)
+    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.6 \(/m)
     const fixture = JSON.parse(read("fixtures/conformance.json")) as { events: { status: { version: string } } }
-    expect(fixture.events.status.version).toBe("0.0.0")
+    expect(fixture.events.status.version).toBe(pkg.version)
   })
 })

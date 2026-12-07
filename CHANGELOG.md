@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.6 (2026-12-07)
+
+The release every host can install: `SHA256SUMS` now names every asset the GitHub Release carries, so a metal host
+accepts the release instead of refusing it.
+
+- `attach` downloads the Release's own `SHA256SUMS`, `*.tgz` and `conformance.json` into `$RUNNER_TEMP/final-release`,
+  proves the existing `SHA256SUMS` with `sha256sum -c`, copies every `$RUNNER_TEMP/native-files/*` file in by bare name,
+  and regenerates `SHA256SUMS` with `LC_ALL=C` over every file in that folder except `SHA256SUMS` and `*.minisig`. It
+  then runs `sha256sum -c SHA256SUMS` and a two-way `diff` (every asset is named, every name is an asset), and uploads
+  the native files and the rewritten `SHA256SUMS` with `--clobber`.
+- `test/unit/release-workflow.test.ts` holds the defect: it asserts the order of download, verify, copy, regenerate,
+  verify and upload, and runs the same `LC_ALL=C` pipeline on a fixture shaped like the release, proving the bare-name
+  sums cover the tarball, `conformance.json` and every native file and that a later extra file breaks the check.
+- The package moves to 0.0.6: `package.json`, `package-lock.json`, this changelog, `fixtures/conformance.json`, the
+  `manifest/native.json` tag and asset URLs, and every `#v0.0.6` install pin in the README and the docs.
+
 ## 0.0.0 (2026-12-06)
 
 The first release of the v0.0.0 line: an agent drives the person's own Chromium browser through the browse extension,
