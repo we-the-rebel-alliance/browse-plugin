@@ -8,34 +8,34 @@ This page is the manifest's declaration, generated between the markers, and a no
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
-| `report` | read | none | — |
-| `mcp:status` | read | none | — |
-| `mcp:tabs` | delete | none | — |
-| `mcp:handoff` | write | none | — |
-| `mcp:demonstrate` | export | none | — |
-| `mcp:settings` | write | none | — |
-| `mcp:navigate` | write | none | — |
-| `mcp:snapshot` | read | none | — |
-| `mcp:click` | write | none | — |
-| `mcp:fill` | write | none | — |
-| `mcp:type` | write | none | — |
-| `mcp:press` | write | none | — |
-| `mcp:select` | write | none | — |
-| `mcp:hover` | write | none | — |
-| `mcp:drag` | write | none | — |
-| `mcp:scroll` | write | none | — |
-| `mcp:eval` | admin | none | — |
-| `mcp:wait_for` | read | none | — |
-| `mcp:dialog` | write | none | — |
-| `mcp:upload` | write | none | — |
-| `mcp:emulate` | write | none | — |
-| `mcp:webmcp` | write | none | — |
-| `mcp:screenshot` | export | none | — |
-| `mcp:screenshot_diff` | export | none | — |
-| `mcp:network` | export | none | — |
-| `mcp:console` | read | none | — |
-| `mcp:recording` | export | none | — |
+| `status` | read | none | none |
+| `report` | read | none | none |
+| `mcp:status` | read | none | none |
+| `mcp:tabs` | delete | none | none |
+| `mcp:handoff` | write | none | none |
+| `mcp:demonstrate` | export | none | none |
+| `mcp:settings` | write | none | none |
+| `mcp:navigate` | write | none | none |
+| `mcp:snapshot` | read | none | none |
+| `mcp:click` | write | none | none |
+| `mcp:fill` | write | none | none |
+| `mcp:type` | write | none | none |
+| `mcp:press` | write | none | none |
+| `mcp:select` | write | none | none |
+| `mcp:hover` | write | none | none |
+| `mcp:drag` | write | none | none |
+| `mcp:scroll` | write | none | none |
+| `mcp:eval` | admin | none | none |
+| `mcp:wait_for` | read | none | none |
+| `mcp:dialog` | write | none | none |
+| `mcp:upload` | write | none | none |
+| `mcp:emulate` | write | none | none |
+| `mcp:webmcp` | write | none | none |
+| `mcp:screenshot` | export | none | none |
+| `mcp:screenshot_diff` | export | none | none |
+| `mcp:network` | export | none | none |
+| `mcp:console` | read | none | none |
+| `mcp:recording` | export | none | none |
 
 ### Sources
 

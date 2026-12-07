@@ -32,6 +32,8 @@ their tabs, logins and 2FA, and hands logins and payments back to them.
   SHA-256 pins, and the theme loads no font from another host.
 - Releases use the organisation's reusable plugin release workflow, carry bare-filename `SHA256SUMS` that a person
   checks in the download folder, and are not published to npm.
-- The contract pin moves to `plugin-contract` v0.4.0, commit `842ab9885458dc39c6264066802e19542062bbd2`, over
+- The contract pin moves to `plugin-contract` v0.4.1, commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`, over
   `git+https://`. `package.json`, the lockfile and the contract pages name the tag and the commit, and `dist/` is rebuilt
-  from it. The plugin declares no action, so the manifest is unchanged.
+  from it. The plugin declares no action, so the manifest is unchanged. This release validates an RPC method's output
+  schema on OpenCode 2.4.1 with the same Standard Schema marker its input takes, no longer ships the sign-in page's
+  default brand constant, and writes `none` rather than an em dash for an empty cell in generated tables.
