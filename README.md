@@ -39,7 +39,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.1.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
-  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.0 line.
+  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.6 line.
 
 ## Highlights
 
@@ -55,7 +55,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.6
 opencode
 ```
 

@@ -1,7 +1,9 @@
 // The release workflow calls the organisation's reusable plugin release, and keeps the two jobs the reusable has no
 // input for: one builds and verifies the tag's native files before any Release exists, the other adds them to it.
 import { describe, expect, test } from "vitest"
-import { readFileSync, readdirSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parse } from "yaml"
@@ -22,7 +24,12 @@ interface Step {
   readonly run?: string
   readonly uses?: string
   readonly with?: Record<string, unknown>
+  readonly env?: Record<string, string>
 }
+
+/** Every `env:` value a job's steps set, joined, so a variable's value is read wherever it is declared. */
+const envs = (job: Job | undefined): string =>
+  (job?.steps ?? []).flatMap((step) => Object.entries(step.env ?? {}).map(([key, value]) => `${key}=${value}`)).join("\n")
 
 interface Job {
   readonly uses?: string
@@ -69,13 +76,86 @@ describe("the release workflow", () => {
     const attach = workflow.jobs?.attach
     expect(attach?.needs).toEqual(expect.arrayContaining(["release", "native"]))
     expect(attach?.permissions).toMatchObject({ contents: "write" })
-    expect(runs(attach)).toContain('gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/native-files/*')
     expect(JSON.stringify(attach?.steps)).toContain('"name":"native-files"')
   })
 
-  test("writes no sums of its own: the reusable names the files by bare name and checks them", () => {
+  test("attach re-sums every released native file alongside the tarball and conformance.json", () => {
+    // The reusable's sums name the tarball and conformance.json only, because the native files do not exist yet. A
+    // host refuses a release with a file its SHA256SUMS does not name, so attach must download the release, add every
+    // native file, rewrite the bare-filename sums over all of them and upload the result.
+    const attachRuns = runs(workflow.jobs?.attach)
+    const download = attachRuns.indexOf('gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"')
+    const verifyExisting = attachRuns.indexOf('sha256sum --check --quiet SHA256SUMS')
+    const copyNative = attachRuns.indexOf('cp "$RUNNER_TEMP"/native-files/* "$FINAL"/')
+    const regenerate = attachRuns.indexOf("LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig'")
+    const upload = attachRuns.indexOf('gh release upload "$GITHUB_REF_NAME"')
+
+    expect(download).toBeGreaterThan(-1)
+    expect(attachRuns).toContain('--pattern SHA256SUMS --pattern \'*.tgz\' --pattern conformance.json --dir "$FINAL"')
+    // One folder holds the release's own files and every native file before the sums are rewritten.
+    expect(envs(workflow.jobs?.attach)).toContain("FINAL=")
+    // Every step is present, in the order that matters: fetch, prove, copy, re-sum, prove, upload.
+    expect(verifyExisting).toBeGreaterThan(download)
+    expect(copyNative).toBeGreaterThan(verifyExisting)
+    expect(regenerate).toBeGreaterThan(copyNative)
+    expect(attachRuns.lastIndexOf('sha256sum --check --quiet SHA256SUMS')).toBeGreaterThan(regenerate)
+    expect(upload).toBeGreaterThan(regenerate)
+    // Bare filenames, one byte order, and the two exclusions the release reader requires.
+    expect(attachRuns).toContain('| LC_ALL=C sort | xargs sha256sum > "$RUNNER_TEMP/sums"')
+    expect(attachRuns).toContain('mv "$RUNNER_TEMP/sums" "$FINAL/SHA256SUMS"')
+    // Every asset is named and every name is an asset, proved in both directions.
+    expect(attachRuns).toContain('diff -u "$RUNNER_TEMP/assets" "$RUNNER_TEMP/named"')
+    // The rewritten sums replace the reusable's, and the exact native files are uploaded with it.
+    expect(attachRuns).toContain(
+      'gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/native-files/* "$FINAL/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"',
+    )
+  })
+
+  test("the sums it writes name every native file by bare name, and a later file breaks the check", () => {
+    // The same pipeline the workflow runs, on a folder shaped like the release: the reusable's two files plus the
+    // native files, with a stale SHA256SUMS from the reusable.
+    const dir = mkdtempSync(join(tmpdir(), "final-release-"))
+    const scratch = mkdtempSync(join(tmpdir(), "final-release-lists-"))
+    try {
+      for (const name of ["plugin-0.0.6.tgz", "conformance.json", "browse-linux-x64-gnu.gz", "browse-darwin-arm64.gz", "LICENSE.browse", "native.json"]) {
+        writeFileSync(join(dir, name), `${name}\n`)
+      }
+      writeFileSync(join(dir, "SHA256SUMS"), `${"0".repeat(64)}  plugin-0.0.6.tgz\n${"0".repeat(64)}  conformance.json\n`)
+      // The reusable's sums are stale for this fixture, so regeneration is what makes the release 1:1.
+      const sums = execFileSync(
+        "bash",
+        ["-c", "LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig' -printf '%f\\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS"],
+        { cwd: dir, encoding: "utf8" },
+      )
+      const names = sums.trim().split("\n").map((row) => row.slice(66))
+      expect(names).toEqual([...names].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)))
+      expect(names).toEqual(["LICENSE.browse", "browse-darwin-arm64.gz", "browse-linux-x64-gnu.gz", "conformance.json", "native.json", "plugin-0.0.6.tgz"])
+      for (const name of names) expect(name).not.toContain("/")
+      // `sha256sum -c` passes on exactly those files, and the workflow's own two-way diff names all of them and only them.
+      execFileSync("sha256sum", ["--check", "--quiet", "SHA256SUMS"], { cwd: dir })
+      const listing = (pattern: readonly string[]) => execFileSync("bash", ["-c", pattern.join(" && ")], { cwd: dir, encoding: "utf8" })
+      const assets = listing(["LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig' -printf '%f\\n' | LC_ALL=C sort"])
+      const named = listing(["awk '{ print $2 }' SHA256SUMS | LC_ALL=C sort"])
+      expect(named).toBe(assets)
+      // `sha256sum -c` alone ignores a file the sums do not name; that is why attach diffs both directions. A host
+      // refuses the release such a file makes, and the diff is what fails here.
+      writeFileSync(join(dir, "browse-windows-x64.gz"), "extra\n")
+      expect(() =>
+        listing([
+          `LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig' -printf '%f\\n' | LC_ALL=C sort > '${scratch}/assets'`,
+          `awk '{ print $2 }' SHA256SUMS | LC_ALL=C sort > '${scratch}/named'`,
+          `diff -u '${scratch}/assets' '${scratch}/named'`,
+        ]),
+      ).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test("the native job stages the files and writes no sums of its own", () => {
+    // `native` builds and verifies; the sums are the release's, written by the reusable and rewritten in `attach`.
     expect(runs(workflow.jobs?.native)).not.toMatch(/sha256(sum|256SUMS)/)
-    expect(runs(workflow.jobs?.attach)).not.toMatch(/sha256(sum|256SUMS)/)
   })
 
   test("pins every organisation reusable workflow to the reviewed commit", () => {

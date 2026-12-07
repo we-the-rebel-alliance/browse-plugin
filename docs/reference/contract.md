@@ -53,8 +53,7 @@ again at every use when `verifyBinary` is on.
 - a person's own OpenCode, which installs a release tag with
   `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v<version>`;
 - the managed host, at the release `deploy` pins: v0.0.5 in `envs/prod.yaml` and `envs/staging.yaml`, in the `plugins:`
-  block its snapshot is built from. That is the line before this repository restarted at 0.0.0, and the hosted pin moves
-  to this repository's 0.0.0 line in its own change.
+  block its snapshot is built from. that hosted pin is the v0.0.5 line, and it moves to this repository's 0.0.6 line in its own change.
 
 The `browse` MCP server, the relay and any managed Chromium run on the person's machine, and the extension runs in the
 browser the plugin drives.

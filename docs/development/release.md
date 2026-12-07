@@ -5,7 +5,7 @@ master commit that CI passed.
 
 ## The tag
 
-The tag names the package's version. A `v0.0.0` tag must match `"version": "0.0.0"` in `package.json`, and the tag must
+The tag names the package's version. A `v0.0.6` tag must match `"version": "0.0.6"` in `package.json`, and the tag must
 point at a commit on `master` whose `dist/` is current. The organisation's reusable release workflow checks the tag and
 the version before it publishes anything; the committed `dist/` is what CI checked on that commit.
 
@@ -21,10 +21,13 @@ the version before it publishes anything; the committed `dist/` is what CI check
   `sha256sum -c SHA256SUMS` passes in the folder a person downloads. The reusable holds the only contents write token
   for the release files.
 - `attach` adds the four native files, `LICENSE.browse` and the tag-time `native.json` to the Release that `release`
-  created. There is no owner upload.
+  created, then rewrites `SHA256SUMS` over every asset the Release carries and uploads it with `--clobber`. The reusable
+  writes its sums before the native files exist, so they name only the tarball and `conformance.json`; a host refuses a
+  release with a file its sums do not name, and `attach` makes the final release 1:1 before anyone downloads it.
 
 Nothing is published to npm. Releases are unsigned by default (decision 0034): no signing key is needed, and a person
-checks the files against `SHA256SUMS`.
+checks the files against `SHA256SUMS`. Every asset the release carries is named there, by bare name, including the
+four `browse-<platform>.gz` files, `LICENSE.browse` and `native.json`.
 
 ## After the release
 
