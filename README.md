@@ -33,9 +33,9 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.1.1), `conformance.json` (plugin-contract v0.1.1), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.4.0), `conformance.json` (plugin-contract v0.4.0), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.3.1), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.1.1 at commit `a6d5e945`; the browse MCP server 0.3.1, the browse extension 0.3.1
+- **Consumes:** plugin-contract v0.4.0 at commit `842ab988`; the browse MCP server 0.3.1, the browse extension 0.3.1
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.1.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
