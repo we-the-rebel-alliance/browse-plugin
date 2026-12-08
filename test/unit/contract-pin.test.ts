@@ -43,11 +43,11 @@ describe("the contract pin", () => {
     expect(read("NOTICE")).toContain(`@we-the-rebel-alliance/plugin-contract ${lock.version} (MIT)`)
   })
 
-  test("the CHANGELOG names the pin in the 0.0.0 section", () => {
+  test("the CHANGELOG names the pin and its commit in the section of the release that moved to it", () => {
     const lock = lockEntry()
-    const changelog = read("CHANGELOG.md")
-    const section = changelog.slice(changelog.indexOf("## 0.0.0"), changelog.indexOf("\n## ", changelog.indexOf("## 0.0.0") + 1))
-    expect(section).toContain(`plugin-contract\` v${lock.version}`)
+    const sections = read("CHANGELOG.md").split(/\n(?=## )/)
+    const section = sections.find((part) => part.includes(`plugin-contract\` v${lock.version}`))
+    expect(section, `no CHANGELOG section names plugin-contract v${lock.version}`).toBeDefined()
     expect(section).toContain(lock.commit)
   })
 

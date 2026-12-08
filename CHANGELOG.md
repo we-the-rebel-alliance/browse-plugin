@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.7 (2026-12-08)
+
+The move to OpenCode 2.4.5 and plugin-contract v0.4.3.
+
+- The tested OpenCode release moves to 2.4.5: `@opencode/client`, `@opencode/plugin` and `@opencode/sdk` are `2.4.5`,
+  and the manifest's tested list is `["2.4.5"]`. The supported range stays `>=2.4.1 <2.5.0`, so a 2.4.5 host is tested
+  and 2.4.2 to 2.4.4 stay in range but untested. The host, pack, skills and parity suites run on 2.4.5.
+- The contract pin moves to `plugin-contract` v0.4.3, commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, over
+  `git+https://`. `dist/`, `NOTICE`, `fixtures/conformance.json` and the generated docs are rebuilt from it.
+- `ci.yml` and `release.yml` call the organisation's reusable workflows at the reviewed `.github` commit
+  `9845d9676dc7424f09171cec82ebefa97e77b88a`, whose install smoke test runs OpenCode 2.4.5.
+- `ci.yml`, `docs.yml` and `release.yml` set `NODE_EXTRA_CA_CERTS` to the runner's CA bundle, so their own Node steps,
+  the pinned binary's download and the Pages actions trust the `boxd-public` proxy.
+- The `suite` job no longer runs the Bun setup action, whose download the runner's proxy certificate breaks. It uses
+  the runner's own Bun when that is 1.4.5 or newer, and installs 1.4.5 from `bun.sh` otherwise.
+- The package moves to 0.0.7: `package.json`, `package-lock.json`, this changelog, `fixtures/conformance.json`, the
+  `manifest/native.json` tag and asset URLs, and every `#v0.0.7` install pin in the README and the docs.
+
 ## 0.0.6 (2026-12-07)
 
 The release every host can install: `SHA256SUMS` now names every asset the GitHub Release carries, so a metal host

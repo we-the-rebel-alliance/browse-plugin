@@ -1,15 +1,15 @@
 {
-  "$comment": "Recorded from the plugin's own handlers on OpenCode 2.4.1 in a development checkout with no pinned binary: the status answer an app reads, the namespace line T1 measured, and no bus events (browse emits none).",
+  "$comment": "Recorded from the plugin's own handlers on OpenCode 2.4.5 in a development checkout with no pinned binary: the status answer an app reads, the namespace line T1 measured, and no bus events (browse emits none).",
   "plugin": "@we-the-rebel-alliance/browse-plugin",
   "events": {
     "status": {
       "name": "browse",
-      "version": "0.0.6",
+      "version": "0.0.7",
       "host": {
-        "version": "2.4.1",
+        "version": "2.4.5",
         "range": ">=2.4.1 <2.5.0",
         "tested": [
-          "2.4.1"
+          "2.4.5"
         ]
       },
       "state": "error",

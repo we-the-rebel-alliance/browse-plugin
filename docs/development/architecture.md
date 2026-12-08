@@ -132,7 +132,7 @@ Without the declaration nothing changes: the plugin behaves exactly as it did be
 
 ## OpenCode APIs used
 
-Only the public `@opencode/plugin` 2.4.1 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`, `ctx.rpc`,
+Only the public `@opencode/plugin` 2.4.5 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`, `ctx.rpc`,
 `ctx.session`, `ctx.command`, `ctx.skill` and `ctx.mcp`. The contract's `register` uses `ctx.permission` for the
 call gate. The status view (`src/tui.ts`) uses `@opencode/plugin/tui`: its `dialog` API, the keymap layer and the
 data events it subscribes to while open.

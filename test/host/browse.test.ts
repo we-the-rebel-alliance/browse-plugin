@@ -119,7 +119,7 @@ describe("the permission table, through the host", () => {
     try {
       const sessionID = await session(host)
       // `browse_status` is the plugin's own status: the contract's `status` method owns the name and shadows the
-      // server's own `status` tool on OpenCode 2.4.1 (see docs/capabilities.md). `report` carries the details.
+      // server's own `status` tool on OpenCode 2.4.5 (see docs/capabilities.md). `report` carries the details.
       // `report` is the plugin's own method, so it never reaches the server; the rest are the server's reads and exports.
       const report = await host.call("report", {}, { sessionID })
       expect(report.ok).toBe(true)

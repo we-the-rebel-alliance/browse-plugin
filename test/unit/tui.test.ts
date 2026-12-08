@@ -6,7 +6,7 @@ import { buildReport } from "../../src/report-build.js"
 import { manifest } from "../../src/manifest.js"
 import { setupView, viewMessage } from "../../src/tui.js"
 
-const host = hostOf(manifest, "2.4.1")
+const host = hostOf(manifest, "2.4.5")
 const report = buildReport(manifest, {
   host,
   level: "all",

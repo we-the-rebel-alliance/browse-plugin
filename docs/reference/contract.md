@@ -26,8 +26,8 @@ A `v*` tag publishes one GitHub Release, with these files:
 
 | Artefact | What it is | Schema or API version |
 |---|---|---|
-| `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.4.1 |
-| `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.4.1 |
+| `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.4.3 |
+| `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.4.3 |
 | `SHA256SUMS` | the tarball's and the report's SHA-256 | `sha256sum` format |
 | `browse-darwin-arm64.gz`, `browse-darwin-x64.gz`, `browse-linux-arm64-gnu.gz`, `browse-linux-x64-gnu.gz` | the gzipped browse executable for each target, built from the pin and attested | `native.json` schema 1, browse 0.3.1 |
 | `LICENSE.browse` | the browse executable's licence | the vendor's MIT text |
@@ -39,11 +39,11 @@ The tarball's `dist/` is committed; CI fails when it is not the bundle the sourc
 
 | Consumed | Version | Pin |
 |---|---|---|
-| `plugin-contract` | v0.4.1 | commit `ae5b758c92cc6652d8738ce130b766026cfbbabd` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
+| `plugin-contract` | v0.4.3 | commit `a1c2ddc6f4337d061285081cb70a884ce8891f90` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
 | the browse MCP server | 0.3.1 | `manifest/browse.json`: URL, size and SHA-256 for each of the four targets |
 | the browse extension | 0.3.1 | `manifest/extension.json`: the zip's size and SHA-256, and each file's |
 | Chrome for Testing, for managed mode | 157.0.8103.38 | `manifest/chromium.json`: URL, size and SHA-256 for each of the four platforms |
-| OpenCode's public plugin API | 2.4.1 | `@opencode/plugin` 2.4.1 in `package.json`, with the host range `>=2.4.1 <2.5.0` in the manifest |
+| OpenCode's public plugin API | 2.4.5 | `@opencode/plugin` 2.4.5 in `package.json`, with the host range `>=2.4.1 <2.5.0` in the manifest |
 
 A downloaded file is checked against its pinned size and SHA-256 before it is used, and the pinned binary is checked
 again at every use when `verifyBinary` is on.
@@ -53,7 +53,7 @@ again at every use when `verifyBinary` is on.
 - a person's own OpenCode, which installs a release tag with
   `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v<version>`;
 - the managed host, at the release `deploy` pins: v0.0.5 in `envs/prod.yaml` and `envs/staging.yaml`, in the `plugins:`
-  block its snapshot is built from. that hosted pin is the v0.0.5 line, and it moves to this repository's 0.0.6 line in its own change.
+  block its snapshot is built from. that hosted pin is the v0.0.5 line, and it moves to this repository's 0.0.7 line in its own change.
 
 The `browse` MCP server, the relay and any managed Chromium run on the person's machine, and the extension runs in the
 browser the plugin drives.

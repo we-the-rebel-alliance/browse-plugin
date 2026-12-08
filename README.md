@@ -33,13 +33,13 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.4.1), `conformance.json` (plugin-contract v0.4.1), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.4.3), `conformance.json` (plugin-contract v0.4.3), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.3.1), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.4.1 at commit `ae5b758c`; the browse MCP server 0.3.1, the browse extension 0.3.1
+- **Consumes:** plugin-contract v0.4.3 at commit `a1c2ddc6`; the browse MCP server 0.3.1, the browse extension 0.3.1
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
-  2.4.1.
+  2.4.5.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
-  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.6 line.
+  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.7 line.
 
 ## Highlights
 
@@ -55,7 +55,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.7
 opencode
 ```
 
@@ -89,7 +89,8 @@ Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (
 
 ## Development
 
-Node 24, and Bun 1.4.4 for the host suites, the Bun inside stock OpenCode 2.4.1.
+Node 24, and Bun for the host suites: 1.4.4, the Bun inside stock OpenCode 2.4.5, or newer. CI uses the runner's own
+Bun, 1.4.5 or newer.
 
 ```sh
 npm ci --ignore-scripts
@@ -99,7 +100,7 @@ npm run test:host
 
 `npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
 suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
-the plugin in a real OpenCode 2.4.1 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
+the plugin in a real OpenCode 2.4.5 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
 a source change.
 
 Build the documentation site the way CI does:
@@ -196,7 +197,7 @@ None.
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
-| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
 | `PLAN_USED` | the plan was already used by an earlier commit |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |

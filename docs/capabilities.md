@@ -58,7 +58,7 @@ None.
 - `report` is the diagnostic report the status view and `/browse-status` show: the pinned binary, the relay, the
   extension, the managed browser, recording readiness, and the one next step.
 - **`browse_status` is the plugin's `status`.** The browse server also lists a tool named `status`, and OpenCode
-  2.4.1 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own
+  2.4.5 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own
   `status` tool is not separately callable. `report` carries the relay, extension and connected-browser details the
   server's `status` answer used to provide, so nothing is lost: an agent reads `status` for the contract answer and
   `report` for the details. The server's `status` stays declared here because the server lists it and its class and

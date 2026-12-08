@@ -10,9 +10,9 @@ request, and the reusable CI runs the same steps.
 | `npm run bundle` | esbuild writes the committed `dist/index.js` and `dist/tui.js`. |
 | `npm run test` | Unit tests on Node through Vitest: handlers, options, manifest and the provider's pure parts. |
 | `npm run test:pack` | The packed tarball and its files. |
-| `npm run test:skills` | Every `skills/*/SKILL.md` registers on the real 2.4.1 host. |
+| `npm run test:skills` | Every `skills/*/SKILL.md` registers on the real 2.4.5 host. |
 | `npm run test:parity` | The browser tool names the fixture records, both skills, five commands, status and report, every agent's rules and the local identity. |
-| `npm run test:host` | The plugin in a real OpenCode 2.4.1 host. It is slow and needs the pinned binary. |
+| `npm run test:host` | The plugin in a real OpenCode 2.4.5 host. It is slow and needs the pinned binary. |
 | `npm run test:managed` | Managed mode's download and pairing checks. It uses the network and is slow. |
 | `npm run drift` | Compares the manifest's pass-through tools with the pinned fixture. |
 | `npm run bin:ensure` | Fetches and verifies the pinned binary into `.cache/bin`. |

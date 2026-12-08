@@ -71,7 +71,7 @@ const waitFor = (id, timeoutMs = 30_000) =>
   })
 
 try {
-  request(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "opencode", version: "2.4.1" } })
+  request(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "opencode", version: "2.4.5" } })
   const init = await waitFor(1)
   send({ jsonrpc: "2.0", method: "notifications/initialized" })
   request(2, "tools/list", {})

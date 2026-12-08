@@ -134,7 +134,7 @@ describe("the repository style", () => {
       readonly jobs?: Record<string, Job>
     }
     const plugin = workflow.jobs?.plugin
-    expect(plugin?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266")
+    expect(plugin?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@9845d9676dc7424f09171cec82ebefa97e77b88a")
     expect(plugin?.with).toMatchObject({ runner: "boxd-public", install: true })
     expect(Object.keys(workflow.on ?? {})).toContain("merge_group")
     // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's expression, not JavaScript's.

@@ -2,7 +2,7 @@
   "schema": 1,
   "plugin": "browse-plugin",
   "repository": "we-the-rebel-alliance/browse-plugin",
-  "tag": "v0.0.6",
+  "tag": "v0.0.7",
   "built": {
     "commit": "20d641bb055d9d5b0b77ac52a793292fa895cd55",
     "run": 0,
@@ -12,7 +12,7 @@
     "browse": {
       "darwin-arm64": {
         "name": "browse-darwin-arm64.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-darwin-arm64.gz",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-darwin-arm64.gz",
         "bytes": 3281619,
         "sha256": "3fec50704801c1d8b6040742e3f3b3964add5e734cbb358a6a5f33baca3a372d",
         "executable": {
@@ -23,7 +23,7 @@
       },
       "darwin-x64": {
         "name": "browse-darwin-x64.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-darwin-x64.gz",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-darwin-x64.gz",
         "bytes": 3494249,
         "sha256": "010f1360e0995f7ea3f5470599c56da87ea27debd5de5b183176bb5f49fac903",
         "executable": {
@@ -34,7 +34,7 @@
       },
       "linux-arm64-gnu": {
         "name": "browse-linux-arm64-gnu.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-linux-arm64-gnu.gz",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-linux-arm64-gnu.gz",
         "bytes": 3719092,
         "sha256": "f9ee6b399e3289a1d00d3c22fdf08769e5415225db9394a90eedc65f36792ced",
         "executable": {
@@ -45,7 +45,7 @@
       },
       "linux-x64-gnu": {
         "name": "browse-linux-x64-gnu.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/browse-linux-x64-gnu.gz",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-linux-x64-gnu.gz",
         "bytes": 3897809,
         "sha256": "cbd450fed45b5aade4701c54630626922b6f68a3982f4531670b866cb1959f4c",
         "executable": {
@@ -59,7 +59,7 @@
   "licences": [
     {
       "name": "LICENSE.browse",
-      "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.6/LICENSE.browse",
+      "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/LICENSE.browse",
       "bytes": 1065,
       "sha256": "625f0f619133f89bbbb2abe37369613dfa1885eba1e50d02170deb62bb42cb6b"
     }

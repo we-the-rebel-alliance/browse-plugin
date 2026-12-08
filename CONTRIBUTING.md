@@ -12,7 +12,7 @@ fresh `npm ci` needs no SSH key.
 ```sh
 npm ci --ignore-scripts
 npm run check          # lint, fetches the pinned binary, then typecheck, bundle, unit (Vitest), pack, skills/parity host, kit checks
-npm run test:host      # the plugin in a real OpenCode 2.4.1 host (slow)
+npm run test:host      # the plugin in a real OpenCode 2.4.5 host (slow)
 ```
 
 `npm run check` must pass with no findings. `npm run bundle` writes the committed `dist/`; CI fails when it is stale (`npm run bundle && git diff --exit-code dist/`), so commit the built files with a source change. The kit's T0 and T1 are hard gates: the namespace line, the skill

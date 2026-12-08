@@ -25,6 +25,13 @@ on:
 permissions:
   contents: read
 
+# The `boxd-public` runner intercepts TLS, and Node trusts only its bundled roots, so setup-node, the native build's
+# downloads and every Node action in `native` and `attach` fail with SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's CA bundle
+# carries the intercepting CA. Only an Ubuntu runner has that file; elsewhere Node ignores a path it cannot read. The
+# called workflow sets its own.
+env:
+  NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -67,7 +74,7 @@ jobs:
     needs: native
     permissions:
       contents: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
     with:
       runner: boxd-public
 

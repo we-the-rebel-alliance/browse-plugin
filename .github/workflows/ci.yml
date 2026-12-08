@@ -20,6 +20,14 @@ on:
 permissions:
   contents: read
 
+# The `boxd` and `boxd-public` runners intercept TLS, and Node trusts only its bundled roots, so setup-node and every
+# Node action fail with SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's CA bundle carries the intercepting CA. Only an Ubuntu runner
+# has that file; elsewhere the variable names a path Node cannot read and Node ignores it. The `suite` job's
+# `npm run bin:ensure` downloads the pinned binary with Node's own `fetch`, so it needs the same trust. The called
+# workflow sets its own.
+env:
+  NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -27,7 +35,7 @@ concurrency:
 jobs:
   plugin:
     name: plugin
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
     with:
       runner: boxd-public
       install: true
@@ -44,15 +52,40 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.4 # the Bun inside stock OpenCode 2.4.1
-          no-cache: true
+      # Every `boxd-public` runner brings Bun already, first on `JOB_PATH` at `/opt/bun/bin/bun`. It is used as it is:
+      # the setup action downloads the release through GitHub Actions' Node HTTP client, which refuses the runner's
+      # proxy certificate and fails with `self-signed certificate in certificate chain`. A runner with no bun on `PATH`,
+      # or with one older than the pin, gets the pin from bun.sh instead, and `GITHUB_PATH` carries it to later steps.
+      - name: Bun 1.4.5, from the runner or the pinned installer
+        env:
+          BUN_VERSION: 1.4.5
+        run: |
+          set -euo pipefail
+          # True when a dotted version is the pin or newer: `sort -V` puts the lower one first.
+          at_least_pin() {
+            test "$(printf '%s\n%s\n' "$BUN_VERSION" "$1" | sort -V | head -n 1)" = "$BUN_VERSION"
+          }
+          install_pin() {
+            echo "Installing bun v$BUN_VERSION from bun.sh."
+            curl -fsSL https://bun.sh/install | bash -s -- "bun-v$BUN_VERSION"
+            export PATH="${BUN_INSTALL:-$HOME/.bun}/bin:$PATH"
+            echo "${BUN_INSTALL:-$HOME/.bun}/bin" >>"$GITHUB_PATH"
+          }
+          if ! command -v bun >/dev/null 2>&1; then
+            echo "No bun on PATH; the runner does not carry it."
+            install_pin
+          elif ! at_least_pin "$(bun --version)"; then
+            echo "bun $(bun --version) is older than the pin v$BUN_VERSION."
+            install_pin
+          else
+            echo "Using the runner's bun at $(command -v bun)."
+          fi
+          bun --version
       - run: npm ci --ignore-scripts
       # Some self-hosted runners check out with core.fileMode off; the packaged wrapper must stay executable.
       - name: Restore the MCP wrapper's executable bit
         run: chmod +x bin/mcp.mjs
-      # The pack, skills and parity suites run the plugin in a real OpenCode 2.4.1 host, and need the binary `npm run
+      # The pack, skills and parity suites run the plugin in a real OpenCode 2.4.5 host, and need the binary `npm run
       # check` would have fetched.
       - run: npm run bin:ensure
       - run: npm run test:pack
