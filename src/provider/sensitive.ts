@@ -4,7 +4,7 @@
 // What the detection reads is the server's snapshot outline, which gives a field's role and accessible name
 // (`textbox "Password"`) and never its `type` or `autocomplete`. So the label patterns below are what matches in
 // practice, in English; the attribute patterns match only text that carries markup, such as a host's own page probe.
-import { browseError, errorText } from "../constants.js"
+import { browseError } from "../constants.js"
 
 /**
  * Capture tools that must fail closed during sensitive hand-offs or on pages with sensitive input fields. `pdf` is the
@@ -22,7 +22,7 @@ const RECORDING_PASSIVE_ACTIONS: ReadonlySet<string> = new Set(["stop", "cancel"
 export type SensitiveFieldKind = "password" | "otp" | "payment" | "other"
 
 /** Minimal screen-state shape needed for capture-refusal checks. */
-export interface CaptureStateCheck {
+interface CaptureStateCheck {
   readonly handoff: { readonly sensitive: boolean } | null
   readonly sensitiveFields: readonly SensitiveFieldKind[]
 }
@@ -106,7 +106,7 @@ function formatKinds(kinds: readonly SensitiveFieldKind[]): string {
 }
 
 /** Extracts the text content from a tool result (either string, `{ content }`, or MCP content blocks). */
-export function extractResultText(result: unknown): string {
+function extractResultText(result: unknown): string {
   if (typeof result === "string") return result
   if (!isRecord(result)) return ""
   const parts: string[] = []
@@ -155,9 +155,7 @@ export interface SensitiveTracker {
   hasUnsettledHandoff(tabKey: string): boolean
   /** The tabs with a recording this plugin saw start and has not seen end, oldest first. */
   activeRecordings(): readonly string[]
-  recordTabFields(tabKey: string, kinds: readonly SensitiveFieldKind[]): void
   sensitiveFieldsFor(tabKey: string): readonly SensitiveFieldKind[]
-  clearTab(tabKey: string): void
   observeToolResult(toolName: string, input: unknown, result: unknown): void
   /** A tool that threw: a recording's `stop`, `cancel` or `status` that finds none running ends the tracked one. */
   observeToolError(toolName: string, input: unknown, error: unknown): void
@@ -192,15 +190,8 @@ export function createSensitiveTracker(): SensitiveTracker {
     },
     hasUnsettledHandoff: (tabKey) => unsettled.has(tabKey),
     activeRecordings: () => [...recordings],
-    recordTabFields(tabKey, kinds) {
-      if (kinds.length === 0) tabs.delete(tabKey)
-      else tabs.set(tabKey, [...new Set(kinds)])
-    },
     sensitiveFieldsFor(tabKey) {
       return tabs.get(tabKey) ?? []
-    },
-    clearTab(tabKey) {
-      tabs.delete(tabKey)
     },
     observeToolResult(toolName, input, result) {
       const key = tabKeyOf(input)
@@ -229,7 +220,7 @@ export function createSensitiveTracker(): SensitiveTracker {
   }
 }
 
-export interface CaptureCheckInput {
+interface CaptureCheckInput {
   readonly toolName: string
   /** The call's own input: a recording's `stop`, `cancel` or `status` is not a capture. Omitted, the call counts as one. */
   readonly toolInput?: unknown
@@ -307,6 +298,3 @@ export function assertHandoffAllowed(input: { readonly tracker: SensitiveTracker
     'Stop or cancel the recording with the recording tool (action "stop" or "cancel") on that tab, then hand off again.',
   )
 }
-
-/** Formats a structured error message when a capture refusal must be constructed directly. */
-export const captureRefusedText = (message: string, nextStep: string) => errorText("CAPTURE_REFUSED", message, nextStep)

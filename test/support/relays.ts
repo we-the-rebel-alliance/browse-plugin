@@ -26,12 +26,12 @@ export function assertIsolatedBrowseEnv() {
   if (!xdg.includes(home)) throw new Error(`XDG_DATA_HOME must live inside the isolated HOME, not ${xdg}`)
 }
 
-export const relayBase = (port = Number(process.env.OPENCODE_BROWSER_PORT)) => `http://127.0.0.1:${port}`
+const relayBase = (port = Number(process.env.OPENCODE_BROWSER_PORT)) => `http://127.0.0.1:${port}`
 
-export const browseDataRoot = () =>
+const browseDataRoot = () =>
   process.env.OPENCODE_BROWSER_HOME ?? join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share"), "browse")
 
-export const relayTokenPath = () => join(browseDataRoot(), "relay-token")
+const relayTokenPath = () => join(browseDataRoot(), "relay-token")
 
 interface Version {
   readonly instanceId?: string

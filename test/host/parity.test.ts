@@ -1,10 +1,10 @@
-// Parity with v0.0.5 where browse 0.1.5 still offers it, on the real OpenCode 2.4.5 host after load: the browser MCP
-// tool names the fixture records, both skills, all five commands, the status method (now status + report), the MCP
+// Parity with v0.0.5 where the pinned browse still offers it, on the real OpenCode 2.4.5 host after load: the browser
+// MCP tool names the fixture records, both skills, all five commands, the status method (now status + report), the MCP
 // server, every agent's rules, and the local identity.
 //
-// What the re-pin to 0.1.5 deliberately drops, recorded in the CHANGELOG rather than here: the 18 tools of browse
-// 0.0.15 (the sessions, the secrets, the flight recorder and `execute`), the `scope` option that pinned a session, and
-// the vendor `browse doctor` and `browse session` commands. browse 0.1.5 has no sessions and no vendor doctor.
+// What the pin deliberately drops, recorded in the CHANGELOG rather than here: the 18 tools of an earlier browse (the
+// sessions, the secrets, the flight recorder and `execute`), the `scope` option that pinned a session, and the vendor
+// `browse doctor` and `browse session` commands. The pinned browse has no sessions and no vendor doctor.
 import "./isolate.js"
 import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync, readdirSync } from "node:fs"

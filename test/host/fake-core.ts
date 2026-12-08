@@ -15,12 +15,12 @@ export function pageIsOpen(): Record<string, unknown> {
   return answeredBy({ ok: true, result: { kind: "text", text: "The page is open.", size: 17 } })
 }
 
-export interface CoreAnswer {
+interface CoreAnswer {
   readonly answer: Record<string, unknown>
   readonly seal: string
 }
 
-export interface FakeHost {
+interface FakeHost {
   /** Every request the plugin filed (`device.chrome` or `computer`), oldest first. */
   readonly requests: { id: string; kind: string; body: Record<string, unknown>; keep: boolean }[]
   /** The default answer for `device.chrome` requests; a test sets its own. */

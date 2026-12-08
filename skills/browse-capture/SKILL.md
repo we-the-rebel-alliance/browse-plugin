@@ -7,7 +7,7 @@ description: "Record or capture a browser session with browse: a tab video, a re
 
 Captures are real page content: a recording shows whatever is on the tab, and a HAR holds request and response bodies.
 Credential-bearing fields become `[redacted]`, not values, but everything else (names, addresses, messages, personal
-data) stays in clear. Write artifacts outside the repository, in a folder you own.
+data) stays in clear. Write artefacts outside the repository, in a folder you own.
 
 The capture tools run without asking by default. That does not make them free: say in one sentence what will be
 captured and where it will be written before the call, and tell the person what the result holds. If they want them to
@@ -24,7 +24,7 @@ Matroska directly at device resolution and needs nothing; `.webm` (VP8) and `.mp
 **ffmpeg on PATH** when the recording stops. If ffmpeg is missing, `/browse-status` says so: ask the person to install
 it or record to `.mkv`. Do not start a transcoded recording you know will fail.
 
-Then `action: "stop"` finalizes it and returns the path, its bytes, its duration and its frame count; `action:
+Then `action: "stop"` finalises it and returns the path, its bytes, its duration and its frame count; `action:
 "cancel"` discards it. One recording per tab, and it stops itself after `maxDurationMs` or when the tab closes.
 
 Recording shows only the page. A handoff during a recording shows a system notification instead of the card. Inspect
@@ -65,6 +65,6 @@ Compare the picture with what you expected before reporting it: a screenshot of 
 ## What not to do
 
 - Never capture a page the person did not ask about, and never leave a capture or a recording running "just in case".
-- Never write an artifact into the repository or a folder that is committed.
+- Never write an artefact into the repository or a folder that is committed.
 - Never put a captured value into a message, a commit, a test fixture or a script.
 - Never record a tab that is showing a payment, a password manager or a private message without saying so first.

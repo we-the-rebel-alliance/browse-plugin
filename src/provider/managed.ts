@@ -14,7 +14,7 @@ import { clearPairingCode, prepareExtension, readExtensionPin, writePairingCode,
 import { relayVersion, stopManagedRelay } from "./relay.js"
 import { extensionDir, managedRoot, profileDir, relayPort, relayTokenPath, statePath } from "./paths.js"
 
-export type ManagedState = "stopped" | "starting" | "running" | "not_installed" | "failed"
+type ManagedState = "stopped" | "starting" | "running" | "not_installed" | "failed"
 
 export interface ManagedStatus {
   readonly mode: "managed"
@@ -28,7 +28,7 @@ export interface ManagedStatus {
   readonly lastError: string | null
 }
 
-export interface ManagedOptions {
+interface ManagedOptions {
   readonly chromiumPath?: string
   readonly headless: boolean
   /** Where manifest/chromium.json and managed-extension/ live: the package root. */
@@ -378,15 +378,5 @@ export class ManagedBrowser {
     // The browser is gone; the relay we started with it goes too, through browse's own shutdown.
     await this.stopOwnRelay()
     this.state = "stopped"
-  }
-
-}
-
-/** The extension's own manifest version in the package copy, without preparing anything. */
-export function packagedExtensionVersion(packageRoot: string): string | undefined {
-  try {
-    return (JSON.parse(readFileSync(join(packageRoot, "managed-extension", "manifest.json"), "utf8")) as { version?: string }).version
-  } catch {
-    return undefined
   }
 }

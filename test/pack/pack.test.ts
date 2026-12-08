@@ -145,7 +145,7 @@ describe("the released binary", () => {
     writeFileSync(cached, "fake-browse-binary-for-pack-test")
     chmodSync(cached, 0o755)
     const info = await resolveBinary({ packageRoot, cacheRoot, verify: false })
-    expect(info).toMatchObject({ source: "package", version: PINNED_VERSION, pinned: true, tested: true })
+    expect(info).toMatchObject({ source: "package", version: PINNED_VERSION, tested: true })
     expect(info.path).toBe(cached)
   })
 

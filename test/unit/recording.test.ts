@@ -12,7 +12,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const host = { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: true }
 const level = "all" as const
-const binary = { path: "/opt/browse", version: "0.3.1", source: "package" as const, verified: true, tested: true, supported: true, pinned: true, platform: "darwin-arm64" }
+const binary = { path: "/opt/browse", version: "0.3.1", source: "package" as const, verified: true, tested: true, supported: true, platform: "darwin-arm64" }
 
 describe("ffmpeg detection", () => {
   test("finds the first executable on PATH, and reads its version", async () => {

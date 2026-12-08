@@ -11,11 +11,11 @@ import { fileURLToPath } from "node:url"
 import { browseError, PINNED_VERSION } from "../constants.js"
 import { cachedNative, cachePath, installNative, NativeError, readNativeManifest, type NativeManifest } from "./native.js"
 
-export type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
+type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 
 /** The release module that carries the browse binary, and the command that downloads it on request. */
-export const NATIVE_MODULE = "browse"
-export const INSTALL_COMMAND = "/browse-install"
+const NATIVE_MODULE = "browse"
+const INSTALL_COMMAND = "/browse-install"
 
 export function platformKey(platform: string = process.platform, arch: string = process.arch): PlatformKey | undefined {
   if (platform === "darwin" && arch === "arm64") return "darwin-arm64"
@@ -25,13 +25,10 @@ export function platformKey(platform: string = process.platform, arch: string = 
   return undefined
 }
 
-export const platformLabel = (platform: string = process.platform, arch: string = process.arch) => `${platform}-${arch}`
-
-/** The binary's name in a release file, and the name it has once it is cached. */
-export const BINARY_NAME = process.platform === "win32" ? "browse.exe" : "browse"
+const platformLabel = (platform: string = process.platform, arch: string = process.arch) => `${platform}-${arch}`
 
 /** What the pin records about the binary a platform ships: the upstream version, licence and binary digest. */
-export interface BinaryManifest {
+interface BinaryManifest {
   readonly version: string
   readonly sha256: string
   readonly bytes: number
@@ -48,7 +45,7 @@ interface PinFile {
   readonly targets: Readonly<Partial<Record<PlatformKey, { readonly target: string; readonly sha256: string; readonly bytes: number }>>>
 }
 
-export type Source = "package" | "option" | "environment"
+type Source = "package" | "option" | "environment"
 
 export interface BinaryInfo {
   readonly path: string
@@ -57,15 +54,13 @@ export interface BinaryInfo {
   readonly verified: boolean
   readonly platform: string
   readonly supported: boolean
-  /** True only for the release this plugin pins and ships. */
-  readonly pinned: boolean
   /** True when the version is the pinned one (known for a packaged binary without running it). */
   readonly tested: boolean
   /** The SHA-256 the released binary is pinned to, when the binary is the packaged one; the wrapper re-checks it. */
   readonly pinnedSha256?: string
 }
 
-export interface ResolveInput {
+interface ResolveInput {
   readonly optionPath?: string
   readonly verify?: boolean
   readonly env?: Readonly<Record<string, string | undefined>>
@@ -84,10 +79,10 @@ export interface ResolveInput {
 }
 
 /** The folder the installed package is in: the bundle is dist/index.js, one level below it. */
-export const packageRootDefault = (): string => join(dirname(fileURLToPath(import.meta.url)), "..")
+const packageRootDefault = (): string => join(dirname(fileURLToPath(import.meta.url)), "..")
 
 /** The plugin's cache folder: $XDG_CACHE_HOME/browse-plugin, or ~/Library/Caches/browse-plugin on macOS. */
-export function defaultCacheRoot(env: Readonly<Record<string, string | undefined>> = process.env, home: string = homedir(), platform: string = process.platform): string {
+function defaultCacheRoot(env: Readonly<Record<string, string | undefined>> = process.env, home: string = homedir(), platform: string = process.platform): string {
   const base = env.XDG_CACHE_HOME ?? (platform === "darwin" ? join(home, "Library", "Caches") : join(home, ".cache"))
   return join(base, "browse-plugin")
 }
@@ -194,7 +189,6 @@ export async function resolveBinary(input: ResolveInput = {}): Promise<BinaryInf
     verified,
     platform: platformLabel(platform, arch),
     supported: key !== undefined,
-    pinned: version === PINNED_VERSION && source === "package",
     tested: version === PINNED_VERSION,
     ...pinnedSha256 === undefined ? {} : { pinnedSha256 },
   })
@@ -257,7 +251,7 @@ export function probeVersion(bin: string, timeoutMs = 5_000): Promise<Probe> {
   })
 }
 
-export interface RunResult {
+interface RunResult {
   readonly code: number | null
   readonly stdout: string
   readonly stderr: string

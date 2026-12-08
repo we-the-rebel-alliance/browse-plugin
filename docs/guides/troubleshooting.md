@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Start with `/browse-status`. It shows the binary, relay, extension and the one next step. `/browse-doctor` reads the
-same state and prints what to do next; it never runs a vendor command, because browse 0.1.5 removed `browse doctor`.
+same state and prints what to do next; it never runs a vendor command, because browse has none to run.
 
 ## The binary is missing or unverified
 

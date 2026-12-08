@@ -37,7 +37,7 @@ describe("the skills", () => {
   test("the main skill names the tools it teaches", () => {
     const skill = read("skills/browse/SKILL.md")
     for (const tool of ["browse_navigate", "browse_snapshot", "browse_handoff", "browse_tabs", "browse_settings"]) expect({ tool, named: skill.includes(tool) }).toEqual({ tool, named: true })
-    // The tools browse 0.1.5 does not have are not taught.
+    // The tools the pinned browse does not have are not taught.
     for (const gone of ["browse_execute", "browse_session_", "browse_secrets_", "browse_flight_recorder", "browse_tabs_cleanup"]) expect({ gone, named: skill.includes(gone) }).toEqual({ gone, named: false })
   })
 

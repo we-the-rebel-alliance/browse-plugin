@@ -7,7 +7,7 @@ import { join } from "node:path"
 const xdg = (variable: string, fallback: readonly string[]) => process.env[variable] ?? join(homedir(), ...fallback)
 
 /** This plugin's data folder: `$XDG_DATA_HOME/browse-plugin`, or `~/.local/share/browse-plugin`. */
-export const dataRoot = () => join(xdg("XDG_DATA_HOME", [".local", "share"]), "browse-plugin")
+const dataRoot = () => join(xdg("XDG_DATA_HOME", [".local", "share"]), "browse-plugin")
 /** This plugin's cache: `$XDG_CACHE_HOME/browse-plugin`, or `~/.cache/browse-plugin`. */
 export const cacheRoot = () => join(xdg("XDG_CACHE_HOME", [".cache"]), "browse-plugin")
 
@@ -20,7 +20,7 @@ export const extensionDir = () => join(managedRoot(), "extension")
 export const statePath = () => join(managedRoot(), "browser.json")
 
 /** browse's own data root, where the relay token and pairing codes live. */
-export const browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join(xdg("XDG_DATA_HOME", [".local", "share"]), "browse")
+const browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join(xdg("XDG_DATA_HOME", [".local", "share"]), "browse")
 export const relayTokenPath = () => join(browseDataRoot(), "relay-token")
 
 /** The relay's port: browse's default 19988, or `OPENCODE_BROWSER_PORT`. */

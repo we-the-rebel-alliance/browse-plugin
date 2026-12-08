@@ -79,7 +79,7 @@ async function attemptDownload(url, dest, expected) {
 }
 
 /** The pinned binary for one platform, in the cache: kept when it verifies, otherwise fetched, extracted and verified. */
-export async function ensureBinary(platform) {
+async function ensureBinary(platform) {
   const target = pin.targets[platform]
   if (target === undefined) throw new Error(`manifest/browse.json has no ${platform}`)
   const dir = join(CACHE, platform)
@@ -102,7 +102,7 @@ export async function ensureBinary(platform) {
 }
 
 /** The candidate manifest and the release files for every platform the pin names. Pure apart from the writes to `dir`. */
-export async function buildRelease(dir, { tag, repository, commit, run }) {
+async function buildRelease(dir, { tag, repository, commit, run }) {
   mkdirSync(dir, { recursive: true })
   const modules = { [MODULE]: {} }
   // Sorted platforms and a no-name, zero-mtime gzip (Node writes the same header as `gzip -n`) make the release files
@@ -142,7 +142,7 @@ export async function buildRelease(dir, { tag, repository, commit, run }) {
 }
 
 /** The platform key of this computer, or undefined when the pin names no browse build for it. */
-export function currentPlatform(platform = process.platform, arch = process.arch) {
+function currentPlatform(platform = process.platform, arch = process.arch) {
   const key = platform === "darwin" ? `darwin-${arch}` : platform === "linux" ? `linux-${arch}-gnu` : undefined
   return key !== undefined && key in pin.targets ? key : undefined
 }

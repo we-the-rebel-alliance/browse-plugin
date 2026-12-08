@@ -15,7 +15,7 @@ import { formatReport, type HostCheck } from "./report.js"
 import { agentRules } from "./report-build.js"
 import { shortReason } from "./redact.js"
 
-export interface CommandContext {
+interface CommandContext {
   readonly command: Pick<Plugin.Context["command"], "transform">
   readonly session: Pick<Plugin.Context["session"], "synthetic">
   readonly agent: Pick<Plugin.Context["agent"], "list">
@@ -59,7 +59,7 @@ export function registerStatusCommand(ctx: CommandContext, manifest: Manifest, p
   )
 }
 
-export interface DoctorInput {
+interface DoctorInput {
   readonly binary?: BinaryInfo
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness

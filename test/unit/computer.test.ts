@@ -3,22 +3,15 @@
 // fail-closed capture refusal during sensitive hand-offs or on pages with password, OTP or payment fields.
 import { describe, expect, test } from "vitest"
 import {
-  assertCaptureAllowed,
   awaitComputerControl,
-  CAPTURE_TOOLS,
   computerDeclared,
-  createSensitiveTracker,
-  detectSensitiveFields,
   guardToolCall,
   installComputerGuard,
-  isCaptureCall,
-  isSensitiveHandoff,
-  isSensitiveReason,
   parseComputerState,
   readComputerState,
   requestComputerHandoff,
-  tabKeyOf,
 } from "../../src/provider/computer.js"
+import { assertCaptureAllowed, CAPTURE_TOOLS, createSensitiveTracker, detectSensitiveFields, isCaptureCall, isSensitiveHandoff, isSensitiveReason, tabKeyOf } from "../../src/provider/sensitive.js"
 import { CAPABILITIES_SYMBOL, CORE_RPC_ID, SEAL_SYMBOL } from "../../src/provider/device.js"
 
 function fakeComputerHost(handler: (request: { id: string; kind: string; body: Record<string, unknown>; keep: boolean }) => Promise<unknown> | unknown) {

@@ -79,8 +79,7 @@ None.
 - `eval` is admin because it runs arbitrary JavaScript as the person in their signed-in page. `tabs` is delete because
   it closes agent tabs. The reads are `status`, `snapshot`, `wait_for` and `console`; the captures (`screenshot`,
   `screenshot_diff`, `network`, `recording`) are exports because their output leaves the browser.
-- browse 0.1.5 removed what 0.0.15 had: the `session_*` tools, the `secrets_*` tools, `tabs_cleanup`, `execute` and the
-  flight recorder. The tab is the handle now, and an OpenCode agent composes the plain tools instead of a script.
+- browse 0.3.1 has no sessions: a tab is the handle, and an OpenCode agent composes the plain tools instead of a script.
 - There are no sources: browse has no cursor-based feed. There are no actions: browse's writes are MCP tools the server
   owns, not plugin methods with a preview and commit.
 - There are no bus events: the plugin makes no write of its own to announce, and the MCP server owns its tools. An app

@@ -40,7 +40,7 @@ export const CHROME_REQUEST_KIND = "device.chrome"
 export const SEAL_SYMBOL = Symbol.for("metal.engine-seal")
 
 /** What the seal answers: whether a core plugin's answer carries the seal it set for that request. */
-export interface EngineSeal {
+interface EngineSeal {
   answerMatches(requestId: string, answer: unknown, seal: unknown): unknown
 }
 
@@ -86,24 +86,6 @@ export const DEVICE_ALLOWED_TOOLS: readonly string[] = [
 
 const DEVICE_ALLOWED_SET: ReadonlySet<string> = new Set(DEVICE_ALLOWED_TOOLS)
 
-/**
- * High-risk tools explicitly refused remotely in `device` mode (arbitrary script execution, laptop file reads,
- * raw network capture, settings changes, WebMCP, recording, PDF export, emulation and demonstration).
- * Enforcement is strictly allowlist-based (`DEVICE_ALLOWED_TOOLS`) so any unknown tool also fails closed.
- */
-export const DEVICE_REFUSED_TOOLS: readonly string[] = [
-  "execute",
-  "eval",
-  "upload",
-  "network",
-  "settings",
-  "webmcp",
-  "recording",
-  "pdf",
-  "emulate",
-  "demonstrate",
-]
-
 /** True only when `name` is on the safe remote tool allowlist for `device` mode. */
 export function isDeviceToolAllowed(name: string): boolean {
   return DEVICE_ALLOWED_SET.has(name)
@@ -129,7 +111,7 @@ const DEVICE_LOCAL_PATH_ARGUMENTS: Readonly<Record<string, readonly string[]>> =
 }
 
 /** Refuses an allowlisted tool's call that would write a file on the person's computer (fail closed). */
-export function assertNoLocalPath(name: string, input: Readonly<Record<string, unknown>>): void {
+function assertNoLocalPath(name: string, input: Readonly<Record<string, unknown>>): void {
   const found = (DEVICE_LOCAL_PATH_ARGUMENTS[name] ?? []).find((argument) => input[argument] !== undefined && input[argument] !== null)
   if (found === undefined) return
   throw browseError(
@@ -140,7 +122,7 @@ export function assertNoLocalPath(name: string, input: Readonly<Record<string, u
 }
 
 /** One browser tool as the pinned server lists it: the name, the description and the input schema it takes. */
-export interface BrowseToolDefinition {
+interface BrowseToolDefinition {
   readonly name: string
   readonly description: string
   readonly inputSchema: Readonly<Record<string, unknown>>
@@ -156,7 +138,7 @@ export const browseToolDefinitions = definitions as readonly BrowseToolDefinitio
  * The body the host answers: one tool call, by the tool's name and its input. The host knows the agent and finds the
  * device that lends it Chrome, so the body names neither, and it carries nothing of the conversation.
  */
-export interface ChromeBody {
+interface ChromeBody {
   readonly tool: string
   readonly input: Readonly<Record<string, unknown>>
 }
@@ -194,7 +176,7 @@ const CORE_RPC = {
 } as const
 
 /** One request to the host's core plugin, whatever its kind. */
-export interface CoreRpcRequest {
+interface CoreRpcRequest {
   readonly id: string
   readonly kind: string
   readonly body: object
@@ -281,7 +263,7 @@ interface ToolEditor {
   add(tool: ToolRegistration): void
 }
 
-export interface ToolCall {
+interface ToolCall {
   readonly sessionID: string
   readonly agent: string
   readonly messageID: string
@@ -289,7 +271,7 @@ export interface ToolCall {
   readonly signal: AbortSignal
 }
 
-export interface DeviceRegisterOptions {
+interface DeviceRegisterOptions {
   readonly tracker?: SensitiveTracker
   /** Optional wrapper around each remote tool execution (for Phase 2 computer control coordination). */
   readonly guard?: (input: {

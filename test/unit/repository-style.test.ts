@@ -1,9 +1,10 @@
 // The repository reads to the repository style: the README's sections, the contract it states, an MkDocs site and the
 // docs job the required `ci` check needs. The rules live in principles/how-we-work/repository-style.md.
 import { describe, expect, test } from "vitest"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import ts from "typescript"
 import { parse } from "yaml"
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
@@ -61,6 +62,26 @@ function contractSection(text: string): string {
 /** Whether one line of the text carries every value, so a pin is stated in one row or sentence. */
 function namesPin(text: string, values: readonly string[]): boolean {
   return text.split("\n").some((line) => values.every((value) => line.includes(value)))
+}
+
+/** Every Markdown page the site builds: the README and each docs page, at any depth, except a font's attribution. */
+function pages(): string[] {
+  const found: string[] = []
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
+      const path = `${folder}/${entry.name}`
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith(".md")) found.push(path)
+    }
+  }
+  walk("docs")
+  return ["README.md", ...found.filter((path) => !path.startsWith("docs/fonts/"))]
+}
+
+/** The relative links a page carries, with its fenced code, comments and inline code removed. */
+function relativeLinks(page: string): string[] {
+  const text = prose(read(page))
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]!).filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("#"))
 }
 
 describe("the repository style", () => {
@@ -168,4 +189,227 @@ describe("the repository style", () => {
     }
     expect(existsSync(join(ROOT, ".github/CODEOWNERS"))).toBe(true)
   })
+
+  test("the Pages workflow trusts the runner's intercepting CA, so its three Pages actions reach GitHub", () => {
+    const workflow = parse(read(".github/workflows/docs.yml")) as { readonly env?: Record<string, string>; readonly jobs?: Record<string, Job> }
+    // `boxd-public` intercepts TLS and Node trusts only its bundled roots, so a Pages action without the CA fails with
+    // SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's bundle carries the intercepting CA, and only an Ubuntu runner has that file.
+    expect(workflow.env?.NODE_EXTRA_CA_CERTS).toBe("/etc/ssl/certs/ca-certificates.crt")
+    for (const job of ["build", "deploy"]) expect(workflow.jobs?.[job]?.["runs-on"]).toBe("boxd-public")
+    for (const action of ["actions/configure-pages@", "actions/upload-pages-artifact@", "actions/deploy-pages@"]) {
+      expect({ action, used: Object.values(workflow.jobs ?? {}).some((job) => job.steps?.some((step) => step.uses?.startsWith(action))) }).toEqual({ action, used: true })
+    }
+  })
+
+  test("every install line pins the tag of the package's own version", () => {
+    // The README and the docs install the plugin from a release tag, so a version bump that misses one page would
+    // publish an install line pointing at an older release. The install line lives in a fenced block, which `prose()`
+    // strips, so the whole page is read here.
+    const { version } = JSON.parse(read("package.json")) as { readonly version: string }
+    const pins = pages().flatMap((page) => [...read(page).matchAll(/browse-plugin#v(\d+\.\d+\.\d+)/g)].map((match) => ({ page, pin: match[1]! })))
+    expect(pins.length).toBeGreaterThan(0)
+    for (const { page, pin } of pins) expect({ page, pin }).toEqual({ page, pin: version })
+  })
+
+  test("every page names the OpenCode release the package tests, and no other", () => {
+    const pkg = JSON.parse(read("package.json")) as { readonly capabilities: { readonly plugin: { readonly host: { readonly tested: readonly string[] } } } }
+    const tested = pkg.capabilities.plugin.host.tested
+    expect(tested.length).toBeGreaterThan(0)
+    // The ways a page states the release it was built and tested against. A stale one sends a reader to a release this
+    // handful of commits never ran on. The supported range is a different thing, and these patterns do not read it.
+    const STATEMENTS = [/tested on `?(\d+\.\d+\.\d+)`?/g, /real (\d+\.\d+\.\d+) host/g, /OpenCode's public plugin API \| (\d+\.\d+\.\d+)/g]
+    const stated: { page: string; version: string }[] = []
+    for (const page of pages()) {
+      for (const pattern of STATEMENTS) for (const match of read(page).matchAll(pattern)) stated.push({ page, version: match[1]! })
+    }
+    expect(stated.length).toBeGreaterThan(0)
+    for (const { page, version } of stated) expect({ page, version }).toEqual({ page, version: tested[0] })
+  })
+
+  test("every relative link in the README and each docs page resolves", () => {
+    const broken: string[] = []
+    for (const page of pages()) {
+      for (const target of relativeLinks(page)) {
+        const path = (target.split("#")[0] ?? "").split("?")[0] ?? ""
+        if (path !== "" && !existsSync(join(ROOT, page, "..", path))) broken.push(`${page}: ${target}`)
+      }
+    }
+    expect(broken).toEqual([])
+  })
+
+  test("the errors page carries the contract's code table, exactly as the README's generated one does", () => {
+    // The kit renders the README's `errors` section from the contract, and no page but the README carries a generated
+    // block for it. The page repeats the table by hand in its own contract section, so that section is held to the
+    // README row for row in both directions: a missing row, a changed meaning and a stale extra row each fail.
+    const rows = (text: string) => [...text.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \| (.+) \|$/gm)].map((match) => ({ code: match[1]!, meaning: match[2]!.trim() }))
+    const section = (text: string) => {
+      const start = text.search(/^## The contract's codes$/m)
+      if (start === -1) return ""
+      const rest = text.slice(start)
+      const end = rest.slice(1).search(/^## /m)
+      return end === -1 ? rest : rest.slice(0, end + 1)
+    }
+    const contract = rows(section(read("docs/reference/errors.md")))
+    const start = read("README.md").indexOf("<!-- generated:errors -->")
+    const end = read("README.md").indexOf("<!-- /generated:errors -->", start)
+    const readme = rows(read("README.md").slice(start, end))
+    expect(readme.length).toBeGreaterThan(0)
+    expect(contract).toEqual(readme)
+  })
+
+  test("no module exports a name only its own file reads", () => {
+    // Read the module graph, not the text: a comment that says "owned" is not a use, and a different file's own
+    // `browseDataRoot` is not this module's. Every module's exports, in every folder `#59` sweeps, are paired with the
+    // files that import them, and a test-only import does not make production code live: a `src/` export has to be
+    // read by `src/`, `scripts/` or `bin/`, or read inside its own file, or it is dead however many tests touch it.
+    // Every module `test/` and `scripts/` hold, `.ts` and `.mjs`, is compiled, so an export in either is checked the
+    // same way.
+    const roots = [...walkTs("src"), ...walkTs("test"), ...walkTestScripts(), ...walkShellScripts()]
+    const configFile = ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile)
+    const options = ts.parseJsonConfigFileContent(configFile.config, ts.sys, ROOT).options
+    const service = ts.createLanguageService({
+      getScriptFileNames: () => roots.map((path) => join(ROOT, path)),
+      getScriptVersion: () => "0",
+      getScriptSnapshot: (file) => (ts.sys.fileExists(file) ? ts.ScriptSnapshot.fromString(ts.sys.readFile(file) ?? "") : undefined),
+      getCurrentDirectory: () => ROOT,
+      getCompilationSettings: () => options,
+      getDefaultLibFileName: (settings) => ts.getDefaultLibFilePath(settings),
+      fileExists: ts.sys.fileExists,
+      readFile: ts.sys.readFile,
+      readDirectory: ts.sys.readDirectory,
+      directoryExists: ts.sys.directoryExists,
+      getDirectories: ts.sys.getDirectories,
+    })
+    const compiled = service.getProgram()
+    expect(compiled, "the test compiler resolves every source, test and script").toBeDefined()
+    const program = compiled!
+    const checker = program.getTypeChecker()
+
+    /** The names each module's importing files take from it, by the module's own absolute file name. */
+    const imported = new Map<string, Map<string, Set<string>>>()
+    const note = (file: string, name: string, by: string) => {
+      const readers = imported.get(file) ?? new Map<string, Set<string>>()
+      readers.set(by, (readers.get(by) ?? new Set<string>()).add(name))
+      imported.set(file, readers)
+    }
+    for (const source of program.getSourceFiles()) {
+      if (!source.fileName.startsWith(ROOT) || source.fileName.includes("/node_modules/")) continue
+      for (const statement of source.statements) {
+        if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue
+        const specifier = statement.moduleSpecifier
+        if (specifier === undefined || !ts.isStringLiteral(specifier)) continue
+        const resolved = ts.resolveModuleName(specifier.text, source.fileName, options, ts.sys).resolvedModule
+        if (resolved === undefined) continue
+        if (ts.isImportDeclaration(statement) && statement.importClause !== undefined) {
+          // A default import reads the module's `default`, and a namespace import reads every export.
+          if (statement.importClause.name !== undefined) note(resolved.resolvedFileName, "default", source.fileName)
+          const bindings = statement.importClause.namedBindings
+          if (bindings !== undefined && ts.isNamedImports(bindings)) for (const element of bindings.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text, source.fileName)
+          if (bindings !== undefined && ts.isNamespaceImport(bindings)) note(resolved.resolvedFileName, "*", source.fileName)
+        }
+        if (ts.isExportDeclaration(statement) && statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
+          for (const element of statement.exportClause.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text, source.fileName)
+        }
+      }
+    }
+
+    /** True when the name is read inside the file that declares it, past its own declaration. */
+    const readAtHome = (source: ts.SourceFile, exported: ts.Symbol): boolean => {
+      for (const declaration of exported.declarations ?? []) {
+        const name = "name" in declaration ? (declaration.name as ts.Node | undefined) : undefined
+        if (name === undefined) continue
+        const groups = service.findReferences(source.fileName, name.getStart(source)) ?? []
+        for (const group of groups) {
+          for (const reference of group.references) {
+            const own = reference.fileName === source.fileName && reference.textSpan.start === name.getStart(source) && reference.textSpan.length === name.getWidth(source)
+            if (reference.fileName === source.fileName && !own) return true
+          }
+        }
+      }
+      return false
+    }
+
+    const PRODUCTION = /^(?:src|scripts|bin)\//
+    const orphans: string[] = []
+    for (const source of program.getSourceFiles()) {
+      const where = relative(source.fileName)
+      if (!/^(?:src|test|scripts)\//.test(where)) continue
+      const moduleSymbol = checker.getSymbolAtLocation(source)
+      if (moduleSymbol === undefined) continue
+      const readers = imported.get(source.fileName) ?? new Map<string, Set<string>>()
+      const names = new Set([...readers.values()].flatMap((set) => [...set]))
+      for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+        const name = exported.getName()
+        // A tool entry point is loaded by the host from `package.json` `exports`, so its `default` is read there.
+        if (ENTRY_POINTS.has(where) && name === "default") continue
+        if (names.has(name) || names.has("*")) {
+          // A name read by production code is live. A name read only by `test/` is live only when its own module reads
+          // it too, which is what makes it a production symbol a test may observe rather than dead code a test props
+          // up. That holds for a script as much as for the source: `scripts/` is build tooling, not a test.
+          const byProduction = [...readers].some(([by, set]) => PRODUCTION.test(relative(by)) && (set.has(name) || set.has("*")))
+          if (byProduction || where.startsWith("test/") || readAtHome(source, exported)) continue
+          orphans.push(`${where}: ${name} (imported only by tests)`)
+          continue
+        }
+        orphans.push(`${where}: ${name}`)
+      }
+    }
+    expect(orphans).toEqual([])
+  })
+
+  test("the recorded namespace line is the manifest's, so a re-record cannot keep a stale host or tool", () => {
+    // `fixtures/conformance.json` records the line T0 measures. A recording that names a tool this manifest does not
+    // declare, or a host it does not pin, is a stale recording: the fixture must be the manifest's own summary.
+    const manifest = JSON.parse(read("package.json")) as { readonly capabilities: { readonly plugin: { readonly summary: string } } }
+    const fixture = JSON.parse(read("fixtures/conformance.json")) as { readonly namespace?: string }
+    expect(fixture.namespace).toBe(manifest.capabilities.plugin.summary)
+  })
+
+  test("the site loads no script or style from another host, and draws no diagram no page uses", () => {
+    const config = parse(read("mkdocs.yml")) as { readonly extra_javascript?: readonly unknown[]; readonly extra_css?: readonly unknown[]; readonly markdown_extensions?: readonly unknown[] }
+    // A page fetches nothing from a third party: the fonts are local, and no page draws a diagram that would need a
+    // renderer from a CDN. So there is no custom fence either; a page that adds a Mermaid block adds it with its own
+    // renderer decision, not a script this file loads for every reader.
+    for (const entry of [...(config.extra_javascript ?? []), ...(config.extra_css ?? [])]) expect({ entry, remote: /^https?:/i.test(String(entry)) }).toEqual({ entry, remote: false })
+    expect(JSON.stringify(config.markdown_extensions ?? [])).not.toContain("custom_fences")
+    expect(pages().filter((page) => read(page).includes("```mermaid"))).toEqual([])
+  })
 })
+
+/** The two modules the host loads by path rather than any file importing them. */
+const ENTRY_POINTS = new Set(["src/index.ts", "src/tui.ts"])
+
+/** A path as the repository states it, which is how a test names a file. */
+const relative = (absolute: string) => (absolute.startsWith(ROOT) ? absolute.slice(ROOT.length) : absolute)
+
+/** Every TypeScript source under a folder, the way the lint sees it. */
+function walkTs(folder: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
+    const path = `${folder}/${entry.name}`
+    if (entry.isDirectory()) walkTs(path, out)
+    else if (entry.name.endsWith(".ts")) out.push(path)
+  }
+  return out
+}
+
+/** The JavaScript under `test/`: the modules the build and the fakes load by path, which no TypeScript import names. */
+function walkTestScripts(): string[] {
+  const found: string[] = []
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
+      const path = `${folder}/${entry.name}`
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith(".mjs")) found.push(path)
+    }
+  }
+  walk("test")
+  return found
+}
+
+/** The build's JavaScript: the wrapper the release ships and every script, which the lint reads as it reads the source. */
+function walkShellScripts(): string[] {
+  const scripts = readdirSync(join(ROOT, "scripts"), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"))
+    .map((entry) => `scripts/${entry.name}`)
+  return ["bin/mcp.mjs", ...scripts].filter((path) => existsSync(join(ROOT, path)))
+}

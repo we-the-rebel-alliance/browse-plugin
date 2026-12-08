@@ -58,7 +58,7 @@ its self-hosted OpenMono and Inter faces, and no page asks a font host. The work
 
 `.github/workflows/release.yml` runs on a `v*` tag. Its `release` job calls `reusable-plugin-release.yml` with
 `contents: write` and `extra-artifact: native-files`; its `native` job builds and verifies the four platform files
-before any Release exists and uploads them as that artifact, so the Release carries one sums over every asset, and its
+before any Release exists and uploads them as that artefact, so the Release carries one sums over every asset, and its
 `verify` job downloads the published assets and checks them against `SHA256SUMS`. It sets the same
 `NODE_EXTRA_CA_CERTS`, so the native build's downloads trust the runner's proxy certificate; `verify`'s `gh` reads the
 system bundle. See [release](release.md).

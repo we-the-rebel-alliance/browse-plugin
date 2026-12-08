@@ -16,7 +16,7 @@ import { startFakeBinary, type FakeScenario } from "./fake-browse.js"
 import { pinnedBinary } from "../support/pinned.js"
 import { MODEL_ID, startFakeModel } from "./fake-model.js"
 
-export type Rule = { action: string; resource: string; effect: "allow" | "ask" | "deny" }
+type Rule = { action: string; resource: string; effect: "allow" | "ask" | "deny" }
 
 type Client = Omit<OpenCodeClient, "plugin"> & {
   readonly sessions: OpenCodeClient["session"]
@@ -25,7 +25,7 @@ type Client = Omit<OpenCodeClient, "plugin"> & {
 }
 
 const SDK = fileURLToPath(new URL("../../node_modules/@opencode/sdk", import.meta.url))
-export const HOST_VERSION = (JSON.parse(readFileSync(join(SDK, "package.json"), "utf8")) as { version: string }).version
+const HOST_VERSION = (JSON.parse(readFileSync(join(SDK, "package.json"), "utf8")) as { version: string }).version
 
 const offLoopback: string[] = []
 const realFetch = globalThis.fetch
@@ -43,7 +43,7 @@ globalThis.fetch = Object.assign(
 
 export const cleanup = () => rmSync(root, { recursive: true, force: true })
 
-export interface HostInput {
+interface HostInput {
   /** Plugin options, as a user writes them in opencode.json. `path` is filled with the fake's own path. */
   readonly options?: Record<string, unknown>
   readonly config?: Record<string, unknown>
@@ -177,7 +177,7 @@ export async function startHost(input: HostInput = {}) {
   return host
 }
 
-export type Host = Awaited<ReturnType<typeof startHost>>
+type Host = Awaited<ReturnType<typeof startHost>>
 
 /** Polls `check` until it returns a value. */
 export async function until<T>(what: string, check: () => Promise<T | false | undefined>, timeoutMs = 60_000): Promise<T> {
@@ -270,5 +270,3 @@ export async function modelTurn(host: Host, sessionID: string, text: string) {
   }
   return answered
 }
-
-export const agentRules = async (host: Host) => new Map((await host.client.agent.list({ location: host.location })).data.map((agent) => [agent.id as string, agent.permissions as Rule[]]))

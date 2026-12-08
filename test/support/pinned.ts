@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { platformKey } from "../../src/provider/binary.js"
 
-export const projectRoot = fileURLToPath(new URL("../..", import.meta.url))
+const projectRoot = fileURLToPath(new URL("../..", import.meta.url))
 
 /** The pinned binary for this computer, or undefined when it is not installed yet (run `npm run bin:ensure`). */
 export function pinnedBinary(): string | undefined {

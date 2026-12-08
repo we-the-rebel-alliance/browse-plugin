@@ -15,7 +15,7 @@ the version before it publishes anything; the committed `dist/` is what CI check
 
 - `native` builds the four `browse-<platform>.gz` files with `scripts/build-native.mjs` at the tag, checks every asset
   against `manifest/native.json` with `scripts/verify-native.mjs`, attests the gzips and licence, and uploads them as
-  the `native-files` artifact. It runs before the Release exists, so a build that does not match the committed pin
+  the `native-files` artefact. It runs before the Release exists, so a build that does not match the committed pin
   publishes nothing.
 - `release` calls `reusable-plugin-release.yml`, which creates a non-draft GitHub Release from the committed `dist/`
   with the packed tarball, `plugin-kit`'s conformance report, the four native files, `LICENSE.browse`, the tag-time

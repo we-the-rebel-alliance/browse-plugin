@@ -9,7 +9,7 @@ import { unguarded } from "./unguarded.js"
 
 const EMPTY = { type: "object", properties: {}, additionalProperties: false }
 
-export interface StatusParts {
+interface StatusParts {
   readonly manifest: Manifest
   readonly version: string
   readonly hostVersion: string

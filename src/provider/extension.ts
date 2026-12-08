@@ -104,12 +104,3 @@ export function writePairingCode(directory: string, code: string) {
 export function clearPairingCode(directory: string) {
   rmSync(join(directory, "relay-pairing.json"), { force: true })
 }
-
-/** The extension's own version, from its manifest. */
-export function extensionVersion(directory: string): string | undefined {
-  try {
-    return (JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8")) as { version?: string }).version
-  } catch {
-    return undefined
-  }
-}

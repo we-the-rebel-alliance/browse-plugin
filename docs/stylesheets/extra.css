@@ -83,7 +83,3 @@
 .md-typeset table:not([class]) th {
   background-color: var(--md-default-fg-color--lightest);
 }
-
-.md-typeset .mermaid {
-  overflow-x: auto;
-}

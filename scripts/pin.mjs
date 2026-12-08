@@ -20,7 +20,7 @@ const SERVICE = process.env.BROWSE_RELEASE_SERVICE ?? "https://anoma.ly/release"
 const CHANNEL = process.env.BROWSE_CHANNEL ?? "stable"
 
 /** The channel manifest's target names, and the platform key each becomes. */
-export const TARGETS = {
+const TARGETS = {
   "macos-arm64": "darwin-arm64",
   "macos-x64": "darwin-x64",
   "linux-x64": "linux-x64-gnu",
@@ -37,7 +37,7 @@ async function fetchBytes(url) {
 }
 
 /** The channel manifest: one current release per channel, each target with a URL, size and SHA-256. */
-export async function readChannel() {
+async function readChannel() {
   const url = `${SERVICE.replace(/\/+$/, "")}/browse/cli/${CHANNEL}.json`
   const manifest = JSON.parse((await fetchBytes(url)).toString("utf8"))
   if (manifest.app !== "browse" || manifest.artifact !== "cli" || manifest.channel !== CHANNEL) {

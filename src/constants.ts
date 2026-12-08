@@ -1,6 +1,5 @@
-/** The plugin id, tool namespace and RPC id (contract §3). */
-export const PLUGIN_ID = "browse"
-/** The MCP server name. Permission actions are `<server>_<tool>`, so this is also the rules' prefix. */
+/** The MCP server name, the plugin's tool namespace and its RPC id (contract §3). Permission actions are
+ * `<server>_<tool>`, so this is also the rules' prefix. */
 export const SERVER_NAME = "browse"
 /** The browse release this plugin pins and ships. A person's own binary is reported untested. */
 export const PINNED_VERSION = "0.3.1"
@@ -10,7 +9,7 @@ export const PINNED_VERSION = "0.3.1"
  * `INPUT_INVALID`, `PERMISSION_DENIED`, `UNAVAILABLE`) come from the contract; the codes here are browse's additions,
  * and the README's table names each one.
  */
-export type PluginCode =
+type PluginCode =
   | "SERVER_NOT_REGISTERED"
   | "SERVER_LEGACY"
   | "BINARY_MISSING"

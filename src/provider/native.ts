@@ -10,7 +10,7 @@ import { chmod, mkdir, open, readFile, rename, rm, stat } from "node:fs/promises
 import { dirname, join } from "node:path"
 import { createGunzip } from "node:zlib"
 
-export type NativeCode =
+type NativeCode =
   | "NATIVE_MANIFEST_MISSING"
   | "NATIVE_MANIFEST_INVALID"
   | "NATIVE_UNSUPPORTED_PLATFORM"
@@ -35,13 +35,13 @@ export class NativeError extends Error {
   }
 }
 
-export interface NativeExecutable {
+interface NativeExecutable {
   readonly name: string
   readonly bytes: number
   readonly sha256: string
 }
 
-export interface NativeAsset {
+interface NativeAsset {
   readonly name: string
   readonly url: string
   readonly bytes: number
@@ -58,7 +58,7 @@ export interface NativeManifest {
   readonly modules: Readonly<Record<string, Readonly<Record<string, NativeAsset>>>>
 }
 
-export interface NativeOptions {
+interface NativeOptions {
   readonly manifest: NativeManifest
   /** The module's name in the manifest, for example `gws` or `aurum`. */
   readonly module: string
@@ -103,7 +103,7 @@ const digest = (value: unknown, field: string): string => {
 }
 
 /** Validates a parsed `manifest/native.json`. Every URL must be the release asset of this repository and tag. */
-export function parseNativeManifest(raw: unknown): NativeManifest {
+function parseNativeManifest(raw: unknown): NativeManifest {
   if (!isRecord(raw)) invalid("is not an object")
   const { schema, plugin, repository, tag, built, modules } = raw as Record<string, unknown>
   if (schema !== 1) invalid("has an unknown schema")
@@ -162,7 +162,7 @@ export async function readNativeManifest(packageRoot: string): Promise<NativeMan
 }
 
 /** The manifest entry for this module and platform key. */
-export function entryFor(options: Pick<NativeOptions, "manifest" | "module" | "key">): NativeAsset {
+function entryFor(options: Pick<NativeOptions, "manifest" | "module" | "key">): NativeAsset {
   const entry = options.manifest.modules[options.module]?.[options.key]
   if (entry === undefined) {
     throw new NativeError(
@@ -191,7 +191,7 @@ async function sha256File(path: string): Promise<{ bytes: number; sha256: string
 }
 
 /** True when the file is the pinned size and sha256. A missing or unreadable file is not verified. */
-export async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
+async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
   try {
     const info = await stat(path)
     if (!info.isFile() || info.size !== expected.bytes) return false
@@ -232,10 +232,10 @@ function fail(code: NativeCode, what: string, options: NativeOptions): never {
  * twice before anything runs: the asset's size and sha256 as it arrives, then the executable's size and sha256 after
  * it is decompressed. Only then is it renamed into the cache, so the final path never holds unverified bytes.
  */
-export async function installNative(options: NativeOptions): Promise<{ path: string; downloaded: boolean }> {
+export async function installNative(options: NativeOptions): Promise<{ path: string }> {
   const entry = entryFor(options)
   const target = cachePath(options)
-  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false }
+  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target }
 
   if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options)
   const dir = dirname(target)
@@ -253,7 +253,7 @@ export async function installNative(options: NativeOptions): Promise<{ path: str
     await chmod(exe, 0o755)
     await rename(exe, target)
     options.log?.(`installed ${entry.name} (${entry.bytes} bytes) for ${options.module}`)
-    return { path: target, downloaded: true }
+    return { path: target }
   } finally {
     await rm(asset, { force: true })
     await rm(exe, { force: true })

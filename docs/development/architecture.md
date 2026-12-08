@@ -28,7 +28,7 @@ src/
     device.ts       the device transport: allowlisted remote browser tool calls over the host's `chrome` bridge
     device-tools.json  browse 0.3.1's plain tools, recorded from the fixture for the device transport
     sensitive.ts    pure password/OTP/payment field detection and fail-closed capture guardrails
-    computer.ts     Phase 2 computer control bridge (`state`, `await-control`, `handoff`) and local tool wrapper
+    computer.ts     the host computer bridge (`state`, `await-control`, `handoff`) and the local tool wrapper
     paths.ts        the plugin's data and cache folders
     recording.ts    ffmpeg readiness for recording
 ```

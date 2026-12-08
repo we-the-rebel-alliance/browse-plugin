@@ -5,9 +5,6 @@ import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { SERVER_NAME } from "./constants.js"
 import type { ManagedStatus } from "./provider/managed.js"
 import { formatRecording, type RecordingReadiness } from "./provider/recording.js"
-import { shortReason } from "./redact.js"
-
-export { shortReason }
 
 const strings = { type: "array", items: { type: "string" } }
 const count = { type: "integer", minimum: 0 }
@@ -31,8 +28,6 @@ export function hostOf(manifest: Manifest, version: string): HostCheck {
 
 export type State = "connected" | "connecting" | "failed" | "disabled" | "not_configured" | "conflict" | "host_untested"
 
-export type { ServerSource } from "./provider/server.js"
-
 export interface BinaryFacts {
   readonly path: string | null
   readonly version: string | null
@@ -43,13 +38,13 @@ export interface BinaryFacts {
   readonly supported: boolean
 }
 
-export interface RelayFacts {
+interface RelayFacts {
   readonly running: boolean
   readonly version: string | null
   readonly stale: boolean
 }
 
-export interface ExtensionFacts {
+interface ExtensionFacts {
   readonly connected: boolean
   readonly version: string | null
   readonly pairingState: string | null
@@ -65,8 +60,6 @@ export interface ReportFacts {
   readonly level: AccessLevel
   readonly binary: BinaryFacts
   readonly binaryProblem?: string
-  /** Option or host validation failed, or the plugin could not start: the model is report-only. */
-  readonly fatal?: string
   readonly probe?: { readonly version: string | null; readonly tested: boolean } | null
   readonly relay?: RelayFacts
   readonly extension?: ExtensionFacts
@@ -76,7 +69,6 @@ export interface ReportFacts {
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
   readonly tools?: readonly string[]
-  readonly settling?: boolean
   readonly unguardedAgents: readonly string[]
   readonly problems?: readonly string[]
   readonly updates?: { readonly autoUpdate: string | null; readonly available: string | null }

@@ -92,8 +92,8 @@ test(
       expect(status.pid).toBeGreaterThan(1)
       expect(status.profile).toBe(join(process.env.XDG_DATA_HOME!, "browse-plugin", "managed", "profile"))
 
-      // Drive the managed browser through the pinned CLI, which uses the relay the pairing started. browse 0.1.5's
-      // `execute` ends by naming the tab it worked in, and the screenshot goes in the same call so it needs no tab id.
+      // Drive the managed browser through the pinned CLI, which uses the relay the pairing started. Its `execute`
+      // ends by naming the tab it worked in, and the screenshot goes in the same call so it needs no tab id.
       const shot = join(ROOT, "managed-shot.png")
       const driven = await runBinary(binary.path, ["execute", `await page.goto(${JSON.stringify(url)}); const title = await page.title(); await page.screenshot({ path: ${JSON.stringify(shot)} }); return title`], { timeoutMs: 90_000 })
       expect(driven.stdout).toContain("Managed Browse Test")

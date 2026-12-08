@@ -126,7 +126,7 @@ describe("resolution", () => {
     const r = release("binary")
     place(r.cached, "binary")
     const info = await resolveBinary({ packageRoot: r.root, cacheRoot: r.cacheRoot })
-    expect(info).toMatchObject({ source: "package", version: "0.3.1", verified: true, pinned: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
+    expect(info).toMatchObject({ source: "package", version: "0.3.1", verified: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
   })
 
   test("a cached binary that is not the pinned bytes is never run: without permission it is refused, and the file stays", async () => {

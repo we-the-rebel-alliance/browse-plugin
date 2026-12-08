@@ -15,7 +15,6 @@ import {
   chromeDeclared,
   CORE_RPC_ID,
   DEVICE_ALLOWED_TOOLS,
-  DEVICE_REFUSED_TOOLS,
   deviceResultOf,
   isDeviceToolAllowed,
   registerDeviceTools,
@@ -23,6 +22,13 @@ import {
   resultOf,
   SEAL_SYMBOL,
 } from "../../src/provider/device.js"
+
+/**
+ * The high-risk tools device mode refuses remotely: arbitrary script execution, laptop file reads, raw network capture,
+ * settings changes, WebMCP, recording, PDF export, emulation and demonstration. The plugin enforces a strict allowlist,
+ * so this list names the tools a reader expects to be absent, and an unknown tool fails closed the same way.
+ */
+const REFUSED = ["execute", "eval", "upload", "network", "settings", "webmcp", "recording", "pdf", "emulate", "demonstrate"]
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const live = JSON.parse(readFileSync(join(root, "test/fixtures/live-tools.json"), "utf8")) as {
@@ -136,7 +142,7 @@ describe("the tools and safe remote allowlist", () => {
     for (const tool of host.added) {
       expect(tool.options).toEqual({ namespace: "browse", permission: `browse_${tool.name}`, codemode: true })
     }
-    for (const refused of DEVICE_REFUSED_TOOLS) {
+    for (const refused of REFUSED) {
       expect(transport.tools).not.toContain(refused)
       expect(isDeviceToolAllowed(refused)).toBe(false)
     }
@@ -144,7 +150,7 @@ describe("the tools and safe remote allowlist", () => {
 
   test("refuses every disallowed remote tool (fail closed) before contacting the host", async () => {
     const host = fakeHost(text("should never run"))
-    for (const forbidden of [...DEVICE_REFUSED_TOOLS, "drag", "dialog", "console", "screenshot_diff", "unknown_future_tool"]) {
+    for (const forbidden of [...REFUSED, "drag", "dialog", "console", "screenshot_diff", "unknown_future_tool"]) {
       expect(() => assertDeviceToolAllowed(forbidden)).toThrow(/^DEVICE_TOOL_REFUSED: .*not permitted in device mode.* Next step: /)
       await expect(
         callDeviceTool(host.context as never, { tool: forbidden, input: {} }, new AbortController().signal),

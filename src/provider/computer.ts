@@ -29,42 +29,18 @@ import { CAPABILITIES_SYMBOL, requestCore, sealOf, sealVouches, type CoreRpcCont
 import {
   assertCaptureAllowed,
   assertHandoffAllowed,
-  CAPTURE_TOOLS,
-  captureRefusedText,
-  createSensitiveTracker,
-  detectSensitiveFields,
-  extractResultText,
   isCaptureCall,
   isSensitiveHandoff,
-  isSensitiveReason,
   tabKeyOf,
-  type CaptureCheckInput,
   type SensitiveFieldKind,
   type SensitiveTracker,
 } from "./sensitive.js"
 
-export {
-  assertCaptureAllowed,
-  assertHandoffAllowed,
-  CAPTURE_TOOLS,
-  captureRefusedText,
-  createSensitiveTracker,
-  detectSensitiveFields,
-  extractResultText,
-  isCaptureCall,
-  isSensitiveHandoff,
-  isSensitiveReason,
-  tabKeyOf,
-  type CaptureCheckInput,
-  type SensitiveFieldKind,
-  type SensitiveTracker,
-}
-
 /** Who currently holds control of the agent's screen. */
-export type ComputerControlHolder = "none" | "agent" | "person"
+type ComputerControlHolder = "none" | "agent" | "person"
 
 /** Screen control and hand-off snapshot returned by the host's `computer` core-plugin bridge. */
-export interface ComputerState {
+interface ComputerState {
   readonly holder: ComputerControlHolder
   readonly size?: { readonly width: number; readonly height: number }
   readonly handoff: { readonly id?: string; readonly reason?: string; readonly sensitive: boolean } | null
@@ -72,10 +48,10 @@ export interface ComputerState {
 }
 
 /** How a hand-off ended, in the host's own three words. */
-export type ComputerHandoffOutcome = "completed" | "declined" | "cancelled"
+type ComputerHandoffOutcome = "completed" | "declined" | "cancelled"
 
 /** Result returned when a host `computer` hand-off settles. */
-export interface ComputerHandoffResult {
+interface ComputerHandoffResult {
   readonly outcome: ComputerHandoffOutcome
   readonly handoffId?: string
 }
@@ -348,7 +324,7 @@ const HANDOFF_SUMMARY: Readonly<Record<ComputerHandoffOutcome, string>> = {
   cancelled: "The hand-off request was cancelled.",
 }
 
-export interface GuardToolOptions<TResult> {
+interface GuardToolOptions<TResult> {
   readonly context: ComputerContext
   readonly toolName: string
   readonly input: unknown

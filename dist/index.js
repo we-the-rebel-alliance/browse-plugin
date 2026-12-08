@@ -20304,7 +20304,7 @@ function fail(code, what, options) {
 async function installNative(options) {
   const entry = entryFor(options);
   const target = cachePath(options);
-  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false };
+  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target };
   if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options);
   const dir = dirname2(target);
   try {
@@ -20321,7 +20321,7 @@ async function installNative(options) {
     await chmod(exe, 493);
     await rename(exe, target);
     options.log?.(`installed ${entry.name} (${entry.bytes} bytes) for ${options.module}`);
-    return { path: target, downloaded: true };
+    return { path: target };
   } finally {
     await rm(asset, { force: true });
     await rm(exe, { force: true });
@@ -20407,7 +20407,6 @@ function platformKey(platform = process.platform, arch = process.arch) {
   return void 0;
 }
 var platformLabel = (platform = process.platform, arch = process.arch) => `${platform}-${arch}`;
-var BINARY_NAME = process.platform === "win32" ? "browse.exe" : "browse";
 var packageRootDefault = () => join3(dirname3(fileURLToPath(import.meta.url)), "..");
 function defaultCacheRoot(env = process.env, home = homedir2(), platform = process.platform) {
   const base2 = env.XDG_CACHE_HOME ?? (platform === "darwin" ? join3(home, "Library", "Caches") : join3(home, ".cache"));
@@ -20491,7 +20490,6 @@ async function resolveBinary(input = {}) {
     verified,
     platform: platformLabel(platform, arch),
     supported: key !== void 0,
-    pinned: version2 === PINNED_VERSION && source2 === "package",
     tested: version2 === PINNED_VERSION,
     ...pinnedSha256 === void 0 ? {} : { pinnedSha256 }
   });
@@ -20756,35 +20754,6 @@ function recordingNextStep(recording) {
   return "Install ffmpeg to record agent-opened tabs (`brew install ffmpeg` on macOS, or your package manager's ffmpeg), or click the browse toolbar button on a tab and record that.";
 }
 
-// src/redact.ts
-var SECRETS = [
-  [/\b(bearer|basic|token)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
-  [/\b([\w-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|signature|credential)["']?\s*[:=]\s*)["']?[^\s"'&,;]+["']?/gi, "$1[redacted]"],
-  [/\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, "[redacted]"],
-  [/\b(?:tvly|sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abposr]|lin_api|lin_oauth)[-_][\w-]{8,}/gi, "[redacted]"],
-  [/[\w+=-]{40,}/g, "[redacted]"]
-];
-var REASON_LIMIT = 160;
-var CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g;
-var BIDI = /[‎‏‪-‮⁦-⁩]/g;
-var withoutUrlSecrets = (text5) => text5.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url2) => url2.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1").replace(/[?#].*$/s, ""));
-var oneLine = (text5) => text5.replace(BIDI, "").replace(CONTROLS, " ").replace(/\s+/g, " ").trim();
-function cut(text5, limit) {
-  const characters = Array.from(text5);
-  return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}\u2026` : text5;
-}
-function shortReason(text5) {
-  const reason = oneLine(SECRETS.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), withoutUrlSecrets(text5))).replace(/[.\s]+$/, "");
-  if (reason === "") return void 0;
-  return cut(reason, REASON_LIMIT);
-}
-var said = (error2) => {
-  if (error2 instanceof Error) return error2.message;
-  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
-  return typeof message === "string" ? message : String(error2);
-};
-var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
-
 // src/report.ts
 var strings = { type: "array", items: { type: "string" } };
 var count = { type: "integer", minimum: 0 };
@@ -20958,6 +20927,35 @@ var REPORT_SCHEMA = {
   }
 };
 
+// src/redact.ts
+var SECRETS = [
+  [/\b(bearer|basic|token)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
+  [/\b([\w-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|signature|credential)["']?\s*[:=]\s*)["']?[^\s"'&,;]+["']?/gi, "$1[redacted]"],
+  [/\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, "[redacted]"],
+  [/\b(?:tvly|sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abposr]|lin_api|lin_oauth)[-_][\w-]{8,}/gi, "[redacted]"],
+  [/[\w+=-]{40,}/g, "[redacted]"]
+];
+var REASON_LIMIT = 160;
+var CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g;
+var BIDI = /[‎‏‪-‮⁦-⁩]/g;
+var withoutUrlSecrets = (text5) => text5.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url2) => url2.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1").replace(/[?#].*$/s, ""));
+var oneLine = (text5) => text5.replace(BIDI, "").replace(CONTROLS, " ").replace(/\s+/g, " ").trim();
+function cut(text5, limit) {
+  const characters = Array.from(text5);
+  return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}\u2026` : text5;
+}
+function shortReason(text5) {
+  const reason = oneLine(SECRETS.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), withoutUrlSecrets(text5))).replace(/[.\s]+$/, "");
+  if (reason === "") return void 0;
+  return cut(reason, REASON_LIMIT);
+}
+var said = (error2) => {
+  if (error2 instanceof Error) return error2.message;
+  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
+  return typeof message === "string" ? message : String(error2);
+};
+var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
+
 // src/version.ts
 var VERSION = "0.0.7";
 
@@ -20986,11 +20984,10 @@ function agentRules(manifest2, level) {
 }
 function buildReport(manifest2, facts) {
   const conflict = facts.source?.type === "conflict";
-  const fatalCode = facts.fatal?.split(":")[0];
   const binaryState = facts.binaryProblem ? /^BINARY_MISSING|^UNSUPPORTED_PLATFORM/.test(facts.binaryProblem) ? "not_configured" : "failed" : void 0;
   const hostOutside = facts.host.version === null || !hostInRange(facts.host.version);
   const deviceFailed = facts.mode === "device" && (facts.problems ?? []).some((problem) => problem.startsWith("DEVICE_UNAVAILABLE") || problem.startsWith("OPTIONS_INVALID"));
-  const state = fatalCode === "HOST_UNTESTED" ? "host_untested" : facts.fatal !== void 0 ? "failed" : conflict ? "conflict" : hostOutside && facts.server === void 0 ? "host_untested" : facts.mode === "device" ? deviceFailed ? "failed" : "connected" : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured");
+  const state = conflict ? "conflict" : hostOutside && facts.server === void 0 ? "host_untested" : facts.mode === "device" ? deviceFailed ? "failed" : "connected" : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured");
   const listed = facts.tools ?? [];
   const known = new Set(classifiedNames(manifest2));
   const unknown2 = listed.filter((tool) => !known.has(tool));
@@ -21019,14 +21016,14 @@ function buildReport(manifest2, facts) {
     unguardedAgents: [...facts.unguardedAgents],
     access: accessCounts(manifest2, facts.level),
     accessMode: facts.level,
-    problems: [.../* @__PURE__ */ new Set([...facts.fatal ? [facts.fatal] : [], ...facts.binaryProblem ? [facts.binaryProblem] : [], ...facts.problems ?? []])],
+    problems: [.../* @__PURE__ */ new Set([...facts.binaryProblem ? [facts.binaryProblem] : [], ...facts.problems ?? []])],
     updates: facts.updates ?? { autoUpdate: null, available: null }
   };
-  return { ...status, nextStep: nextStepOf(manifest2, status, { settling: facts.settling === true, statusProblem: facts.statusProblem }) };
+  return { ...status, nextStep: nextStepOf(manifest2, status, { statusProblem: facts.statusProblem }) };
 }
 var testedText = (manifest2) => manifest2.plugin.host.tested.length === 1 ? manifest2.plugin.host.tested[0] : `${manifest2.plugin.host.tested.slice(0, -1).join(", ")} or ${manifest2.plugin.host.tested.at(-1)}`;
 function nextStepOf(manifest2, status, extra) {
-  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID") || problem.startsWith("HOST_UNTESTED"));
+  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID"));
   if (fatal) return fatal.split(" Next step: ")[1] ?? "Fix the plugin options, then restart OpenCode.";
   if (status.state === "conflict") {
     const source2 = status.source;
@@ -21069,7 +21066,6 @@ function nextStepOf(manifest2, status, extra) {
     if (status.extension.nextStep) return status.extension.nextStep;
     return status.mode === "managed" ? "The managed browser is running but not paired. Run /browse-doctor; if it persists, delete the managed profile or run /browse-status for the next step." : "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page.";
   }
-  if (extra.settling) return "Browse is still listing its tools. Run /browse-status again in a few seconds.";
   if (status.unknownCount > 0) {
     return `Browse lists ${status.unknownCount} tool(s) this plugin does not classify. They follow each agent's own rules. Update ${PLUGIN_NAME3} to a release that knows them, or set a rule for one by exact name.`;
   }
@@ -21082,15 +21078,13 @@ function nextStepOf(manifest2, status, extra) {
   if (extra.statusProblem) return `\`browse status\` did not answer: ${extra.statusProblem}. Run /browse-doctor.`;
   return NOTHING_TO_DO;
 }
-var LISTING_MS = 15e3;
 async function readReport(manifest2, ctx, facts) {
   const [servers, tools] = await Promise.all([ctx.mcp.list(), ctx.tool.list()]);
   const server = servers.data.find((entry) => entry.name === SERVER_NAME);
   const legacy = servers.data.some((entry) => entry.name === "opencode-browser");
-  const { live, listing, managed, ...rest } = facts;
+  const { live, managed, ...rest } = facts;
   const liveResult = await live();
   const status = liveResult.status;
-  const settling = listing !== void 0 && Date.now() - listing.changedAt() < LISTING_MS;
   return buildReport(manifest2, {
     ...rest,
     ...server ? { server: server.status } : {},
@@ -21108,8 +21102,7 @@ async function readReport(manifest2, ctx, facts) {
       updates: { autoUpdate: status.autoUpdate, available: status.updateAvailable }
     } : {},
     ...status?.relayError ? { statusProblem: shortReason(status.relayError), problems: [...rest.problems ?? [], errorText("RELAY_FAILED", `The browse relay reported an error (${shortReason(status.relayError)}).`, "Run /browse-doctor.")] } : liveResult.reason ? { statusProblem: shortReason(liveResult.reason) } : {},
-    tools: tools.filter((tool) => tool.options?.namespace === SERVER_NAME).map((tool) => tool.name),
-    settling
+    tools: tools.filter((tool) => tool.options?.namespace === SERVER_NAME).map((tool) => tool.name)
   });
 }
 
@@ -23197,15 +23190,8 @@ function createSensitiveTracker() {
     },
     hasUnsettledHandoff: (tabKey) => unsettled.has(tabKey),
     activeRecordings: () => [...recordings],
-    recordTabFields(tabKey, kinds) {
-      if (kinds.length === 0) tabs.delete(tabKey);
-      else tabs.set(tabKey, [...new Set(kinds)]);
-    },
     sensitiveFieldsFor(tabKey) {
       return tabs.get(tabKey) ?? [];
-    },
-    clearTab(tabKey) {
-      tabs.delete(tabKey);
     },
     observeToolResult(toolName, input, result) {
       const key = tabKeyOf(input);
@@ -23802,8 +23788,8 @@ import { join as join9 } from "node:path";
 // src/provider/chromium.ts
 import { createHash as createHash6 } from "node:crypto";
 import { execFile as execFile4 } from "node:child_process";
-import { createWriteStream as createWriteStream2, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, rmSync, statSync as statSync3, writeFileSync, chmodSync } from "node:fs";
-import { basename, dirname as dirname4, join as join7 } from "node:path";
+import { createWriteStream as createWriteStream2, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { dirname as dirname4, join as join7 } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 function managedPlatform(platform = process.platform, arch = process.arch) {
@@ -24383,7 +24369,6 @@ async function createProvider(ctx, manifest2, parsed) {
   const computerMode = computerDeclared();
   const level = options?.access ?? (deviceMode ? "ask-changes" : "all");
   const problems = /* @__PURE__ */ new Map();
-  const late = [];
   if (!parsed.ok) problems.set("options", parsed.problem);
   const report = (area) => (problem) => void (problem ? problems.set(area, problem) : problems.delete(area));
   let binary;
@@ -24441,7 +24426,7 @@ async function createProvider(ctx, manifest2, parsed) {
         mode: "device",
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
         tools: listed,
-        problems: [...problems.values(), ...late, ...extraProblems],
+        problems: [...problems.values(), ...extraProblems],
         unguardedAgents: unguardedAgents2
       });
     };
@@ -24451,13 +24436,11 @@ async function createProvider(ctx, manifest2, parsed) {
       binary: void 0,
       managed: void 0,
       deviceMode,
-      computerMode,
       device,
       recording: void 0,
       report: reportOf2,
       live: async () => ({}),
-      problems: () => [...problems.values(), ...late],
-      note: (problem) => void (problem !== void 0 && late.push(problem)),
+      problems: () => [...problems.values()],
       dispose: async () => {
         await device?.dispose();
       }
@@ -24506,7 +24489,7 @@ async function createProvider(ctx, manifest2, parsed) {
   void detectRecording().then((result) => recording = result);
   const live = cachedLive(binary?.path, 1e4);
   const reportOf = async (unguardedAgents2, extraProblems = []) => {
-    const all = [...problems.values(), ...late, ...extraProblems];
+    const all = [...problems.values(), ...extraProblems];
     const localMode = options?.browser === "managed" ? "managed" : "real";
     if (binary === void 0) {
       return buildReport(manifest2, {
@@ -24541,13 +24524,11 @@ async function createProvider(ctx, manifest2, parsed) {
     binary,
     managed,
     deviceMode: false,
-    computerMode,
     device: void 0,
     recording,
     report: reportOf,
     live: (force = false) => live(force),
-    problems: () => [...problems.values(), ...late],
-    note: (problem) => void (problem !== void 0 && late.push(problem)),
+    problems: () => [...problems.values()],
     async dispose() {
       await computerGuard?.dispose();
       await managed?.stop();

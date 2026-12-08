@@ -9,7 +9,7 @@ import { reasonOf } from "../redact.js"
 import type { BinaryInfo } from "./binary.js"
 
 /** The MCP entry: a wrapper that re-verifies the pinned binary at every spawn. */
-export const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
+const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
 
 /** The MCP command for a resolved binary: the wrapper, the pin it must match, the binary and `mcp`. */
 export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]
@@ -39,7 +39,7 @@ export type ServerSource =
  * True when the entry is a browse MCP server this plugin can own: our wrapper, a browse binary, or the vendor's
  * unpacked/global npm entry. Of the person's entry only the type and the command are read, never its environment.
  */
-export function owned(command: unknown): boolean {
+function owned(command: unknown): boolean {
   if (!Array.isArray(command) || command.length < 2) return false
   const parts = command.filter((part): part is string => typeof part === "string")
   if (parts.length !== command.length || parts.at(-1) !== "mcp") return false

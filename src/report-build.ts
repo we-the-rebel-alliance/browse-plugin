@@ -12,8 +12,6 @@ import { shortReason } from "./redact.js"
 import type { ServerSource } from "./provider/server.js"
 import { VERSION } from "./version.js"
 
-export type { AccessLevel } from "./report.js"
-
 const NOTHING_TO_DO = "Nothing to do."
 const LISTED_UNKNOWN = 20
 const SAFE_NAME = /^[a-z][a-z0-9_]{0,63}$/
@@ -22,7 +20,7 @@ const PLUGIN_NAME = "github:we-the-rebel-alliance/browse-plugin"
 const STATE_OF = { connected: "connected", pending: "connecting", failed: "failed", disabled: "disabled", needs_auth: "failed" } as const
 
 /** The manifest's pass-through tools, by upstream name. */
-export const toolNames = (manifest: Manifest): readonly string[] =>
+const toolNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice("mcp:".length))
 
 /** Every tool this plugin accounts for in the `browse` namespace: the server's tools and its own methods. */
@@ -30,7 +28,7 @@ const classifiedNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).map((method) => (method.startsWith("mcp:") ? method.slice("mcp:".length) : method))
 
 /** The effect counts of the generated rules: what runs, what asks, what is off, for the pass-through tools. */
-export function accessCounts(manifest: Manifest, level: AccessLevel) {
+function accessCounts(manifest: Manifest, level: AccessLevel) {
   const counts = { run: 0, ask: 0, off: 0 }
   for (const method of toolNames(manifest)) {
     const item = manifest.methods[`mcp:${method}`] as MethodItem
@@ -50,7 +48,6 @@ export function agentRules(manifest: Manifest, level: AccessLevel): string {
 
 export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
   const conflict = facts.source?.type === "conflict"
-  const fatalCode = facts.fatal?.split(":")[0]
   const binaryState: State | undefined = facts.binaryProblem
     ? /^BINARY_MISSING|^UNSUPPORTED_PLATFORM/.test(facts.binaryProblem)
       ? "not_configured"
@@ -58,20 +55,15 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
     : undefined
   const hostOutside = facts.host.version === null || !hostInRange(facts.host.version)
   const deviceFailed = facts.mode === "device" && (facts.problems ?? []).some((problem) => problem.startsWith("DEVICE_UNAVAILABLE") || problem.startsWith("OPTIONS_INVALID"))
-  const state: State =
-    fatalCode === "HOST_UNTESTED"
+  const state: State = conflict
+    ? "conflict"
+    : hostOutside && facts.server === undefined
       ? "host_untested"
-      : facts.fatal !== undefined
-        ? "failed"
-        : conflict
-          ? "conflict"
-          : hostOutside && facts.server === undefined
-            ? "host_untested"
-            : facts.mode === "device"
-              ? deviceFailed
-                ? "failed"
-                : "connected"
-              : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured")
+      : facts.mode === "device"
+        ? deviceFailed
+          ? "failed"
+          : "connected"
+        : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured")
   const listed = facts.tools ?? []
   const known = new Set(classifiedNames(manifest))
   const unknown = listed.filter((tool) => !known.has(tool))
@@ -100,18 +92,18 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
     unguardedAgents: [...facts.unguardedAgents],
     access: accessCounts(manifest, facts.level),
     accessMode: facts.level,
-    problems: [...new Set([...(facts.fatal ? [facts.fatal] : []), ...(facts.binaryProblem ? [facts.binaryProblem] : []), ...(facts.problems ?? [])])],
+    problems: [...new Set([...(facts.binaryProblem ? [facts.binaryProblem] : []), ...(facts.problems ?? [])])],
     updates: facts.updates ?? { autoUpdate: null, available: null },
   }
-  return { ...status, nextStep: nextStepOf(manifest, status, { settling: facts.settling === true, statusProblem: facts.statusProblem }) }
+  return { ...status, nextStep: nextStepOf(manifest, status, { statusProblem: facts.statusProblem }) }
 }
 
 /** The host versions a next step names: the tested list from the manifest. */
 const testedText = (manifest: Manifest) =>
   manifest.plugin.host.tested.length === 1 ? manifest.plugin.host.tested[0]! : `${manifest.plugin.host.tested.slice(0, -1).join(", ")} or ${manifest.plugin.host.tested.at(-1)}`
 
-function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra: { settling: boolean; statusProblem?: string }): string {
-  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID") || problem.startsWith("HOST_UNTESTED"))
+function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra: { statusProblem?: string }): string {
+  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID"))
   if (fatal) return fatal.split(" Next step: ")[1] ?? "Fix the plugin options, then restart OpenCode."
   if (status.state === "conflict") {
     const source = status.source as Extract<ServerSource, { type: "conflict" }>
@@ -156,7 +148,6 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
       ? "The managed browser is running but not paired. Run /browse-doctor; if it persists, delete the managed profile or run /browse-status for the next step."
       : "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page."
   }
-  if (extra.settling) return "Browse is still listing its tools. Run /browse-status again in a few seconds."
   if (status.unknownCount > 0) {
     return `Browse lists ${status.unknownCount} tool(s) this plugin does not classify. They follow each agent's own rules. Update ${PLUGIN_NAME} to a release that knows them, or set a rule for one by exact name.`
   }
@@ -171,15 +162,9 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
 }
 
 /** The host APIs the live report reads. All are public: `ctx.mcp`, `ctx.agent` and `ctx.tool`. */
-export interface ReportContext {
+interface ReportContext {
   readonly mcp: Pick<Plugin.Context["mcp"], "list">
   readonly tool: Pick<Plugin.Context["tool"], "list">
-}
-
-/** How long after a status change no tools still means "listing". */
-const LISTING_MS = 15_000
-export interface ListingState {
-  readonly changedAt: () => number
 }
 
 /**
@@ -197,16 +182,14 @@ export async function readReport(
     readonly unguardedAgents: readonly string[]
     readonly live: () => Promise<{ status?: BrowseStatus; reason?: string }>
     readonly managed?: () => ManagedStatus | undefined
-    readonly listing?: ListingState
   },
 ) {
   const [servers, tools] = await Promise.all([ctx.mcp.list(), ctx.tool.list()])
   const server = servers.data.find((entry) => entry.name === SERVER_NAME)
   const legacy = servers.data.some((entry) => entry.name === "opencode-browser")
-  const { live, listing, managed, ...rest } = facts
+  const { live, managed, ...rest } = facts
   const liveResult = await live()
   const status = liveResult.status
-  const settling = listing !== undefined && Date.now() - listing.changedAt() < LISTING_MS
   return buildReport(manifest, {
     ...rest,
     ...(server ? { server: server.status } : {}),
@@ -231,7 +214,6 @@ export async function readReport(
         ? { statusProblem: shortReason(liveResult.reason) }
         : {}),
     tools: tools.filter((tool) => tool.options?.namespace === SERVER_NAME).map((tool) => tool.name),
-    settling,
   })
 }
 

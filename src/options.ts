@@ -1,7 +1,7 @@
 import { ACCESS_LEVELS, type AccessLevel } from "@we-the-rebel-alliance/plugin-contract/access"
 
 /** Which browser transport mode this plugin runs in. */
-export type BrowserMode = "real" | "managed" | "device"
+type BrowserMode = "real" | "managed" | "device"
 
 export interface Options {
   /** A browse binary to use instead of the pinned one. Reported unverified and untested. */
@@ -24,7 +24,7 @@ export interface Options {
 export type ParseResult = { readonly ok: true; readonly options: Options } | { readonly ok: false; readonly problem: string }
 
 /** Extra context for parsing options, such as whether the host declared the `chrome` device capability. */
-export interface ParseContext {
+interface ParseContext {
   readonly deviceDeclared?: boolean
 }
 

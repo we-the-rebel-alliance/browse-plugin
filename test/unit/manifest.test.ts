@@ -12,8 +12,8 @@ const pkg = JSON.parse(read("package.json")) as { name: string; version: string;
 const live = JSON.parse(read("test/fixtures/live-tools.json")) as { tools: { name: string }[] }
 
 /**
- * The class each pass-through tool has. browse 0.1.5's plain surface: reads, the input tools, the captures, and `eval`,
- * which runs page JavaScript and is therefore admin. `tabs` is delete because it closes agent tabs.
+ * The class each pass-through tool has. The pinned browse's plain surface: reads, the input tools, the captures, and
+ * `eval`, which runs page JavaScript and is therefore admin. `tabs` is delete because it closes agent tabs.
  */
 const CLASSES: Readonly<Record<string, string>> = {
   status: "read",
@@ -120,7 +120,7 @@ describe("the capabilities manifest", () => {
     expect(fixture.tools).toHaveLength(26)
   })
 
-  test("drops the tools browse 0.1.5 removed: the sessions, the flight recorder and the secrets", () => {
+  test("drops the tools the pinned browse does not have: the sessions, the flight recorder and the secrets", () => {
     for (const gone of ["session_new", "session_use", "session_adopt", "session_reset", "session_delete", "session_allowlist", "session_list", "tabs_cleanup", "flight_recorder", "secrets_list", "secrets_status", "secrets_run", "secrets_refresh", "execute"]) {
       expect({ gone, declared: `mcp:${gone}` in methods() }).toEqual({ gone, declared: false })
     }
@@ -132,7 +132,7 @@ describe("the capabilities manifest", () => {
     expect(options.properties.access?.default).toBe("all")
     expect(options.properties.allowUntestedHost?.default).toBe(false)
     expect(Object.keys(options.properties)).not.toContain("accounts")
-    // browse 0.1.5 has no sessions, so nothing pins the server to one.
+    // The pinned browse has no sessions, so nothing pins the server to one.
     expect(Object.keys(options.properties)).not.toContain("scope")
   })
 })

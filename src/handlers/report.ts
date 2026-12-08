@@ -7,7 +7,7 @@ import { unguarded } from "./unguarded.js"
 
 const EMPTY = { type: "object", properties: {}, additionalProperties: false }
 
-export interface ReportParts {
+interface ReportParts {
   readonly report: (unguardedAgents: readonly string[], extraProblems?: readonly string[]) => Promise<Report>
 }
 

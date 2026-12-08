@@ -6,7 +6,7 @@ import { PINNED_VERSION } from "../../src/constants.js"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { executableIn, installRoot, installedChromium, managedPlatform, parseChromiumVersion, readPin, resolveChromium } from "../../src/provider/chromium.js"
-import { clearPairingCode, extensionIdOf, extensionVersion, prepareExtension, readExtensionPin, UNPACKED_EXTENSION_ID, verifyExtension, writePairingCode } from "../../src/provider/extension.js"
+import { clearPairingCode, extensionIdOf, prepareExtension, readExtensionPin, UNPACKED_EXTENSION_ID, verifyExtension, writePairingCode } from "../../src/provider/extension.js"
 import { extensionDir } from "../../src/provider/paths.js"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
@@ -84,7 +84,10 @@ describe("the pinned extension", () => {
     expect(pin.version).toBe(PINNED_VERSION)
     expect(pin.files.length).toBeGreaterThan(10)
     expect(verifyExtension(join(root, "managed-extension"), pin)).toBeUndefined()
-    expect(extensionVersion(join(root, "managed-extension"))).toBe(PINNED_VERSION)
+    // The shipped copy's own manifest names the release the pin does, so the browser loads the extension this plugin
+    // reports. It is read here rather than through a helper, because nothing in the plugin reads it at run time.
+    const shipped = JSON.parse(readFileSync(join(root, "managed-extension", "manifest.json"), "utf8")) as { version?: string }
+    expect(shipped.version).toBe(PINNED_VERSION)
   })
 
   test("carries the key the relay accepts, so its origin matches", () => {
