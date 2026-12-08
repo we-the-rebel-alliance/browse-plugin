@@ -14,8 +14,8 @@ import { cachedNative, cachePath, installNative, NativeError, readNativeManifest
 export type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 
 /** The release module that carries the browse binary, and the command that downloads it on request. */
-export const NATIVE_MODULE = "browse"
-export const INSTALL_COMMAND = "/browse-install"
+const NATIVE_MODULE = "browse"
+const INSTALL_COMMAND = "/browse-install"
 
 export function platformKey(platform: string = process.platform, arch: string = process.arch): PlatformKey | undefined {
   if (platform === "darwin" && arch === "arm64") return "darwin-arm64"
@@ -25,10 +25,7 @@ export function platformKey(platform: string = process.platform, arch: string = 
   return undefined
 }
 
-export const platformLabel = (platform: string = process.platform, arch: string = process.arch) => `${platform}-${arch}`
-
-/** The binary's name in a release file, and the name it has once it is cached. */
-export const BINARY_NAME = process.platform === "win32" ? "browse.exe" : "browse"
+const platformLabel = (platform: string = process.platform, arch: string = process.arch) => `${platform}-${arch}`
 
 /** What the pin records about the binary a platform ships: the upstream version, licence and binary digest. */
 export interface BinaryManifest {
@@ -84,10 +81,10 @@ export interface ResolveInput {
 }
 
 /** The folder the installed package is in: the bundle is dist/index.js, one level below it. */
-export const packageRootDefault = (): string => join(dirname(fileURLToPath(import.meta.url)), "..")
+const packageRootDefault = (): string => join(dirname(fileURLToPath(import.meta.url)), "..")
 
 /** The plugin's cache folder: $XDG_CACHE_HOME/browse-plugin, or ~/Library/Caches/browse-plugin on macOS. */
-export function defaultCacheRoot(env: Readonly<Record<string, string | undefined>> = process.env, home: string = homedir(), platform: string = process.platform): string {
+function defaultCacheRoot(env: Readonly<Record<string, string | undefined>> = process.env, home: string = homedir(), platform: string = process.platform): string {
   const base = env.XDG_CACHE_HOME ?? (platform === "darwin" ? join(home, "Library", "Caches") : join(home, ".cache"))
   return join(base, "browse-plugin")
 }

@@ -20407,7 +20407,6 @@ function platformKey(platform = process.platform, arch = process.arch) {
   return void 0;
 }
 var platformLabel = (platform = process.platform, arch = process.arch) => `${platform}-${arch}`;
-var BINARY_NAME = process.platform === "win32" ? "browse.exe" : "browse";
 var packageRootDefault = () => join3(dirname3(fileURLToPath(import.meta.url)), "..");
 function defaultCacheRoot(env = process.env, home = homedir2(), platform = process.platform) {
   const base2 = env.XDG_CACHE_HOME ?? (platform === "darwin" ? join3(home, "Library", "Caches") : join3(home, ".cache"));
@@ -23802,8 +23801,8 @@ import { join as join9 } from "node:path";
 // src/provider/chromium.ts
 import { createHash as createHash6 } from "node:crypto";
 import { execFile as execFile4 } from "node:child_process";
-import { createWriteStream as createWriteStream2, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, rmSync, statSync as statSync3, writeFileSync, chmodSync } from "node:fs";
-import { basename, dirname as dirname4, join as join7 } from "node:path";
+import { createWriteStream as createWriteStream2, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { dirname as dirname4, join as join7 } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 function managedPlatform(platform = process.platform, arch = process.arch) {

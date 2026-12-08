@@ -6,8 +6,8 @@
 // extension, which is why managed mode uses CfT.
 import { createHash } from "node:crypto"
 import { execFile } from "node:child_process"
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs"
-import { basename, dirname, join } from "node:path"
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { pipeline } from "node:stream/promises"
 import { Readable } from "node:stream"
 import { browseError } from "../constants.js"
@@ -157,7 +157,7 @@ export function parseChromiumVersion(output: string): { version: string; branded
 }
 
 /** Runs `<path> --version` and records what it is. Branded Chrome is refused for managed mode. */
-export function probeChromium(path: string): Promise<ChromiumInfo> {
+function probeChromium(path: string): Promise<ChromiumInfo> {
   return new Promise((resolve, reject) => {
     if (!existsSync(path)) return reject(browseError("CHROMIUM_MISSING", `The chromiumPath option points at ${path}, which does not exist.`, "Fix the path, or remove it and run /browse-install-browser."))
     execFile(path, ["--version"], { timeout: 15_000, maxBuffer: 1 << 20 }, (error, stdout) => {
@@ -179,23 +179,4 @@ export async function resolveChromium(manifestDir: string, options: { chromiumPa
   if (options.chromiumPath !== undefined) return probeChromium(options.chromiumPath)
   if (platform === undefined) return undefined
   return installedChromium(readPin(manifestDir), platform)
-}
-
-/** The pin, for status: version and whether this platform has a build. */
-export function pinSummary(manifestDir: string, platform: ManagedPlatform | undefined = managedPlatform()) {
-  try {
-    const pin = readPin(manifestDir)
-    return { version: pin.version, supported: platform !== undefined && pin.platforms[platform] !== undefined, bytes: platform ? pin.platforms[platform]?.bytes : undefined }
-  } catch {
-    return undefined
-  }
-}
-
-export const executableName = (path: string) => basename(path)
-export const fileSize = (path: string) => {
-  try {
-    return statSync(path).size
-  } catch {
-    return 0
-  }
 }

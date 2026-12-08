@@ -9,7 +9,7 @@ import { reasonOf } from "../redact.js"
 import type { BinaryInfo } from "./binary.js"
 
 /** The MCP entry: a wrapper that re-verifies the pinned binary at every spawn. */
-export const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
+const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
 
 /** The MCP command for a resolved binary: the wrapper, the pin it must match, the binary and `mcp`. */
 export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]

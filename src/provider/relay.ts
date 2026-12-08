@@ -29,7 +29,7 @@ export async function relayVersion(timeoutMs = 2_000): Promise<RelayVersion | un
 }
 
 /** The command line a pid runs, or undefined when it cannot be read (a pid we do not own, or no `ps`). */
-export function processCommand(pid: number): Promise<string | undefined> {
+function processCommand(pid: number): Promise<string | undefined> {
   return new Promise((resolve) => {
     execFile("ps", ["-p", String(pid), "-o", "command="], { timeout: 2_000 }, (error, stdout) => {
       resolve(error ? undefined : String(stdout).trim() || undefined)

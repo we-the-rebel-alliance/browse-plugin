@@ -16,7 +16,7 @@ Browse runs a browser, so the security page is mostly about what the browser can
 
 Browse signs in to nothing: no integration, no OAuth, no token held by this plugin. The browser profile's cookies are
 the person's, and the browse server owns them. `network` redacts captured credentials to `[redacted]`, and `eval` runs
-as the person, so it is classed `admin`. browse 0.1.5 removed the stored-site-secret tools of 0.0.15 (`secrets_*`).
+as the person, so it is classed `admin`. No browse tool stores a site secret.
 
 ## The binary
 

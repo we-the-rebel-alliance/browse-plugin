@@ -22,7 +22,7 @@ const PLUGIN_NAME = "github:we-the-rebel-alliance/browse-plugin"
 const STATE_OF = { connected: "connected", pending: "connecting", failed: "failed", disabled: "disabled", needs_auth: "failed" } as const
 
 /** The manifest's pass-through tools, by upstream name. */
-export const toolNames = (manifest: Manifest): readonly string[] =>
+const toolNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice("mcp:".length))
 
 /** Every tool this plugin accounts for in the `browse` namespace: the server's tools and its own methods. */
@@ -30,7 +30,7 @@ const classifiedNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).map((method) => (method.startsWith("mcp:") ? method.slice("mcp:".length) : method))
 
 /** The effect counts of the generated rules: what runs, what asks, what is off, for the pass-through tools. */
-export function accessCounts(manifest: Manifest, level: AccessLevel) {
+function accessCounts(manifest: Manifest, level: AccessLevel) {
   const counts = { run: 0, ask: 0, off: 0 }
   for (const method of toolNames(manifest)) {
     const item = manifest.methods[`mcp:${method}`] as MethodItem

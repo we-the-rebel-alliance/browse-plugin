@@ -103,7 +103,7 @@ const digest = (value: unknown, field: string): string => {
 }
 
 /** Validates a parsed `manifest/native.json`. Every URL must be the release asset of this repository and tag. */
-export function parseNativeManifest(raw: unknown): NativeManifest {
+function parseNativeManifest(raw: unknown): NativeManifest {
   if (!isRecord(raw)) invalid("is not an object")
   const { schema, plugin, repository, tag, built, modules } = raw as Record<string, unknown>
   if (schema !== 1) invalid("has an unknown schema")
@@ -162,7 +162,7 @@ export async function readNativeManifest(packageRoot: string): Promise<NativeMan
 }
 
 /** The manifest entry for this module and platform key. */
-export function entryFor(options: Pick<NativeOptions, "manifest" | "module" | "key">): NativeAsset {
+function entryFor(options: Pick<NativeOptions, "manifest" | "module" | "key">): NativeAsset {
   const entry = options.manifest.modules[options.module]?.[options.key]
   if (entry === undefined) {
     throw new NativeError(
@@ -191,7 +191,7 @@ async function sha256File(path: string): Promise<{ bytes: number; sha256: string
 }
 
 /** True when the file is the pinned size and sha256. A missing or unreadable file is not verified. */
-export async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
+async function verifiedFile(path: string, expected: { bytes: number; sha256: string }): Promise<boolean> {
   try {
     const info = await stat(path)
     if (!info.isFile() || info.size !== expected.bytes) return false

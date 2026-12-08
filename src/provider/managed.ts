@@ -379,14 +379,4 @@ export class ManagedBrowser {
     await this.stopOwnRelay()
     this.state = "stopped"
   }
-
-}
-
-/** The extension's own manifest version in the package copy, without preparing anything. */
-export function packagedExtensionVersion(packageRoot: string): string | undefined {
-  try {
-    return (JSON.parse(readFileSync(join(packageRoot, "managed-extension", "manifest.json"), "utf8")) as { version?: string }).version
-  } catch {
-    return undefined
-  }
 }

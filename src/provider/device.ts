@@ -129,7 +129,7 @@ const DEVICE_LOCAL_PATH_ARGUMENTS: Readonly<Record<string, readonly string[]>> =
 }
 
 /** Refuses an allowlisted tool's call that would write a file on the person's computer (fail closed). */
-export function assertNoLocalPath(name: string, input: Readonly<Record<string, unknown>>): void {
+function assertNoLocalPath(name: string, input: Readonly<Record<string, unknown>>): void {
   const found = (DEVICE_LOCAL_PATH_ARGUMENTS[name] ?? []).find((argument) => input[argument] !== undefined && input[argument] !== null)
   if (found === undefined) return
   throw browseError(

@@ -1,7 +1,7 @@
 // The repository reads to the repository style: the README's sections, the contract it states, an MkDocs site and the
 // docs job the required `ci` check needs. The rules live in principles/how-we-work/repository-style.md.
 import { describe, expect, test } from "vitest"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parse } from "yaml"
@@ -61,6 +61,26 @@ function contractSection(text: string): string {
 /** Whether one line of the text carries every value, so a pin is stated in one row or sentence. */
 function namesPin(text: string, values: readonly string[]): boolean {
   return text.split("\n").some((line) => values.every((value) => line.includes(value)))
+}
+
+/** Every Markdown page the site builds: the README and each docs page, at any depth, except a font's attribution. */
+function pages(): string[] {
+  const found: string[] = []
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
+      const path = `${folder}/${entry.name}`
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith(".md")) found.push(path)
+    }
+  }
+  walk("docs")
+  return ["README.md", ...found.filter((path) => !path.startsWith("docs/fonts/"))]
+}
+
+/** The relative links a page carries, with its fenced code, comments and inline code removed. */
+function relativeLinks(page: string): string[] {
+  const text = prose(read(page))
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]!).filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("#"))
 }
 
 describe("the repository style", () => {
@@ -168,4 +188,99 @@ describe("the repository style", () => {
     }
     expect(existsSync(join(ROOT, ".github/CODEOWNERS"))).toBe(true)
   })
+
+  test("the Pages workflow trusts the runner's intercepting CA, so its three Pages actions reach GitHub", () => {
+    const workflow = parse(read(".github/workflows/docs.yml")) as { readonly env?: Record<string, string>; readonly jobs?: Record<string, Job> }
+    // `boxd-public` intercepts TLS and Node trusts only its bundled roots, so a Pages action without the CA fails with
+    // SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's bundle carries the intercepting CA, and only an Ubuntu runner has that file.
+    expect(workflow.env?.NODE_EXTRA_CA_CERTS).toBe("/etc/ssl/certs/ca-certificates.crt")
+    for (const job of ["build", "deploy"]) expect(workflow.jobs?.[job]?.["runs-on"]).toBe("boxd-public")
+    for (const action of ["actions/configure-pages@", "actions/upload-pages-artifact@", "actions/deploy-pages@"]) {
+      expect({ action, used: Object.values(workflow.jobs ?? {}).some((job) => job.steps?.some((step) => step.uses?.startsWith(action))) }).toEqual({ action, used: true })
+    }
+  })
+
+  test("every install line pins the tag of the package's own version", () => {
+    // The README and the docs install the plugin from a release tag, so a version bump that misses one page would
+    // publish an install line pointing at an older release. The install line lives in a fenced block, which `prose()`
+    // strips, so the whole page is read here.
+    const { version } = JSON.parse(read("package.json")) as { readonly version: string }
+    const pins = pages().flatMap((page) => [...read(page).matchAll(/browse-plugin#v(\d+\.\d+\.\d+)/g)].map((match) => ({ page, pin: match[1]! })))
+    expect(pins.length).toBeGreaterThan(0)
+    for (const { page, pin } of pins) expect({ page, pin }).toEqual({ page, pin: version })
+  })
+
+  test("every page names the OpenCode release the package tests, and no other", () => {
+    const pkg = JSON.parse(read("package.json")) as { readonly capabilities: { readonly plugin: { readonly host: { readonly tested: readonly string[] } } } }
+    const tested = pkg.capabilities.plugin.host.tested
+    expect(tested.length).toBeGreaterThan(0)
+    // The ways a page states the release it was built and tested against. A stale one sends a reader to a release this
+    // handful of commits never ran on. The supported range is a different thing, and these patterns do not read it.
+    const STATEMENTS = [/tested on `?(\d+\.\d+\.\d+)`?/g, /real (\d+\.\d+\.\d+) host/g, /OpenCode's public plugin API \| (\d+\.\d+\.\d+)/g]
+    const stated: { page: string; version: string }[] = []
+    for (const page of pages()) {
+      for (const pattern of STATEMENTS) for (const match of read(page).matchAll(pattern)) stated.push({ page, version: match[1]! })
+    }
+    expect(stated.length).toBeGreaterThan(0)
+    for (const { page, version } of stated) expect({ page, version }).toEqual({ page, version: tested[0] })
+  })
+
+  test("every relative link in the README and each docs page resolves", () => {
+    const broken: string[] = []
+    for (const page of pages()) {
+      for (const target of relativeLinks(page)) {
+        const path = (target.split("#")[0] ?? "").split("?")[0] ?? ""
+        if (path !== "" && !existsSync(join(ROOT, page, "..", path))) broken.push(`${page}: ${target}`)
+      }
+    }
+    expect(broken).toEqual([])
+  })
+
+  test("the errors page carries the contract's code table, exactly as the README's generated one does", () => {
+    // The kit renders the README's `errors` section from the contract, and no page but the README carries a generated
+    // block for it. The page repeats the table by hand, so it is held to the README row for row, in both directions.
+    const rows = (text: string) => [...text.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \| (.+) \|$/gm)].map((match) => ({ code: match[1]!, meaning: match[2]!.trim() }))
+    const readme = rows(read("README.md"))
+    const page = rows(read("docs/reference/errors.md"))
+    const contract = new Map(readme.map((row) => [row.code, row.meaning]))
+    const documented = page.filter((row) => contract.has(row.code))
+    expect(documented.length).toBe(contract.size)
+    for (const row of documented) expect(row).toEqual({ code: row.code, meaning: contract.get(row.code) })
+  })
+
+  test("no source exports a name only its own file reads", () => {
+    const files = [...walkTs("src"), ...walkTs("test"), ...walkTs("scripts")]
+    const text = new Map(files.map((file) => [file, read(file)]))
+    const orphans: string[] = []
+    for (const file of files.filter((path) => path.startsWith("src/"))) {
+      const body = text.get(file) ?? ""
+      for (const match of body.matchAll(/^export (?:async )?(?:const|function|class) ([A-Za-z_][A-Za-z0-9_]*)/gm)) {
+        const name = match[1]!
+        // An export is dead when nothing outside its file names it; the contract's public surface is `register`, which
+        // this plugin reaches through `package.json` `capabilities`, not through a named export.
+        if (!files.some((other) => other !== file && new RegExp(`\\b${name}\\b`).test(text.get(other) ?? ""))) orphans.push(`${file}: ${name}`)
+      }
+    }
+    expect(orphans).toEqual([])
+  })
+
+  test("the site loads no script or style from another host, and draws no diagram no page uses", () => {
+    const config = parse(read("mkdocs.yml")) as { readonly extra_javascript?: readonly unknown[]; readonly extra_css?: readonly unknown[]; readonly markdown_extensions?: readonly unknown[] }
+    // A page fetches nothing from a third party: the fonts are local, and no page draws a diagram that would need a
+    // renderer from a CDN. So there is no custom fence either; a page that adds a Mermaid block adds it with its own
+    // renderer decision, not a script this file loads for every reader.
+    for (const entry of [...(config.extra_javascript ?? []), ...(config.extra_css ?? [])]) expect({ entry, remote: /^https?:/i.test(String(entry)) }).toEqual({ entry, remote: false })
+    expect(JSON.stringify(config.markdown_extensions ?? [])).not.toContain("custom_fences")
+    expect(pages().filter((page) => read(page).includes("```mermaid"))).toEqual([])
+  })
 })
+
+/** Every TypeScript source under a folder, the way the lint sees it. */
+function walkTs(folder: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
+    const path = `${folder}/${entry.name}`
+    if (entry.isDirectory()) walkTs(path, out)
+    else if (entry.name.endsWith(".ts")) out.push(path)
+  }
+  return out
+}
