@@ -29,10 +29,10 @@ The browser tools belong to the browse server. To classify a new one, add it to 
 
 A `native` job builds the four `browse-<platform>.gz` files with `scripts/build-native.mjs` at the tag before any Release
 exists, and `scripts/verify-native.mjs` checks every asset against `manifest/native.json`: the committed size and
-SHA-256, and the decompressed executable's size and SHA-256. It attests the gzips and licence. The organisation's
-reusable release workflow then creates the Release from the committed `dist/` with the package tarball,
-`conformance.json` and bare-name `SHA256SUMS`, and `attach` adds all six native files by exact name; there is no owner
-upload.
+SHA-256, and the decompressed executable's size and SHA-256. It attests the gzips and licence, and uploads them as the
+`native-files` artifact. The organisation's reusable release workflow then creates the Release from the committed
+`dist/` with the package tarball, `conformance.json`, the native files and bare-name `SHA256SUMS` over all of them; the
+workflow names them as its `extra-artifact`, so there is no owner upload and no asset is ever replaced.
 
 ## A pull request
 

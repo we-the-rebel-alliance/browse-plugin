@@ -1,18 +1,18 @@
 name: release
 
 # A tag `v<package.json version>` on a master commit makes a non-draft GitHub Release. The organisation's reusable
-# workflow creates it from the committed `dist/`, with the packed package, `plugin-kit`'s conformance report and
-# bare-filename `SHA256SUMS`, and it checks the tag is on master and names the package's version.
+# workflow creates it from the committed `dist/`, with the packed package, `plugin-kit`'s conformance report, the native
+# files and one bare-filename `SHA256SUMS` over every asset, and it checks the tag is on master and names the package's
+# version.
 #
 # The `native` job builds the browse binary's release files from the pin and checks them against the committed
-# `manifest/native.json` before any Release exists; `attach` adds exactly those verified files to the Release the
-# reusable created. The reusable has no input for extra assets, so this repository keeps the two steps that carry them.
+# `manifest/native.json` before any Release exists, then uploads them as the `native-files` artifact. The `release` job
+# names that artifact as `extra-artifact`, so its files join the release folder before `SHA256SUMS` is written: the
+# Release is created once, its sums name every asset it carries, and no published file is ever replaced.
 #
-# The reusable's `SHA256SUMS` names only the tarball and `conformance.json`, because the native files do not exist when
-# it is written. `attach` therefore downloads the release's own three files, copies in every native file, and rewrites
-# `SHA256SUMS` over all of them before it uploads the result. Every asset a release carries is named there, by bare
-# name and sorted, so a host that checks each asset against the sums (crates/metal-plugins' release reader) accepts it,
-# and `sha256sum -c SHA256SUMS` passes in the folder a person downloads.
+# The `verify` job then reads the Release back the way a host reads it: it downloads every asset, proves them with
+# `sha256sum -c SHA256SUMS`, and fails when the Release carries a file its sums do not name. It holds a read token and
+# writes nothing.
 #
 # Releases are unsigned by default (decision 0034): no signing key is needed, and `sha256sum -c SHA256SUMS` is the
 # check a person runs. Only the owner decides a release; an agent never pushes a tag on its own.
@@ -26,9 +26,9 @@ permissions:
   contents: read
 
 # The `boxd-public` runner intercepts TLS, and Node trusts only its bundled roots, so setup-node, the native build's
-# downloads and every Node action in `native` and `attach` fail with SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's CA bundle
-# carries the intercepting CA. Only an Ubuntu runner has that file; elsewhere Node ignores a path it cannot read. The
-# called workflow sets its own.
+# downloads and every Node action in `native` fail with SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's CA bundle carries the
+# intercepting CA. Only an Ubuntu runner has that file; elsewhere Node ignores a path it cannot read. The called
+# workflow sets its own, and `verify`'s `gh` reads the system bundle.
 env:
   NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
 
@@ -74,50 +74,33 @@ jobs:
     needs: native
     permissions:
       contents: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@d4ae29804df00b27eacbb1acc3490d5416725e0d
     with:
       runner: boxd-public
+      extra-artifact: native-files
 
-  attach:
-    name: attach the native files
-    needs: [release, native]
+  verify:
+    name: verify the Release
+    needs: release
     runs-on: boxd-public
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: native-files
-          path: ${{ runner.temp }}/native-files
-      # The reusable names the tarball, conformance.json and SHA256SUMS before the native files exist, so its sums name
-      # only those two files. A host that reads the Release checks every asset against SHA256SUMS (crates/metal-plugins'
-      # release reader), and refuses a release with a file the sums do not name. So this job puts every asset in one
-      # folder, rewrites SHA256SUMS over all of them and uploads the rewritten sums, so the final release is 1:1.
-      - name: Add the native files and rewrite SHA256SUMS over every asset
+      - name: Every asset is named in SHA256SUMS, and the sums pass
         env:
           GH_TOKEN: ${{ github.token }}
-          FINAL: ${{ runner.temp }}/final-release
+          RELEASE: ${{ runner.temp }}/release
         run: |
           set -euo pipefail
-          # A clean folder with the release's own three files, proved against the sums the reusable wrote.
-          mkdir -p "$FINAL"
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --pattern SHA256SUMS --pattern '*.tgz' --pattern conformance.json --dir "$FINAL"
-          (cd "$FINAL" && sha256sum --check --quiet SHA256SUMS)
-          # Every file the tag-time native build staged, by its bare name: the four gzips, LICENSE.browse and native.json.
-          cp "$RUNNER_TEMP"/native-files/* "$FINAL"/
-          # The sums, over every file but SHA256SUMS itself and any signature, by bare name in one byte order, so
-          # `sha256sum -c SHA256SUMS` passes in the folder a person downloads and names the native files too. Written
-          # beside the folder first, so nothing reads the file it replaces.
-          (cd "$FINAL" && LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig' -printf '%f\n' \
-            | LC_ALL=C sort | xargs sha256sum > "$RUNNER_TEMP/sums")
-          mv "$RUNNER_TEMP/sums" "$FINAL/SHA256SUMS"
-          (cd "$FINAL" && sha256sum --check --quiet SHA256SUMS)
-          # Prove the sums name every asset and nothing else, in both directions.
-          (cd "$FINAL" && LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig' -printf '%f\n' \
+          mkdir -p "$RELEASE"
+          # Every asset the Release carries, read back the way a host reads it: downloaded, then proved against its sums.
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$RELEASE"
+          (cd "$RELEASE" && sha256sum --check SHA256SUMS)
+          # A host refuses a Release with a file its sums do not name, so prove both directions: every asset is named,
+          # and every name is an asset. `SHA256SUMS` and a signature are the two files a Release carries that it cannot
+          # name.
+          (cd "$RELEASE" && LC_ALL=C find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name '*.minisig' -printf '%f\n' \
             | LC_ALL=C sort > "$RUNNER_TEMP/assets")
-          awk '{ print $2 }' "$FINAL/SHA256SUMS" | LC_ALL=C sort > "$RUNNER_TEMP/named"
+          awk '{ print $2 }' "$RELEASE/SHA256SUMS" | LC_ALL=C sort > "$RUNNER_TEMP/named"
           diff -u "$RUNNER_TEMP/assets" "$RUNNER_TEMP/named"
-          # The rewritten sums replace the reusable's, which named only the tarball and conformance.json.
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/native-files/* "$FINAL/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"
