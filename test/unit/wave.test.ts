@@ -12,7 +12,8 @@ import { brandFindings } from "../../scripts/brand-guard.mjs"
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
-const PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
+// The `.github` commit that adds `extra-artifact` to the reusable plugin release (we-the-rebel-alliance/.github#9).
+const RELEASE_PIN = "d4ae29804df00b27eacbb1acc3490d5416725e0d"
 
 const OPENMONO = ["OpenMono-Regular.woff2", "OpenMono-Italic.woff2", "OpenMono-SemiBold.woff2", "OpenMono-Bold.woff2"]
 const INTER = ["InterVariable.woff2", "InterVariable-Italic.woff2"]
@@ -73,16 +74,27 @@ describe("the v0.0.0 wave", () => {
 
   test("the release workflow is the organisation's reusable one, with no hand-written release job", () => {
     const workflow = parse(read(".github/workflows/release.yml")) as {
-      readonly jobs?: Record<string, { readonly uses?: string; readonly steps?: readonly unknown[]; readonly permissions?: Record<string, string> }>
+      readonly jobs?: Record<
+        string,
+        {
+          readonly uses?: string
+          readonly with?: Record<string, unknown>
+          readonly steps?: readonly { readonly run?: string }[]
+          readonly permissions?: Record<string, string>
+        }
+      >
     }
     const release = workflow.jobs?.release
-    expect(release?.uses).toBe(`we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${PIN}`)
+    expect(release?.uses).toBe(`we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${RELEASE_PIN}`)
     expect(release?.steps).toBeUndefined()
     expect(release?.permissions).toMatchObject({ contents: "write" })
-    // The reusable writes SHA256SUMS over the tarball and conformance.json; `attach` adds the native files and must
-    // rewrite the sums over all of them, because a host refuses a release with a file the sums do not name.
-    expect(JSON.stringify(workflow.jobs?.native)).not.toContain("sha256sum")
-    expect(JSON.stringify(workflow.jobs?.attach)).toContain("sha256sum")
+    // The native files are the reusable's `extra-artifact`, so its sums are written over every asset and the Release
+    // is created once. No job of ours uploads or rewrites an asset afterwards; `verify` only reads it back.
+    expect(release?.with).toMatchObject({ "extra-artifact": "native-files" })
+    const runs = (job: { readonly steps?: readonly { readonly run?: string }[] } | undefined) =>
+      (job?.steps ?? []).map((step) => step.run ?? "").join("\n")
+    expect(runs(workflow.jobs?.native)).not.toContain("sha256sum")
+    expect(runs(workflow.jobs?.verify)).toContain("sha256sum")
   })
 
   test("the package is private and names the released version", () => {

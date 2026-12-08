@@ -2,7 +2,8 @@
 
 Every job runs on the organisation's public self-hosted runner, `boxd-public`, and every action is pinned to a full
 commit. The reusable workflows come from `we-the-rebel-alliance/.github`, each pinned to the commit this repository
-reviewed (`9845d9676dc7424f09171cec82ebefa97e77b88a`).
+reviewed: `reusable-plugin-ci.yml` at `9845d9676dc7424f09171cec82ebefa97e77b88a`, and `reusable-plugin-release.yml` at
+`d4ae29804df00b27eacbb1acc3490d5416725e0d`, the commit that adds its `extra-artifact` input.
 
 ## The `ci` workflow
 
@@ -56,9 +57,11 @@ its self-hosted OpenMono and Inter faces, and no page asks a font host. The work
 ## The `release` workflow
 
 `.github/workflows/release.yml` runs on a `v*` tag. Its `release` job calls `reusable-plugin-release.yml` with
-`contents: write`; its `native` job builds and verifies the four platform files before any Release exists, and its
-`attach` job adds them to the Release. It sets the same `NODE_EXTRA_CA_CERTS`, so the native build's downloads and the
-actions in `native` and `attach` trust the runner's proxy certificate. See [release](release.md).
+`contents: write` and `extra-artifact: native-files`; its `native` job builds and verifies the four platform files
+before any Release exists and uploads them as that artifact, so the Release carries one sums over every asset, and its
+`verify` job downloads the published assets and checks them against `SHA256SUMS`. It sets the same
+`NODE_EXTRA_CA_CERTS`, so the native build's downloads trust the runner's proxy certificate; `verify`'s `gh` reads the
+system bundle. See [release](release.md).
 
 ## Locally
 

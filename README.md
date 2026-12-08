@@ -117,10 +117,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The lead cuts a tag with `npx plugin-kit release <version>` on a master commit that CI passed. The organisation's
 reusable release workflow creates the Release from the committed `dist/` with the package tarball, the conformance
-report and bare-name `SHA256SUMS`; this repository's `native` and `attach` jobs add the four `browse-<platform>.gz`
-files, `LICENSE.browse` and a tag-time `native.json` on
-[GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The steps are in
-[release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
+report, the four `browse-<platform>.gz` files, `LICENSE.browse` and a tag-time `native.json`, all named by one
+bare-name `SHA256SUMS`, on [GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The
+steps are in [release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
 
 ## Licence
 
