@@ -275,7 +275,9 @@ describe("the repository style", () => {
     const imported = new Map<string, Set<string>>()
     const note = (file: string, name: string) => imported.set(file, (imported.get(file) ?? new Set<string>()).add(name))
     for (const source of program.getSourceFiles()) {
-      if (!source.fileName.startsWith(join(ROOT, "src")) && !source.fileName.startsWith(join(ROOT, "test"))) continue
+      // Every file in the program may read a source export: `src/` and `test/` are TypeScript, and the build and the
+      // MCP wrapper are JavaScript the lint also reads. A name is used when any of them imports it.
+      if (!source.fileName.startsWith(ROOT) || source.fileName.includes("/node_modules/")) continue
       for (const statement of source.statements) {
         if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue
         const specifier = statement.moduleSpecifier
