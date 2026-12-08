@@ -14,7 +14,7 @@ import { buildReport } from "../../src/report-build.js"
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const fixture = JSON.parse(readFileSync(join(root, "fixtures", "conformance.json"), "utf8")) as { events: { status: unknown } }
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }
-const host = hostOf(manifest as Manifest, "2.4.1")
+const host = hostOf(manifest as Manifest, "2.4.5")
 
 const BINARY_PROBLEM =
   'BINARY_MISSING: This copy of the plugin has no release manifest, so it names no browse binary. Next step: Reinstall the plugin from a release, or set "path" to a browse binary.'
@@ -50,7 +50,7 @@ function ready(agents: readonly string[] = []): Report {
 const call = (unguardedAgents: () => Promise<UnguardedAgentsResult>) => ({ unguardedAgents }) as never
 
 describe("the status method", () => {
-  const handlers = (report: (agents: readonly string[], extra?: readonly string[]) => Promise<Report>) => createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.1", report })
+  const handlers = (report: (agents: readonly string[], extra?: readonly string[]) => Promise<Report>) => createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.5", report })
 
   test("answers the contract's shape, and the fixture is what it answered", async () => {
     const status = await handlers(async (agents, extra) => noBinary(agents, extra)).status.run({}, call(async () => ({ ok: true, agents: [] })))
@@ -60,7 +60,7 @@ describe("the status method", () => {
   test("is ready with no next step when nothing is wrong, and lists no accounts", async () => {
     const status = (await handlers(async (agents) => ready(agents)).status.run({}, call(async () => ({ ok: true, agents: [] })))) as Record<string, unknown>
     expect(status).toMatchObject({ name: "browse", version: pkg.version, state: "ready", accounts: [], unguardedAgents: [], nextStep: null })
-    expect(status.host).toEqual({ version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] })
+    expect(status.host).toEqual({ version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: ["2.4.5"] })
   })
 
   test("names the agents that lack the generated rules", async () => {
@@ -90,7 +90,7 @@ describe("the status method", () => {
 
 describe("the report method", () => {
   test("answers the diagnostic report, with the agents its own call read", async () => {
-    const handlers = createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.1", report: async (agents) => ready(agents) })
+    const handlers = createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.4.5", report: async (agents) => ready(agents) })
     const report = (await handlers.report.run({}, call(async () => ({ ok: true, agents: ["build"] })))) as Record<string, unknown>
     expect(report).toMatchObject({ version: pkg.version, state: "connected", mode: "real", unguardedAgents: ["build"] })
     expect(report.access).toEqual({ run: 26, ask: 0, off: 0 })

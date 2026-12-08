@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url"
 import { parse } from "yaml"
 
 const repo = fileURLToPath(new URL("../..", import.meta.url))
-const PIN = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 const REUSABLE = `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${PIN}`
 const read = (file: string) => readFileSync(join(repo, file), "utf8")
 const workflow = parse(read(".github/workflows/release.yml")) as {
@@ -117,10 +117,10 @@ describe("the release workflow", () => {
     const dir = mkdtempSync(join(tmpdir(), "final-release-"))
     const scratch = mkdtempSync(join(tmpdir(), "final-release-lists-"))
     try {
-      for (const name of ["plugin-0.0.6.tgz", "conformance.json", "browse-linux-x64-gnu.gz", "browse-darwin-arm64.gz", "LICENSE.browse", "native.json"]) {
+      for (const name of ["plugin-0.0.7.tgz", "conformance.json", "browse-linux-x64-gnu.gz", "browse-darwin-arm64.gz", "LICENSE.browse", "native.json"]) {
         writeFileSync(join(dir, name), `${name}\n`)
       }
-      writeFileSync(join(dir, "SHA256SUMS"), `${"0".repeat(64)}  plugin-0.0.6.tgz\n${"0".repeat(64)}  conformance.json\n`)
+      writeFileSync(join(dir, "SHA256SUMS"), `${"0".repeat(64)}  plugin-0.0.7.tgz\n${"0".repeat(64)}  conformance.json\n`)
       // The reusable's sums are stale for this fixture, so regeneration is what makes the release 1:1.
       const sums = execFileSync(
         "bash",
@@ -129,7 +129,7 @@ describe("the release workflow", () => {
       )
       const names = sums.trim().split("\n").map((row) => row.slice(66))
       expect(names).toEqual([...names].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)))
-      expect(names).toEqual(["LICENSE.browse", "browse-darwin-arm64.gz", "browse-linux-x64-gnu.gz", "conformance.json", "native.json", "plugin-0.0.6.tgz"])
+      expect(names).toEqual(["LICENSE.browse", "browse-darwin-arm64.gz", "browse-linux-x64-gnu.gz", "conformance.json", "native.json", "plugin-0.0.7.tgz"])
       for (const name of names) expect(name).not.toContain("/")
       // `sha256sum -c` passes on exactly those files, and the workflow's own two-way diff names all of them and only them.
       execFileSync("sha256sum", ["--check", "--quiet", "SHA256SUMS"], { cwd: dir })

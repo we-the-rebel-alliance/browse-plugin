@@ -2,7 +2,7 @@
 
 Every job runs on the organisation's public self-hosted runner, `boxd-public`, and every action is pinned to a full
 commit. The reusable workflows come from `we-the-rebel-alliance/.github`, each pinned to the commit this repository
-reviewed (`494b0603415be54b4028b4c33e4f64b1a3d98266`).
+reviewed (`9845d9676dc7424f09171cec82ebefa97e77b88a`).
 
 ## The `ci` workflow
 
@@ -14,7 +14,8 @@ jobs:
   docs check), the `docs` job (`mkdocs build --strict`), `actionlint`, the OpenCode install smoke test, and its own
   aggregate. A called workflow's checks report as `<caller> / <callee>`, so they appear as `plugin / check`,
   `plugin / docs`, `plugin / actionlint` and `plugin / install`.
-- `suite` installs Node 24 and Bun 1.4.4, restores the MCP wrapper's executable bit, fetches the pinned browse binary
+- `suite` installs Node 24, takes Bun from the runner (see below), restores the MCP wrapper's executable bit, fetches
+  the pinned browse binary
   with `npm run bin:ensure`, and runs the suites the reusable does not: `npm run test:pack`, `npm run test:skills` and
   `npm run test:parity`. They need Bun and the binary, which the reusable's code gate does not install.
 - `brand` runs `node scripts/brand-guard.mjs`, which reads the repository's own text and its paths and fails on a
@@ -29,19 +30,35 @@ jobs:
 The concurrency group is `ci-${{ github.workflow }}-${{ github.ref }}`, and a run on any ref but `master` cancels the
 one before it.
 
+The workflow sets `NODE_EXTRA_CA_CERTS` to `/etc/ssl/certs/ca-certificates.crt`, so `actions/setup-node`, `npm ci` and
+the download in `npm run bin:ensure` trust the certificate of the `boxd-public` runner's egress proxy. The called
+workflow sets its own.
+
+### Bun on the runner
+
+Every `boxd-public` runner brings Bun already, first on `JOB_PATH` at `/opt/bun/bin/bun`, at 1.4.5 or newer. The
+`suite` job uses that copy, because the setup action downloads the release through GitHub Actions' Node HTTP client,
+which refuses the runner's proxy certificate and stops with `self-signed certificate in certificate chain`.
+
+The job reads `bun --version` and compares it with the pin, 1.4.5. A runner with no `bun` on `PATH`, or with one older
+than the pin, gets the pin from `https://bun.sh/install` instead, and `GITHUB_PATH` carries it to the later steps. The
+last line prints the version in use, so the log names the Bun that ran the suites.
+
 ## The `docs` workflow
 
 `.github/workflows/docs.yml` builds the site with the pinned `docs/requirements.txt` and publishes it to GitHub Pages
 with `actions/configure-pages`, `actions/upload-pages-artifact` and `actions/deploy-pages`, each pinned to a full
 commit. The deploy job carries the condition itself, so the site is deployed only from a push to `master`; a manual run
 builds it and stops. The build job also proves the same two things the `docs` job in `ci.yml` does: the site carries
-its self-hosted OpenMono and Inter faces, and no page asks a font host.
+its self-hosted OpenMono and Inter faces, and no page asks a font host. The workflow sets `NODE_EXTRA_CA_CERTS` to
+`/etc/ssl/certs/ca-certificates.crt`, so the three Pages actions trust the runner's proxy certificate.
 
 ## The `release` workflow
 
 `.github/workflows/release.yml` runs on a `v*` tag. Its `release` job calls `reusable-plugin-release.yml` with
 `contents: write`; its `native` job builds and verifies the four platform files before any Release exists, and its
-`attach` job adds them to the Release. See [release](release.md).
+`attach` job adds them to the Release. It sets the same `NODE_EXTRA_CA_CERTS`, so the native build's downloads and the
+actions in `native` and `attach` trust the runner's proxy certificate. See [release](release.md).
 
 ## Locally
 

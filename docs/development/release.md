@@ -5,7 +5,7 @@ master commit that CI passed.
 
 ## The tag
 
-The tag names the package's version. A `v0.0.6` tag must match `"version": "0.0.6"` in `package.json`, and the tag must
+The tag names the package's version. A `v0.0.7` tag must match `"version": "0.0.7"` in `package.json`, and the tag must
 point at a commit on `master` whose `dist/` is current. The organisation's reusable release workflow checks the tag and
 the version before it publishes anything; the committed `dist/` is what CI checked on that commit.
 

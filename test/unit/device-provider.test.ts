@@ -26,7 +26,7 @@ function fakeContext(answer: Record<string, unknown> = { state: "answered", devi
   const requests: { kind: string; body: unknown }[] = []
   const tools: { id: string; name: string; options: { namespace: string }; execute?(input: unknown, call: unknown): Promise<unknown> }[] = []
   const ctx = {
-    app: { version: "2.4.1" },
+    app: { version: "2.4.5" },
     options: {},
     mcp: {
       transform: async (callback: (editor: unknown) => void) => {

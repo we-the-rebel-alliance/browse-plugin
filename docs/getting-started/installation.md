@@ -2,14 +2,14 @@
 
 ## Requirements
 
-- OpenCode `>=2.4.1 <2.5.0`, tested on `2.4.1`.
+- OpenCode `>=2.4.1 <2.5.0`, tested on `2.4.5`.
 - macOS arm64 or x64, or Linux x64 or arm64, for the pinned binary.
 - The browse extension, paired once, for real mode. Managed mode pairs its own copy.
 
 ## Install the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.7
 ```
 
 The binary is downloaded and verified on first use at `access: "all"` (the default), or with `/browse-install` at any

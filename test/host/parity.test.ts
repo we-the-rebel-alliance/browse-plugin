@@ -1,4 +1,4 @@
-// Parity with v0.0.5 where browse 0.1.5 still offers it, on the real OpenCode 2.4.1 host after load: the browser MCP
+// Parity with v0.0.5 where browse 0.1.5 still offers it, on the real OpenCode 2.4.5 host after load: the browser MCP
 // tool names the fixture records, both skills, all five commands, the status method (now status + report), the MCP
 // server, every agent's rules, and the local identity.
 //

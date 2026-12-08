@@ -32,9 +32,9 @@ OpenCode and reports its state. There are no accounts, no sources and no actions
 | `npm run bundle` | builds `dist/index.js` and `dist/tui.js` with esbuild; the committed `dist/` must match |
 | `npm run docs` | regenerates the generated doc sections from the manifest |
 | `npm run docs:check` | fails when a generated section does not match the manifest |
-| `npm run test:host` | the plugin's own host suite against `@opencode/sdk` 2.4.1; run `npm run check` or `npm run bin:ensure` first |
-| `npm run test:skills` | the skills on the real 2.4.1 host: every `skills/*/SKILL.md` registers, and a broken one is skipped and reported (part of `npm run check`) |
-| `npm run test:parity` | the browser tool names the fixture records, both skills, five commands, status/report, every agent's rules and the local identity, on the real 2.4.1 host (part of `npm run check`) |
+| `npm run test:host` | the plugin's own host suite against `@opencode/sdk` 2.4.5; run `npm run check` or `npm run bin:ensure` first |
+| `npm run test:skills` | the skills on the real 2.4.5 host: every `skills/*/SKILL.md` registers, and a broken one is skipped and reported (part of `npm run check`) |
+| `npm run test:parity` | the browser tool names the fixture records, both skills, five commands, status/report, every agent's rules and the local identity, on the real 2.4.5 host (part of `npm run check`) |
 | `npm run test:managed` | managed mode's download and pairing checks (network, slow) |
 | `npm run brand:guard` | reads the repository's own text and paths and fails on a platform product name; the `brand` CI job runs it |
 | `npm run drift` | compares the manifest's pass-through tools with the pinned fixture, captured with `OPENCODE_BROWSER_TOOLS=plain` |
@@ -54,7 +54,7 @@ src/commands.ts     the five slash commands
 src/tui.ts          the status view
 skills/             browse and browse-capture
 test/unit/          handlers, options, manifest, the provider's pure parts
-test/host/          the plugin in a real OpenCode 2.4.1 host
+test/host/          the plugin in a real OpenCode 2.4.5 host
 test/pack/          the packed tarball
 fixtures/           the recorded status answer and namespace line
 ```
@@ -80,7 +80,7 @@ fixtures/           the recorded status answer and namespace line
    rather than deprecate.
 9. **One endpoint string:** the relay port and the release assets are named once, in `src/provider/`; the pin is
    `manifest/browse.json`, written only by `scripts/pin.mjs`.
-10. **Public OpenCode API only** (`@opencode/plugin` 2.4.1); the kit's forbidden list is final.
+10. **Public OpenCode API only** (`@opencode/plugin` 2.4.5); the kit's forbidden list is final.
 
 ## Two transports
 

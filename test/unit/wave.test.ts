@@ -12,7 +12,7 @@ import { brandFindings } from "../../scripts/brand-guard.mjs"
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
-const PIN = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 
 const OPENMONO = ["OpenMono-Regular.woff2", "OpenMono-Italic.woff2", "OpenMono-SemiBold.woff2", "OpenMono-Bold.woff2"]
 const INTER = ["InterVariable.woff2", "InterVariable-Italic.woff2"]
@@ -87,10 +87,10 @@ describe("the v0.0.0 wave", () => {
 
   test("the package is private and names the released version", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string; private?: boolean; publishConfig?: unknown }
-    expect(pkg.version).toBe("0.0.6")
+    expect(pkg.version).toBe("0.0.7")
     expect(pkg.private).toBe(true)
     expect(pkg.publishConfig).toBeUndefined()
-    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.6 \(/m)
+    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.7 \(/m)
     const fixture = JSON.parse(read("fixtures/conformance.json")) as { events: { status: { version: string } } }
     expect(fixture.events.status.version).toBe(pkg.version)
   })

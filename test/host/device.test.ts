@@ -1,4 +1,4 @@
-// The device transport and Phase 2 computer bridge in a real OpenCode 2.4.1 host: a stand-in core plugin publishes
+// The device transport and Phase 2 computer bridge in a real OpenCode 2.4.5 host: a stand-in core plugin publishes
 // `chrome: true` and/or `computer: true` and answers core RPC requests, proving the safe remote tool allowlist, the
 // `ask-changes` default in device mode, computer screen control (`await-control` / `handoff`), and fail-closed
 // capture refusal on sensitive pages.
