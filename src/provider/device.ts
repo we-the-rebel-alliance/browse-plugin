@@ -86,24 +86,6 @@ export const DEVICE_ALLOWED_TOOLS: readonly string[] = [
 
 const DEVICE_ALLOWED_SET: ReadonlySet<string> = new Set(DEVICE_ALLOWED_TOOLS)
 
-/**
- * High-risk tools explicitly refused remotely in `device` mode (arbitrary script execution, laptop file reads,
- * raw network capture, settings changes, WebMCP, recording, PDF export, emulation and demonstration).
- * Enforcement is strictly allowlist-based (`DEVICE_ALLOWED_TOOLS`) so any unknown tool also fails closed.
- */
-export const DEVICE_REFUSED_TOOLS: readonly string[] = [
-  "execute",
-  "eval",
-  "upload",
-  "network",
-  "settings",
-  "webmcp",
-  "recording",
-  "pdf",
-  "emulate",
-  "demonstrate",
-]
-
 /** True only when `name` is on the safe remote tool allowlist for `device` mode. */
 export function isDeviceToolAllowed(name: string): boolean {
   return DEVICE_ALLOWED_SET.has(name)

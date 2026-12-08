@@ -60,8 +60,6 @@ export interface ReportFacts {
   readonly level: AccessLevel
   readonly binary: BinaryFacts
   readonly binaryProblem?: string
-  /** Option or host validation failed, or the plugin could not start: the model is report-only. */
-  readonly fatal?: string
   readonly probe?: { readonly version: string | null; readonly tested: boolean } | null
   readonly relay?: RelayFacts
   readonly extension?: ExtensionFacts
@@ -71,7 +69,6 @@ export interface ReportFacts {
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
   readonly tools?: readonly string[]
-  readonly settling?: boolean
   readonly unguardedAgents: readonly string[]
   readonly problems?: readonly string[]
   readonly updates?: { readonly autoUpdate: string | null; readonly available: string | null }

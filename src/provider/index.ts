@@ -37,8 +37,6 @@ export interface BrowseProvider {
   readonly managed: ManagedBrowser | undefined
   /** The host declared that a desktop lends the person's Chrome: no local relay or managed browser is used. */
   readonly deviceMode: boolean
-  /** The host declared Phase 2 computer screen control (`metal.capabilities.computer === true`). */
-  readonly computerMode: boolean
   /** The device transport's tools, when the capability was declared and they registered. */
   readonly device: DeviceTransport | undefined
   readonly recording: RecordingReadiness | undefined
@@ -46,8 +44,6 @@ export interface BrowseProvider {
   readonly report: (unguardedAgents: readonly string[], extraProblems?: readonly string[]) => Promise<Report>
   readonly live: (force?: boolean) => Promise<{ status?: BrowseStatus; reason?: string }>
   readonly problems: () => readonly string[]
-  /** Records a problem found after setup, such as a transform that failed; status reports it. */
-  readonly note: (problem: string | undefined) => void
   readonly dispose: () => Promise<void>
 }
 
@@ -64,7 +60,6 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   const computerMode = computerDeclared()
   const level = options?.access ?? (deviceMode ? "ask-changes" : "all")
   const problems = new Map<string, string>()
-  const late: string[] = []
   if (!parsed.ok) problems.set("options", parsed.problem)
   const report = (area: string) => (problem: string | undefined) => void (problem ? problems.set(area, problem) : problems.delete(area))
 
@@ -132,7 +127,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
         mode: "device",
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
         tools: listed,
-        problems: [...problems.values(), ...late, ...extraProblems],
+        problems: [...problems.values(), ...extraProblems],
         unguardedAgents,
       })
     }
@@ -142,13 +137,11 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       binary: undefined,
       managed: undefined,
       deviceMode,
-      computerMode,
       device,
       recording: undefined,
       report: reportOf,
       live: async () => ({}),
-      problems: () => [...problems.values(), ...late],
-      note: (problem) => void (problem !== undefined && late.push(problem)),
+      problems: () => [...problems.values()],
       dispose: async () => {
         await device?.dispose()
       },
@@ -208,7 +201,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   const live = cachedLive(binary?.path, 10_000)
 
   const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
-    const all = [...problems.values(), ...late, ...extraProblems]
+    const all = [...problems.values(), ...extraProblems]
     const localMode: "real" | "managed" = options?.browser === "managed" ? "managed" : "real"
     if (binary === undefined) {
       return buildReport(manifest, {
@@ -244,13 +237,11 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     binary,
     managed,
     deviceMode: false,
-    computerMode,
     device: undefined,
     recording,
     report: reportOf,
     live: (force = false) => live(force),
-    problems: () => [...problems.values(), ...late],
-    note: (problem) => void (problem !== undefined && late.push(problem)),
+    problems: () => [...problems.values()],
     async dispose() {
       await computerGuard?.dispose()
       await managed?.stop()

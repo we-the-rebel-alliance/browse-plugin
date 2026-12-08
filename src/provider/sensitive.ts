@@ -155,9 +155,7 @@ export interface SensitiveTracker {
   hasUnsettledHandoff(tabKey: string): boolean
   /** The tabs with a recording this plugin saw start and has not seen end, oldest first. */
   activeRecordings(): readonly string[]
-  recordTabFields(tabKey: string, kinds: readonly SensitiveFieldKind[]): void
   sensitiveFieldsFor(tabKey: string): readonly SensitiveFieldKind[]
-  clearTab(tabKey: string): void
   observeToolResult(toolName: string, input: unknown, result: unknown): void
   /** A tool that threw: a recording's `stop`, `cancel` or `status` that finds none running ends the tracked one. */
   observeToolError(toolName: string, input: unknown, error: unknown): void
@@ -192,15 +190,8 @@ export function createSensitiveTracker(): SensitiveTracker {
     },
     hasUnsettledHandoff: (tabKey) => unsettled.has(tabKey),
     activeRecordings: () => [...recordings],
-    recordTabFields(tabKey, kinds) {
-      if (kinds.length === 0) tabs.delete(tabKey)
-      else tabs.set(tabKey, [...new Set(kinds)])
-    },
     sensitiveFieldsFor(tabKey) {
       return tabs.get(tabKey) ?? []
-    },
-    clearTab(tabKey) {
-      tabs.delete(tabKey)
     },
     observeToolResult(toolName, input, result) {
       const key = tabKeyOf(input)

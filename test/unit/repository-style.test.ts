@@ -260,23 +260,37 @@ describe("the repository style", () => {
   test("no module exports a name only its own file reads", () => {
     // Read the module graph, not the text: a comment that says "owned" is not a use, and a different file's own
     // `browseDataRoot` is not this module's. Every module's exports, in every folder `#59` sweeps, are paired with the
-    // names another file actually imports from it, so a dead export and an unread re-export are both found.
+    // files that import them, and a test-only import does not make production code live: a `src/` export has to be
+    // read by `src/`, `scripts/` or `bin/`, or read inside its own file, or it is dead however many tests touch it.
     const roots = [...walkTs("src"), ...walkTs("test"), ...walkShellScripts()]
     const configFile = ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile)
     const options = ts.parseJsonConfigFileContent(configFile.config, ts.sys, ROOT).options
-    const program = ts.createProgram(
-      roots.map((path) => join(ROOT, path)),
-      options,
-      ts.createCompilerHost(options),
-    )
+    const service = ts.createLanguageService({
+      getScriptFileNames: () => roots.map((path) => join(ROOT, path)),
+      getScriptVersion: () => "0",
+      getScriptSnapshot: (file) => (ts.sys.fileExists(file) ? ts.ScriptSnapshot.fromString(ts.sys.readFile(file) ?? "") : undefined),
+      getCurrentDirectory: () => ROOT,
+      getCompilationSettings: () => options,
+      getDefaultLibFileName: (settings) => ts.getDefaultLibFilePath(settings),
+      fileExists: ts.sys.fileExists,
+      readFile: ts.sys.readFile,
+      readDirectory: ts.sys.readDirectory,
+      directoryExists: ts.sys.directoryExists,
+      getDirectories: ts.sys.getDirectories,
+    })
+    const compiled = service.getProgram()
+    expect(compiled, "the test compiler resolves every source, test and script").toBeDefined()
+    const program = compiled!
     const checker = program.getTypeChecker()
 
-    /** The names other files import from each module, by the module's own absolute file name. */
-    const imported = new Map<string, Set<string>>()
-    const note = (file: string, name: string) => imported.set(file, (imported.get(file) ?? new Set<string>()).add(name))
+    /** The names each module's importing files take from it, by the module's own absolute file name. */
+    const imported = new Map<string, Map<string, Set<string>>>()
+    const note = (file: string, name: string, by: string) => {
+      const readers = imported.get(file) ?? new Map<string, Set<string>>()
+      readers.set(by, (readers.get(by) ?? new Set<string>()).add(name))
+      imported.set(file, readers)
+    }
     for (const source of program.getSourceFiles()) {
-      // Every file in the program may read an export: `src/`, `test/` and `scripts/` are all in it. A name is used when
-      // any of them imports it.
       if (!source.fileName.startsWith(ROOT) || source.fileName.includes("/node_modules/")) continue
       for (const statement of source.statements) {
         if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue
@@ -286,30 +300,55 @@ describe("the repository style", () => {
         if (resolved === undefined) continue
         if (ts.isImportDeclaration(statement) && statement.importClause !== undefined) {
           // A default import reads the module's `default`, and a namespace import reads every export.
-          if (statement.importClause.name !== undefined) note(resolved.resolvedFileName, "default")
+          if (statement.importClause.name !== undefined) note(resolved.resolvedFileName, "default", source.fileName)
           const bindings = statement.importClause.namedBindings
-          if (bindings !== undefined && ts.isNamedImports(bindings)) for (const element of bindings.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text)
-          if (bindings !== undefined && ts.isNamespaceImport(bindings)) note(resolved.resolvedFileName, "*")
+          if (bindings !== undefined && ts.isNamedImports(bindings)) for (const element of bindings.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text, source.fileName)
+          if (bindings !== undefined && ts.isNamespaceImport(bindings)) note(resolved.resolvedFileName, "*", source.fileName)
         }
         if (ts.isExportDeclaration(statement) && statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
-          for (const element of statement.exportClause.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text)
+          for (const element of statement.exportClause.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text, source.fileName)
         }
       }
     }
 
+    /** True when the name is read inside the file that declares it, past its own declaration. */
+    const readAtHome = (source: ts.SourceFile, exported: ts.Symbol): boolean => {
+      for (const declaration of exported.declarations ?? []) {
+        const name = "name" in declaration ? (declaration.name as ts.Node | undefined) : undefined
+        if (name === undefined) continue
+        const groups = service.findReferences(source.fileName, name.getStart(source)) ?? []
+        for (const group of groups) {
+          for (const reference of group.references) {
+            const own = reference.fileName === source.fileName && reference.textSpan.start === name.getStart(source) && reference.textSpan.length === name.getWidth(source)
+            if (reference.fileName === source.fileName && !own) return true
+          }
+        }
+      }
+      return false
+    }
+
+    const PRODUCTION = /^(?:src|scripts|bin)\//
     const orphans: string[] = []
     for (const source of program.getSourceFiles()) {
       const where = relative(source.fileName)
       if (!/^(?:src|test|scripts)\//.test(where)) continue
       const moduleSymbol = checker.getSymbolAtLocation(source)
       if (moduleSymbol === undefined) continue
-      const read = imported.get(source.fileName) ?? new Set<string>()
+      const readers = imported.get(source.fileName) ?? new Map<string, Set<string>>()
+      const names = new Set([...readers.values()].flatMap((set) => [...set]))
       for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-        if (read.has(exported.getName()) || read.has("*")) continue
-        // A tool entry point is loaded by the host from `package.json` `exports`, so its `default` is read there and
-        // nowhere else. Everything else a module exports has to be read by a file that imports it.
-        if (ENTRY_POINTS.has(where) && exported.getName() === "default") continue
-        orphans.push(`${where}: ${exported.getName()}`)
+        const name = exported.getName()
+        // A tool entry point is loaded by the host from `package.json` `exports`, so its `default` is read there.
+        if (ENTRY_POINTS.has(where) && name === "default") continue
+        if (names.has(name) || names.has("*")) {
+          // A name read by production code is live. A name read only by `test/` is live only when its own module reads
+          // it too, which is what makes it a production symbol a test may observe rather than dead code a test props up.
+          const byProduction = [...readers].some(([by, set]) => PRODUCTION.test(relative(by)) && (set.has(name) || set.has("*")))
+          if (byProduction || where.startsWith("test/") || where.startsWith("scripts/") || readAtHome(source, exported)) continue
+          orphans.push(`${where}: ${name} (imported only by tests)`)
+          continue
+        }
+        orphans.push(`${where}: ${name}`)
       }
     }
     expect(orphans).toEqual([])

@@ -3,9 +3,16 @@
 // `ask-changes` default in device mode, computer screen control (`await-control` / `handoff`), and fail-closed
 // capture refusal on sensitive pages.
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { CORE_RPC_ID, DEVICE_ALLOWED_TOOLS, DEVICE_REFUSED_TOOLS } from "../../src/provider/device.js"
+import { CORE_RPC_ID, DEVICE_ALLOWED_TOOLS } from "../../src/provider/device.js"
 import { answeredBy } from "./fake-core.js"
 import { attempt, cleanup, effect, session, startHost, until } from "./harness.js"
+
+/**
+ * The high-risk tools device mode refuses remotely: arbitrary script execution, laptop file reads, raw network capture,
+ * settings changes, WebMCP, recording, PDF export, emulation and demonstration. The plugin enforces a strict allowlist,
+ * so this list names the tools a reader expects to be absent, and an unknown tool fails closed the same way.
+ */
+const REFUSED = ["execute", "eval", "upload", "network", "settings", "webmcp", "recording", "pdf", "emulate", "demonstrate"]
 
 // Each test starts a real host; a busy machine needs more than Bun's default 5 s.
 setDefaultTimeout(120_000)
@@ -29,7 +36,7 @@ describe("a host that declares chrome", () => {
       for (const tool of DEVICE_ALLOWED_TOOLS) {
         expect({ tool, found: names.includes(`browse_${tool}`) }).toEqual({ tool, found: true })
       }
-      for (const refused of DEVICE_REFUSED_TOOLS) {
+      for (const refused of REFUSED) {
         expect({ refused, found: names.includes(`browse_${refused}`) }).toEqual({ refused, found: false })
       }
       // 13 safe remote tools + browse_status + browse_report.
