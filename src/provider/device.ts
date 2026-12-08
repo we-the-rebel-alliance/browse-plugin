@@ -40,7 +40,7 @@ export const CHROME_REQUEST_KIND = "device.chrome"
 export const SEAL_SYMBOL = Symbol.for("metal.engine-seal")
 
 /** What the seal answers: whether a core plugin's answer carries the seal it set for that request. */
-export interface EngineSeal {
+interface EngineSeal {
   answerMatches(requestId: string, answer: unknown, seal: unknown): unknown
 }
 
@@ -140,7 +140,7 @@ function assertNoLocalPath(name: string, input: Readonly<Record<string, unknown>
 }
 
 /** One browser tool as the pinned server lists it: the name, the description and the input schema it takes. */
-export interface BrowseToolDefinition {
+interface BrowseToolDefinition {
   readonly name: string
   readonly description: string
   readonly inputSchema: Readonly<Record<string, unknown>>
@@ -156,7 +156,7 @@ export const browseToolDefinitions = definitions as readonly BrowseToolDefinitio
  * The body the host answers: one tool call, by the tool's name and its input. The host knows the agent and finds the
  * device that lends it Chrome, so the body names neither, and it carries nothing of the conversation.
  */
-export interface ChromeBody {
+interface ChromeBody {
   readonly tool: string
   readonly input: Readonly<Record<string, unknown>>
 }
@@ -194,7 +194,7 @@ const CORE_RPC = {
 } as const
 
 /** One request to the host's core plugin, whatever its kind. */
-export interface CoreRpcRequest {
+interface CoreRpcRequest {
   readonly id: string
   readonly kind: string
   readonly body: object
@@ -281,7 +281,7 @@ interface ToolEditor {
   add(tool: ToolRegistration): void
 }
 
-export interface ToolCall {
+interface ToolCall {
   readonly sessionID: string
   readonly agent: string
   readonly messageID: string
@@ -289,7 +289,7 @@ export interface ToolCall {
   readonly signal: AbortSignal
 }
 
-export interface DeviceRegisterOptions {
+interface DeviceRegisterOptions {
   readonly tracker?: SensitiveTracker
   /** Optional wrapper around each remote tool execution (for Phase 2 computer control coordination). */
   readonly guard?: (input: {

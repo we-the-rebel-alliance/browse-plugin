@@ -14,7 +14,7 @@ import { browseError } from "../constants.js"
 import { cacheRoot } from "./paths.js"
 
 /** The platform keys the pin uses, and the CfT platform each is. */
-export type ManagedPlatform = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
+type ManagedPlatform = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 
 export function managedPlatform(platform: string = process.platform, arch: string = process.arch): ManagedPlatform | undefined {
   if (platform === "darwin" && arch === "arm64") return "darwin-arm64"

@@ -39,7 +39,7 @@ export type ServerSource =
  * True when the entry is a browse MCP server this plugin can own: our wrapper, a browse binary, or the vendor's
  * unpacked/global npm entry. Of the person's entry only the type and the command are read, never its environment.
  */
-export function owned(command: unknown): boolean {
+function owned(command: unknown): boolean {
   if (!Array.isArray(command) || command.length < 2) return false
   const parts = command.filter((part): part is string => typeof part === "string")
   if (parts.length !== command.length || parts.at(-1) !== "mcp") return false

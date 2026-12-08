@@ -24,7 +24,7 @@ Matroska directly at device resolution and needs nothing; `.webm` (VP8) and `.mp
 **ffmpeg on PATH** when the recording stops. If ffmpeg is missing, `/browse-status` says so: ask the person to install
 it or record to `.mkv`. Do not start a transcoded recording you know will fail.
 
-Then `action: "stop"` finalizes it and returns the path, its bytes, its duration and its frame count; `action:
+Then `action: "stop"` finalises it and returns the path, its bytes, its duration and its frame count; `action:
 "cancel"` discards it. One recording per tab, and it stops itself after `maxDurationMs` or when the tab closes.
 
 Recording shows only the page. A handoff during a recording shows a system notification instead of the card. Inspect

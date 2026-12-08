@@ -37,7 +37,7 @@ function processCommand(pid: number): Promise<string | undefined> {
   })
 }
 
-export type RelayOwnership =
+type RelayOwnership =
   | { readonly ours: true }
   | { readonly ours: false; readonly reason: string }
 

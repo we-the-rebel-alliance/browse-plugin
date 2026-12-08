@@ -20,7 +20,7 @@ export const extensionDir = () => join(managedRoot(), "extension")
 export const statePath = () => join(managedRoot(), "browser.json")
 
 /** browse's own data root, where the relay token and pairing codes live. */
-export const browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join(xdg("XDG_DATA_HOME", [".local", "share"]), "browse")
+const browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join(xdg("XDG_DATA_HOME", [".local", "share"]), "browse")
 export const relayTokenPath = () => join(browseDataRoot(), "relay-token")
 
 /** The relay's port: browse's default 19988, or `OPENCODE_BROWSER_PORT`. */

@@ -20755,35 +20755,6 @@ function recordingNextStep(recording) {
   return "Install ffmpeg to record agent-opened tabs (`brew install ffmpeg` on macOS, or your package manager's ffmpeg), or click the browse toolbar button on a tab and record that.";
 }
 
-// src/redact.ts
-var SECRETS = [
-  [/\b(bearer|basic|token)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
-  [/\b([\w-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|signature|credential)["']?\s*[:=]\s*)["']?[^\s"'&,;]+["']?/gi, "$1[redacted]"],
-  [/\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, "[redacted]"],
-  [/\b(?:tvly|sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abposr]|lin_api|lin_oauth)[-_][\w-]{8,}/gi, "[redacted]"],
-  [/[\w+=-]{40,}/g, "[redacted]"]
-];
-var REASON_LIMIT = 160;
-var CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g;
-var BIDI = /[‎‏‪-‮⁦-⁩]/g;
-var withoutUrlSecrets = (text5) => text5.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url2) => url2.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1").replace(/[?#].*$/s, ""));
-var oneLine = (text5) => text5.replace(BIDI, "").replace(CONTROLS, " ").replace(/\s+/g, " ").trim();
-function cut(text5, limit) {
-  const characters = Array.from(text5);
-  return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}\u2026` : text5;
-}
-function shortReason(text5) {
-  const reason = oneLine(SECRETS.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), withoutUrlSecrets(text5))).replace(/[.\s]+$/, "");
-  if (reason === "") return void 0;
-  return cut(reason, REASON_LIMIT);
-}
-var said = (error2) => {
-  if (error2 instanceof Error) return error2.message;
-  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
-  return typeof message === "string" ? message : String(error2);
-};
-var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
-
 // src/report.ts
 var strings = { type: "array", items: { type: "string" } };
 var count = { type: "integer", minimum: 0 };
@@ -20956,6 +20927,35 @@ var REPORT_SCHEMA = {
     nextStep: { type: "string" }
   }
 };
+
+// src/redact.ts
+var SECRETS = [
+  [/\b(bearer|basic|token)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
+  [/\b([\w-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|signature|credential)["']?\s*[:=]\s*)["']?[^\s"'&,;]+["']?/gi, "$1[redacted]"],
+  [/\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, "[redacted]"],
+  [/\b(?:tvly|sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abposr]|lin_api|lin_oauth)[-_][\w-]{8,}/gi, "[redacted]"],
+  [/[\w+=-]{40,}/g, "[redacted]"]
+];
+var REASON_LIMIT = 160;
+var CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g;
+var BIDI = /[‎‏‪-‮⁦-⁩]/g;
+var withoutUrlSecrets = (text5) => text5.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url2) => url2.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1").replace(/[?#].*$/s, ""));
+var oneLine = (text5) => text5.replace(BIDI, "").replace(CONTROLS, " ").replace(/\s+/g, " ").trim();
+function cut(text5, limit) {
+  const characters = Array.from(text5);
+  return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}\u2026` : text5;
+}
+function shortReason(text5) {
+  const reason = oneLine(SECRETS.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), withoutUrlSecrets(text5))).replace(/[.\s]+$/, "");
+  if (reason === "") return void 0;
+  return cut(reason, REASON_LIMIT);
+}
+var said = (error2) => {
+  if (error2 instanceof Error) return error2.message;
+  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
+  return typeof message === "string" ? message : String(error2);
+};
+var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
 
 // src/version.ts
 var VERSION = "0.0.7";

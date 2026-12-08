@@ -28,7 +28,7 @@ A `v*` tag publishes one GitHub Release, with these files:
 |---|---|---|
 | `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.4.3 |
 | `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.4.3 |
-| `SHA256SUMS` | the tarball's and the report's SHA-256 | `sha256sum` format |
+| `SHA256SUMS` | every asset the Release carries, each by bare name: the tarball, the report, the four native files, `LICENSE.browse` and `native.json` | `sha256sum` format |
 | `browse-darwin-arm64.gz`, `browse-darwin-x64.gz`, `browse-linux-arm64-gnu.gz`, `browse-linux-x64-gnu.gz` | the gzipped browse executable for each target, built from the pin and attested | `native.json` schema 1, browse 0.3.1 |
 | `LICENSE.browse` | the browse executable's licence | the vendor's MIT text |
 | `native.json` | the tag's native inventory: each module's file, URL, size and SHA-256, and its executable's size and SHA-256 | schema 1 |

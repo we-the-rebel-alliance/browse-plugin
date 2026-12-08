@@ -9,7 +9,7 @@ export const PINNED_VERSION = "0.3.1"
  * `INPUT_INVALID`, `PERMISSION_DENIED`, `UNAVAILABLE`) come from the contract; the codes here are browse's additions,
  * and the README's table names each one.
  */
-export type PluginCode =
+type PluginCode =
   | "SERVER_NOT_REGISTERED"
   | "SERVER_LEGACY"
   | "BINARY_MISSING"

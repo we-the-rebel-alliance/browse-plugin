@@ -34,7 +34,7 @@ function reportOf(result: { readonly status: Report } | { readonly error: unknow
 }
 
 /** The members of the TUI context the view uses. */
-export interface ViewContext {
+interface ViewContext {
   readonly location: Context["location"]
   readonly client: Pick<Context["client"], "rpc">
   readonly data: Pick<Context["data"], "on">

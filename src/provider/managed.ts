@@ -14,7 +14,7 @@ import { clearPairingCode, prepareExtension, readExtensionPin, writePairingCode,
 import { relayVersion, stopManagedRelay } from "./relay.js"
 import { extensionDir, managedRoot, profileDir, relayPort, relayTokenPath, statePath } from "./paths.js"
 
-export type ManagedState = "stopped" | "starting" | "running" | "not_installed" | "failed"
+type ManagedState = "stopped" | "starting" | "running" | "not_installed" | "failed"
 
 export interface ManagedStatus {
   readonly mode: "managed"
@@ -28,7 +28,7 @@ export interface ManagedStatus {
   readonly lastError: string | null
 }
 
-export interface ManagedOptions {
+interface ManagedOptions {
   readonly chromiumPath?: string
   readonly headless: boolean
   /** Where manifest/chromium.json and managed-extension/ live: the package root. */

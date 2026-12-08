@@ -5,7 +5,7 @@
 import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
 import { redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
 
-export interface UnguardedResult {
+interface UnguardedResult {
   readonly result: UnguardedAgentsResult
   readonly agents: readonly string[]
   readonly problem?: string

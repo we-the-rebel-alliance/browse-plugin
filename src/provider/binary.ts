@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url"
 import { browseError, PINNED_VERSION } from "../constants.js"
 import { cachedNative, cachePath, installNative, NativeError, readNativeManifest, type NativeManifest } from "./native.js"
 
-export type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
+type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 
 /** The release module that carries the browse binary, and the command that downloads it on request. */
 const NATIVE_MODULE = "browse"
@@ -28,7 +28,7 @@ export function platformKey(platform: string = process.platform, arch: string = 
 const platformLabel = (platform: string = process.platform, arch: string = process.arch) => `${platform}-${arch}`
 
 /** What the pin records about the binary a platform ships: the upstream version, licence and binary digest. */
-export interface BinaryManifest {
+interface BinaryManifest {
   readonly version: string
   readonly sha256: string
   readonly bytes: number
@@ -45,7 +45,7 @@ interface PinFile {
   readonly targets: Readonly<Partial<Record<PlatformKey, { readonly target: string; readonly sha256: string; readonly bytes: number }>>>
 }
 
-export type Source = "package" | "option" | "environment"
+type Source = "package" | "option" | "environment"
 
 export interface BinaryInfo {
   readonly path: string
@@ -62,7 +62,7 @@ export interface BinaryInfo {
   readonly pinnedSha256?: string
 }
 
-export interface ResolveInput {
+interface ResolveInput {
   readonly optionPath?: string
   readonly verify?: boolean
   readonly env?: Readonly<Record<string, string | undefined>>
@@ -254,7 +254,7 @@ export function probeVersion(bin: string, timeoutMs = 5_000): Promise<Probe> {
   })
 }
 
-export interface RunResult {
+interface RunResult {
   readonly code: number | null
   readonly stdout: string
   readonly stderr: string

@@ -12,7 +12,7 @@ import { Skill, type Plugin } from "@opencode/plugin"
 import { parse as parseYaml } from "yaml"
 
 /** One checked skill, ready to register. */
-export interface SkillFile {
+interface SkillFile {
   /** The skill id: the directory name, and the frontmatter name. */
   readonly id: string
   readonly name: string

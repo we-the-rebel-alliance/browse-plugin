@@ -12,8 +12,6 @@ import { shortReason } from "./redact.js"
 import type { ServerSource } from "./provider/server.js"
 import { VERSION } from "./version.js"
 
-export type { AccessLevel } from "./report.js"
-
 const NOTHING_TO_DO = "Nothing to do."
 const LISTED_UNKNOWN = 20
 const SAFE_NAME = /^[a-z][a-z0-9_]{0,63}$/
@@ -171,14 +169,14 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
 }
 
 /** The host APIs the live report reads. All are public: `ctx.mcp`, `ctx.agent` and `ctx.tool`. */
-export interface ReportContext {
+interface ReportContext {
   readonly mcp: Pick<Plugin.Context["mcp"], "list">
   readonly tool: Pick<Plugin.Context["tool"], "list">
 }
 
 /** How long after a status change no tools still means "listing". */
 const LISTING_MS = 15_000
-export interface ListingState {
+interface ListingState {
   readonly changedAt: () => number
 }
 

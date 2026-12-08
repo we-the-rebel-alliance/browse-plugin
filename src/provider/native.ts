@@ -10,7 +10,7 @@ import { chmod, mkdir, open, readFile, rename, rm, stat } from "node:fs/promises
 import { dirname, join } from "node:path"
 import { createGunzip } from "node:zlib"
 
-export type NativeCode =
+type NativeCode =
   | "NATIVE_MANIFEST_MISSING"
   | "NATIVE_MANIFEST_INVALID"
   | "NATIVE_UNSUPPORTED_PLATFORM"
@@ -35,13 +35,13 @@ export class NativeError extends Error {
   }
 }
 
-export interface NativeExecutable {
+interface NativeExecutable {
   readonly name: string
   readonly bytes: number
   readonly sha256: string
 }
 
-export interface NativeAsset {
+interface NativeAsset {
   readonly name: string
   readonly url: string
   readonly bytes: number
@@ -58,7 +58,7 @@ export interface NativeManifest {
   readonly modules: Readonly<Record<string, Readonly<Record<string, NativeAsset>>>>
 }
 
-export interface NativeOptions {
+interface NativeOptions {
   readonly manifest: NativeManifest
   /** The module's name in the manifest, for example `gws` or `aurum`. */
   readonly module: string

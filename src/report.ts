@@ -5,9 +5,6 @@ import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { SERVER_NAME } from "./constants.js"
 import type { ManagedStatus } from "./provider/managed.js"
 import { formatRecording, type RecordingReadiness } from "./provider/recording.js"
-import { shortReason } from "./redact.js"
-
-export { shortReason }
 
 const strings = { type: "array", items: { type: "string" } }
 const count = { type: "integer", minimum: 0 }
@@ -31,8 +28,6 @@ export function hostOf(manifest: Manifest, version: string): HostCheck {
 
 export type State = "connected" | "connecting" | "failed" | "disabled" | "not_configured" | "conflict" | "host_untested"
 
-export type { ServerSource } from "./provider/server.js"
-
 export interface BinaryFacts {
   readonly path: string | null
   readonly version: string | null
@@ -43,13 +38,13 @@ export interface BinaryFacts {
   readonly supported: boolean
 }
 
-export interface RelayFacts {
+interface RelayFacts {
   readonly running: boolean
   readonly version: string | null
   readonly stale: boolean
 }
 
-export interface ExtensionFacts {
+interface ExtensionFacts {
   readonly connected: boolean
   readonly version: string | null
   readonly pairingState: string | null
