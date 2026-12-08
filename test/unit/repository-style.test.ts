@@ -262,7 +262,9 @@ describe("the repository style", () => {
     // `browseDataRoot` is not this module's. Every module's exports, in every folder `#59` sweeps, are paired with the
     // files that import them, and a test-only import does not make production code live: a `src/` export has to be
     // read by `src/`, `scripts/` or `bin/`, or read inside its own file, or it is dead however many tests touch it.
-    const roots = [...walkTs("src"), ...walkTs("test"), ...walkShellScripts()]
+    // Every module `test/` and `scripts/` hold, `.ts` and `.mjs`, is compiled, so an export in either is checked the
+    // same way.
+    const roots = [...walkTs("src"), ...walkTs("test"), ...walkTestScripts(), ...walkShellScripts()]
     const configFile = ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile)
     const options = ts.parseJsonConfigFileContent(configFile.config, ts.sys, ROOT).options
     const service = ts.createLanguageService({
@@ -342,9 +344,10 @@ describe("the repository style", () => {
         if (ENTRY_POINTS.has(where) && name === "default") continue
         if (names.has(name) || names.has("*")) {
           // A name read by production code is live. A name read only by `test/` is live only when its own module reads
-          // it too, which is what makes it a production symbol a test may observe rather than dead code a test props up.
+          // it too, which is what makes it a production symbol a test may observe rather than dead code a test props
+          // up. That holds for a script as much as for the source: `scripts/` is build tooling, not a test.
           const byProduction = [...readers].some(([by, set]) => PRODUCTION.test(relative(by)) && (set.has(name) || set.has("*")))
-          if (byProduction || where.startsWith("test/") || where.startsWith("scripts/") || readAtHome(source, exported)) continue
+          if (byProduction || where.startsWith("test/") || readAtHome(source, exported)) continue
           orphans.push(`${where}: ${name} (imported only by tests)`)
           continue
         }
@@ -387,6 +390,20 @@ function walkTs(folder: string, out: string[] = []): string[] {
     else if (entry.name.endsWith(".ts")) out.push(path)
   }
   return out
+}
+
+/** The JavaScript under `test/`: the modules the build and the fakes load by path, which no TypeScript import names. */
+function walkTestScripts(): string[] {
+  const found: string[] = []
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
+      const path = `${folder}/${entry.name}`
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith(".mjs")) found.push(path)
+    }
+  }
+  walk("test")
+  return found
 }
 
 /** The build's JavaScript: the wrapper the release ships and every script, which the lint reads as it reads the source. */

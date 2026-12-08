@@ -20304,7 +20304,7 @@ function fail(code, what, options) {
 async function installNative(options) {
   const entry = entryFor(options);
   const target = cachePath(options);
-  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false };
+  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target };
   if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options);
   const dir = dirname2(target);
   try {
@@ -20321,7 +20321,7 @@ async function installNative(options) {
     await chmod(exe, 493);
     await rename(exe, target);
     options.log?.(`installed ${entry.name} (${entry.bytes} bytes) for ${options.module}`);
-    return { path: target, downloaded: true };
+    return { path: target };
   } finally {
     await rm(asset, { force: true });
     await rm(exe, { force: true });
@@ -20490,7 +20490,6 @@ async function resolveBinary(input = {}) {
     verified,
     platform: platformLabel(platform, arch),
     supported: key !== void 0,
-    pinned: version2 === PINNED_VERSION && source2 === "package",
     tested: version2 === PINNED_VERSION,
     ...pinnedSha256 === void 0 ? {} : { pinnedSha256 }
   });
@@ -21024,7 +21023,7 @@ function buildReport(manifest2, facts) {
 }
 var testedText = (manifest2) => manifest2.plugin.host.tested.length === 1 ? manifest2.plugin.host.tested[0] : `${manifest2.plugin.host.tested.slice(0, -1).join(", ")} or ${manifest2.plugin.host.tested.at(-1)}`;
 function nextStepOf(manifest2, status, extra) {
-  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID") || problem.startsWith("HOST_UNTESTED"));
+  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID"));
   if (fatal) return fatal.split(" Next step: ")[1] ?? "Fix the plugin options, then restart OpenCode.";
   if (status.state === "conflict") {
     const source2 = status.source;

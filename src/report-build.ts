@@ -103,7 +103,7 @@ const testedText = (manifest: Manifest) =>
   manifest.plugin.host.tested.length === 1 ? manifest.plugin.host.tested[0]! : `${manifest.plugin.host.tested.slice(0, -1).join(", ")} or ${manifest.plugin.host.tested.at(-1)}`
 
 function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra: { statusProblem?: string }): string {
-  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID") || problem.startsWith("HOST_UNTESTED"))
+  const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID"))
   if (fatal) return fatal.split(" Next step: ")[1] ?? "Fix the plugin options, then restart OpenCode."
   if (status.state === "conflict") {
     const source = status.source as Extract<ServerSource, { type: "conflict" }>

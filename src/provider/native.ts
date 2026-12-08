@@ -232,10 +232,10 @@ function fail(code: NativeCode, what: string, options: NativeOptions): never {
  * twice before anything runs: the asset's size and sha256 as it arrives, then the executable's size and sha256 after
  * it is decompressed. Only then is it renamed into the cache, so the final path never holds unverified bytes.
  */
-export async function installNative(options: NativeOptions): Promise<{ path: string; downloaded: boolean }> {
+export async function installNative(options: NativeOptions): Promise<{ path: string }> {
   const entry = entryFor(options)
   const target = cachePath(options)
-  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target, downloaded: false }
+  if (await verifiedFile(target, { bytes: entry.executable.bytes, sha256: entry.executable.sha256 })) return { path: target }
 
   if (options.signal?.aborted) fail("NATIVE_CANCELLED", `the download of ${entry.name} was cancelled before it started`, options)
   const dir = dirname(target)
@@ -253,7 +253,7 @@ export async function installNative(options: NativeOptions): Promise<{ path: str
     await chmod(exe, 0o755)
     await rename(exe, target)
     options.log?.(`installed ${entry.name} (${entry.bytes} bytes) for ${options.module}`)
-    return { path: target, downloaded: true }
+    return { path: target }
   } finally {
     await rm(asset, { force: true })
     await rm(exe, { force: true })

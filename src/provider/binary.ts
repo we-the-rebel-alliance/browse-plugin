@@ -54,8 +54,6 @@ export interface BinaryInfo {
   readonly verified: boolean
   readonly platform: string
   readonly supported: boolean
-  /** True only for the release this plugin pins and ships. */
-  readonly pinned: boolean
   /** True when the version is the pinned one (known for a packaged binary without running it). */
   readonly tested: boolean
   /** The SHA-256 the released binary is pinned to, when the binary is the packaged one; the wrapper re-checks it. */
@@ -191,7 +189,6 @@ export async function resolveBinary(input: ResolveInput = {}): Promise<BinaryInf
     verified,
     platform: platformLabel(platform, arch),
     supported: key !== undefined,
-    pinned: version === PINNED_VERSION && source === "package",
     tested: version === PINNED_VERSION,
     ...pinnedSha256 === undefined ? {} : { pinnedSha256 },
   })
