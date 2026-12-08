@@ -22,7 +22,7 @@ const CHANNEL = process.env.BROWSE_CHANNEL ?? "stable"
 const CFT_API = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
 
 /** CfT platform names, and the plugin platform keys they serve. */
-export const CFT_PLATFORMS = {
+const CFT_PLATFORMS = {
   "mac-arm64": "darwin-arm64",
   "mac-x64": "darwin-x64",
   linux64: "linux-x64-gnu",

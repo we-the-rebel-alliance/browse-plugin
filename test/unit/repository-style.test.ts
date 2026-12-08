@@ -257,10 +257,10 @@ describe("the repository style", () => {
     expect(contract).toEqual(readme)
   })
 
-  test("no source exports a name only its own file reads", () => {
+  test("no module exports a name only its own file reads", () => {
     // Read the module graph, not the text: a comment that says "owned" is not a use, and a different file's own
-    // `browseDataRoot` is not this module's. Every module's exports are paired with the names another file actually
-    // imports from it, so a dead export and an unread re-export are both found, however they are spelled.
+    // `browseDataRoot` is not this module's. Every module's exports, in every folder `#59` sweeps, are paired with the
+    // names another file actually imports from it, so a dead export and an unread re-export are both found.
     const roots = [...walkTs("src"), ...walkTs("test"), ...walkShellScripts()]
     const configFile = ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile)
     const options = ts.parseJsonConfigFileContent(configFile.config, ts.sys, ROOT).options
@@ -275,8 +275,8 @@ describe("the repository style", () => {
     const imported = new Map<string, Set<string>>()
     const note = (file: string, name: string) => imported.set(file, (imported.get(file) ?? new Set<string>()).add(name))
     for (const source of program.getSourceFiles()) {
-      // Every file in the program may read a source export: `src/` and `test/` are TypeScript, and the build and the
-      // MCP wrapper are JavaScript the lint also reads. A name is used when any of them imports it.
+      // Every file in the program may read an export: `src/`, `test/` and `scripts/` are all in it. A name is used when
+      // any of them imports it.
       if (!source.fileName.startsWith(ROOT) || source.fileName.includes("/node_modules/")) continue
       for (const statement of source.statements) {
         if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue
@@ -285,9 +285,10 @@ describe("the repository style", () => {
         const resolved = ts.resolveModuleName(specifier.text, source.fileName, options, ts.sys).resolvedModule
         if (resolved === undefined) continue
         if (ts.isImportDeclaration(statement) && statement.importClause !== undefined) {
+          // A default import reads the module's `default`, and a namespace import reads every export.
+          if (statement.importClause.name !== undefined) note(resolved.resolvedFileName, "default")
           const bindings = statement.importClause.namedBindings
           if (bindings !== undefined && ts.isNamedImports(bindings)) for (const element of bindings.elements) note(resolved.resolvedFileName, (element.propertyName ?? element.name).text)
-          // A namespace import reads every export, so it vouches for the whole module.
           if (bindings !== undefined && ts.isNamespaceImport(bindings)) note(resolved.resolvedFileName, "*")
         }
         if (ts.isExportDeclaration(statement) && statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
@@ -298,16 +299,17 @@ describe("the repository style", () => {
 
     const orphans: string[] = []
     for (const source of program.getSourceFiles()) {
-      if (!source.fileName.startsWith(join(ROOT, "src"))) continue
+      const where = relative(source.fileName)
+      if (!/^(?:src|test|scripts)\//.test(where)) continue
       const moduleSymbol = checker.getSymbolAtLocation(source)
       if (moduleSymbol === undefined) continue
       const read = imported.get(source.fileName) ?? new Set<string>()
       for (const exported of checker.getExportsOfModule(moduleSymbol)) {
         if (read.has(exported.getName()) || read.has("*")) continue
-        // A tool entry point is loaded by the host, not imported by a source; its default export and anything else a
-        // module declares for the host's own contract are read by `package.json` `exports` and the capabilities block.
-        if (ENTRY_POINTS.has(relative(source.fileName))) continue
-        orphans.push(`${relative(source.fileName)}: ${exported.getName()}`)
+        // A tool entry point is loaded by the host from `package.json` `exports`, so its `default` is read there and
+        // nowhere else. Everything else a module exports has to be read by a file that imports it.
+        if (ENTRY_POINTS.has(where) && exported.getName() === "default") continue
+        orphans.push(`${where}: ${exported.getName()}`)
       }
     }
     expect(orphans).toEqual([])
@@ -332,7 +334,7 @@ describe("the repository style", () => {
   })
 })
 
-/** The two modules the host loads by path rather than any source importing them. */
+/** The two modules the host loads by path rather than any file importing them. */
 const ENTRY_POINTS = new Set(["src/index.ts", "src/tui.ts"])
 
 /** A path as the repository states it, which is how a test names a file. */
@@ -348,7 +350,10 @@ function walkTs(folder: string, out: string[] = []): string[] {
   return out
 }
 
-/** The JavaScript the build ships as entry points: the TUI bundle's module is read as a test would read a tool. */
+/** The build's JavaScript: the wrapper the release ships and every script, which the lint reads as it reads the source. */
 function walkShellScripts(): string[] {
-  return ["bin/mcp.mjs", "scripts/build.mjs"].filter((path) => existsSync(join(ROOT, path)))
+  const scripts = readdirSync(join(ROOT, "scripts"), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"))
+    .map((entry) => `scripts/${entry.name}`)
+  return ["bin/mcp.mjs", ...scripts].filter((path) => existsSync(join(ROOT, path)))
 }

@@ -35,7 +35,7 @@ export interface FakeScenario {
   readonly calls?: Readonly<Record<string, string>>
 }
 
-export interface FakeBinary {
+interface FakeBinary {
   readonly path: string
   readonly dir: string
   /** Every call the fake saw, oldest first. */

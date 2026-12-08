@@ -30,4 +30,4 @@ action did something.
 ## Check readiness
 
 `/browse-status` and `/browse-doctor` report whether recording is ready. If `ffmpeg` is missing, install it on `PATH`
-and run the doctor again. An artifact is written where the `path` argument says; keep it out of the repository.
+and run the doctor again. An artefact is written where the `path` argument says; keep it out of the repository.

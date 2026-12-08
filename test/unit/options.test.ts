@@ -28,8 +28,8 @@ describe("the plugin's own options", () => {
     })
   })
 
-  test("has no scope: browse 0.1.5 has no sessions to pin", () => {
-    // The option named a browse session, and 0.1.5 removed them. A config that still carries one is a bad option,
+  test("has no scope: the pinned browse has no sessions to pin", () => {
+    // The option named a browse session, and the pinned browse has none. A config that still carries one is a bad option,
     // so it is reported rather than silently ignored.
     expect(parseOptions({ scope: { session: "task-1" } }).ok).toBe(false)
   })

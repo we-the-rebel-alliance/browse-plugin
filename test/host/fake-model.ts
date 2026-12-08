@@ -6,12 +6,12 @@ import type { AddressInfo } from "node:net"
 
 export const MODEL_ID = "browse-fake-model"
 
-export interface ScriptedCall {
+interface ScriptedCall {
   readonly tool: string
   readonly arguments: Record<string, unknown>
 }
 
-export interface FakeModel {
+interface FakeModel {
   readonly baseUrl: string
   /** The calls the model makes, one per turn, before it answers with text. */
   script: ScriptedCall[]
