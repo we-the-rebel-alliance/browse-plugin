@@ -1,7 +1,7 @@
 // The pinned browse binary: where it is, whether it is the one we ship, what version it answers, and the one CLI call
 // status needs. No installer for browse itself, no update, no pairing, no PATH lookup: a dependency named `browse` in a
 // project must never drive the user's browser. The only binary this plugin runs is the one its release pins (downloaded
-// on first use and checked, NATIVE-DESIGN.md), or a path the user set explicitly.
+// on first use and checked against manifest/native.json), or a path the user set explicitly.
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readFileSync, statSync } from "node:fs"

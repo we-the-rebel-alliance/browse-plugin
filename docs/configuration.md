@@ -45,7 +45,8 @@ Managed mode, headed, with a Chromium you built yourself:
 ## What the options do
 
 - **`access`** generates the default rules for every agent: `all` runs everything, `ask-changes` asks before a method
-  that is not a read (the default in `device` mode), and `read-only` turns those methods off. See the README's table.
+  that is not a read (the default in `device` mode), and `read-only` turns those methods off. The classes are in
+  [access and tabs](reference/access.md).
 - **`path`** runs a browse binary you name instead of the pinned release. It is reported unverified and untested; only
   the pinned release is checked against a digest.
 - **`browser`** chooses `"real"` (the person's browser, through the extension), `"managed"` (a separate Chromium the

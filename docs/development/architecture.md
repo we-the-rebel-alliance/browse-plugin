@@ -10,6 +10,9 @@ src/
   report-build.ts   the report's builder and the manifest's access counts (server half only)
   skills.ts         the two shipped skills: YAML frontmatter parsed, then registered through ctx.skill
   commands.ts       /browse-status, /browse-doctor, /browse-install, /browse-install-browser, /browse-stop-relay
+  constants.ts      the server name, the pinned browse version, the plugin's own error codes and their one shape
+  redact.ts         the one-line reason: token shapes and control characters removed, 160 characters at most
+  version.ts        the plugin's version, replaced by the bundler from package.json
   tui.ts            the status view
   handlers/
     index.ts        the handler table register takes: status and report

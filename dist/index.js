@@ -21223,7 +21223,7 @@ function registerInstallCommands(ctx, provider) {
   const install = ctx.command.transform(
     (editor) => editor.add({
       name: "browse-install",
-      description: "Download and verify the pinned browse binary (about 5-7 MB), then restart OpenCode",
+      description: "Download and verify the pinned browse binary (about 3-4 MB), then restart OpenCode",
       execute: async ({ sessionID }) => {
         let text5;
         const options = provider.options;

@@ -14,15 +14,13 @@ export interface RelayVersion {
   readonly shutdownProtocol?: number
 }
 
-type Version = RelayVersion
-
 const base = () => `http://127.0.0.1:${relayPort()}`
 
 /** The running relay's identity, or undefined when nothing answers on the port. */
 export async function relayVersion(timeoutMs = 2_000): Promise<RelayVersion | undefined> {
   try {
     const response = await fetch(`${base()}/version`, { signal: AbortSignal.timeout(timeoutMs) })
-    return response.ok ? ((await response.json()) as Version) : undefined
+    return response.ok ? ((await response.json()) as RelayVersion) : undefined
   } catch {
     return undefined
   }

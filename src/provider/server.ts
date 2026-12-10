@@ -18,7 +18,7 @@ export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...
  * The entry's environment. `AUTO_UPDATE=off` stops the relay from replacing the pinned file, and `TOOLS=plain` pins the
  * surface this plugin classifies: browse's plain browser tools, the ones an OpenCode agent composes, rather than the
  * `execute` tool it gives clients without Code Mode. Both are browse's own switches (`rust/crates/browse-relay/src/
- * surface.rs` and `update.rs`).
+ * surface.rs` and `rust/crates/browse/src/update.rs`).
  */
 export function serverEnvironment(): Record<string, string> {
   return {

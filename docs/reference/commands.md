@@ -7,7 +7,7 @@ browser.
 |---|---|
 | `/browse-status` | Shows the mode, binary, relay, extension, tools and the next step. |
 | `/browse-doctor` | Reads the binary, relay, extension and managed browser, and prints the one next step. |
-| `/browse-install` | Downloads and verifies the pinned browse binary (about 5 to 7 MB), then asks for a restart. |
+| `/browse-install` | Downloads and verifies the pinned browse binary (about 3 to 4 MB), then asks for a restart. |
 | `/browse-install-browser` | Downloads and verifies Chrome for Testing for managed mode (about 195 to 210 MB), then starts it. |
 | `/browse-stop-relay` | Stops the relay this plugin's binary started, if it is running. |
 
