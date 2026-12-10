@@ -7,7 +7,7 @@ reviewed: `reusable-plugin-ci.yml` at `9845d9676dc7424f09171cec82ebefa97e77b88a`
 
 ## The `ci` workflow
 
-`.github/workflows/ci.yml` runs on a pull request, on a push to `master`, in a merge queue and by hand. It has five
+`.github/workflows/ci.yml` runs on a pull request, on a push to `master`, in a merge queue. It has five
 jobs:
 
 - `plugin` calls `reusable-plugin-ci.yml` with `runner: boxd-public` and `install: true`. The called workflow runs the

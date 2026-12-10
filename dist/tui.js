@@ -288,7 +288,7 @@ function setupView(context) {
       {
         id: "browse.status",
         title: "Browse: Status",
-        description: "Sign-in, account, tools and the next step for Browse",
+        description: "The mode, binary, relay, extension, tools and the next step for Browse",
         group: "Browse",
         palette: true,
         slash: { name: "browse" },

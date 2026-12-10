@@ -60,13 +60,13 @@ export interface NativeManifest {
 
 interface NativeOptions {
   readonly manifest: NativeManifest
-  /** The module's name in the manifest, for example `gws` or `aurum`. */
+  /** The module's name in the manifest, for example `browse`. */
   readonly module: string
   /** The platform key in the manifest, for example `darwin-arm64` or `linux-x64-gnu`. */
   readonly key: string
   /** The plugin's cache folder. The executable goes in `<cacheRoot>/native/<tag>/<module>/<key>/`. */
   readonly cacheRoot: string
-  /** The command a person runs to download it, named in the next step, for example `/gws-install`. */
+  /** The command a person runs to download it, named in the next step, for example `/browse-install`. */
   readonly installCommand: string
   readonly signal?: AbortSignal
   /** The network seam. Tests pass a fake; the default is the global fetch. */

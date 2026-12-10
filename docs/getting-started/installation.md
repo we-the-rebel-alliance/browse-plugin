@@ -13,7 +13,7 @@ opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.7
 ```
 
 The binary is downloaded and verified on first use at `access: "all"` (the default), or with `/browse-install` at any
-access level. It is about 5 to 7 MB.
+access level. It is about 3 to 4 MB.
 
 The plugin needs no account and no OAuth flow. Browse is local: there is no `/connect` entry and it never asks for the
 browser profile's own logins.

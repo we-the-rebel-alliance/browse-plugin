@@ -61,7 +61,7 @@ opencode
 
 On first use, `/browse-status` names the one next step. `/browse-doctor` says whether the extension is paired; run
 `browse pair`, enter the code on the extension's options page, then ask the agent to open a page. The binary is
-downloaded and verified on first use at `access: "all"`, or with `/browse-install` at any level (about 5 to 7 MB).
+downloaded and verified on first use at `access: "all"`, or with `/browse-install` at any level (about 3 to 4 MB).
 Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (about 195 to 210 MB).
 
 ## Documentation

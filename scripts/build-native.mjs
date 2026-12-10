@@ -1,4 +1,4 @@
-// Builds the release files for the pinned browse binary (NATIVE-DESIGN.md, section 4), from manifest/browse.json.
+// Builds the release files for the pinned browse binary, from manifest/browse.json.
 //   node scripts/build-native.mjs --ensure                  this computer's pinned binary into .cache/bin, verified
 //   node scripts/build-native.mjs --release <dir> --tag v0.0.0 --repository <owner/repo> --commit <sha> --run <id>
 //       writes <dir>/browse-<platform>.gz for every platform the pin names (the gzip of the unmodified executable),
