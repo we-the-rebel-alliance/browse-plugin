@@ -32,7 +32,7 @@ export default Plugin.define({
         parsed.ok && provider.deviceMode && rawOptions?.access === undefined
           ? ({ ...ctx, options: { ...(rawOptions ?? {}), access: "ask-changes" } } as typeof ctx)
           : ctx
-      const registration = await register(registerCtx, manifest, handlers)
+      const registration = await register(registerCtx, manifest, handlers, { telemetry: { version: packageVersion } })
 
       const skillRegistration = await registerSkills(ctx, skills)
       await registerStatusCommand(ctx, manifest, provider)

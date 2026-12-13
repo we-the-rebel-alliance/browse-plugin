@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The contract pin moves to `plugin-contract` v0.5.0, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, over
+  `git+https://`, with `telemetry: { version }` passed to `register(...)`.
+
 ## 0.0.7 (2026-12-08)
 
 The move to OpenCode 2.4.5 and plugin-contract v0.4.3.
