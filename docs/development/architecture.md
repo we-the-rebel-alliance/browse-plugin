@@ -26,10 +26,11 @@ src/
     extension.ts    the unpacked extension copy and its pairing file
     relay.ts        the relay's identity, ownership and shutdown
     device.ts       the device transport: allowlisted remote browser tool calls over the host's `chrome` bridge
-    device-tools.json  browse 0.3.1's plain tools, recorded from the fixture for the device transport
+    device-tools.json  browse 0.4.0's plain tools, recorded from the fixture for the device transport
+    screens.ts      the `/v1/screens` coordinator client: screen state, control lease, hand-off and its wait
     sensitive.ts    pure password/OTP/payment field detection and fail-closed capture guardrails
-    computer.ts     the host computer bridge (`state`, `await-control`, `handoff`) and the local tool wrapper
-    paths.ts        the plugin's data and cache folders
+    computer.ts     screen coordination and the local tool wrapper around it
+    paths.ts        the plugin's data and cache folders, and the relay's port
     recording.ts    ffmpeg readiness for recording
 ```
 
@@ -80,33 +81,41 @@ never guessed. The host gives the device sixty seconds to answer one call, and h
 because that one waits for a person. The plugin waits five seconds past each (65 and 605 seconds), so a slow call ends
 in the host's own `timeout` and never in the plugin's.
 
-A request to the host's core plugin, for Chrome and for screen control alike, is filed once, under the id the host's
-own core plugin registers (`host.core`) and under no other. Only an answer the engine's seal vouches for with the
-boolean `true` is read. The engine keeps an RPC handler by its id alone, so the seal is the only proof that the core
-plugin answered: with no seal published nothing is asked and nothing is believed.
+A request to the host's core plugin for Chrome is filed once, under the id the host's own core plugin registers
+(`host.core`) and under no other. Only an answer the engine's seal vouches for with the boolean `true` is read. The
+engine keeps an RPC handler by its id alone, so the seal is the only proof that the core plugin answered: with no seal
+published nothing is asked and nothing is believed.
 
 ## Screen control and capture
 
-When the host declares `computer`, the local tools are wrapped (`provider/computer.ts`): a call waits while a person
-holds the screen, and `handoff` is answered by the host. The wire is the host's core plugin's own, one body and one
-answer for each operation:
+A hosted install publishes a screen coordinator: the `/v1/screens` HTTP contract that lists the host's screens, holds a
+single-holder control lease, records a sensitive hand-off and waits on it. The plugin activates it from `screenUrl` (or
+`METAL_SCREEN_URL`) and nothing else, so a standalone install has none, makes no request and wraps no tool.
 
 ```text
-{ op: "state", screen? }
-  -> { screen, control: { holder: "none" | "agent" | "person" }, handoff: { id, reason, sensitive, at } | null, size? }
-{ op: "handoff", screen?, sessionId, reason, sensitive }
-  -> { handoffId, outcome: "completed" | "declined" | "cancelled", screen }
-{ op: "await-control", screen? }
-  -> { screen, holder: "none" | "agent" }
+GET  /v1/screens/{id}                      -> { id, kind: "x11" | "cdp", size?, available,
+                                                control: { holder: "none" | "agent" | "person" },
+                                                handoff: { id, reason, sensitive, status, at } | null }
+POST /v1/screens/{id}/lease                -> { action: "claim" | "release" | "renew", holder: "agent" | "person", sessionId? }
+                                              409 control_held_by_person | sensitive_handoff_active
+POST /v1/screens/{id}/handoff              -> { action: "request" | "complete" | "decline" | "cancel", sessionId?, reason?,
+                                               sensitive?, handoffId? }
+GET  /v1/screens/{id}/wait?mode=control|handoff&handoffId=…&timeoutMs=…  -> the summary the wait ended on
 ```
 
-An answer is read strictly. A `state` whose `control.holder` is not one of the three is refused, and so is a hand-off
-whose `outcome` is not one of the three, and a wait that ends with any other holder than `none` or `agent`: an answer
-that cannot be read never reads as a free screen or as a finished hand-off.
+A caller sends `Authorization: Bearer <METAL_SCREEN_TOKEN>` when the coordinator's token is set, and the token never
+reaches a log, a message or a report. A summary whose holder is not one of the three is refused, and so is one a
+coordinator answers in an unknown shape: a screen state that cannot be read never reads as a free screen.
 
-The server's own tool is where the host asserts a tool's permission, and a hand-off the host answers never reaches it,
-so the wrapper asserts `browse_handoff` itself, before anything is filed: `read-only` still denies a hand-off and
-`ask-changes` still asks.
+With a coordinator configured, the local tools are wrapped (`provider/computer.ts`): a call waits while a person holds
+the screen, `handoff` goes to the coordinator's own route and settles on its wait, and a person's claim always pre-empts
+an agent's. Each call that is not a capture takes the agent's lease around it and releases it at once, so the
+coordinator holds one screen for one caller and a person can take over between calls; a capture takes no lease, because
+its own fail-closed rules decide and a lease lost between the state read and the capture would refuse with the wrong
+code. A lost lease is the coordinator's own `409`, and each becomes its own code: `CONTROL_HELD_BY_PERSON` or
+`SENSITIVE_HANDOFF_ACTIVE`. The server's own tool is where the host asserts a tool's permission, and a hand-off the coordinator answers
+never reaches it, so the wrapper asserts `browse_handoff` itself, before anything is filed: `read-only` still denies a
+hand-off and `ask-changes` still asks.
 
 Capture is paused with `CAPTURE_REFUSED` (`provider/sensitive.ts`), in the wrapper and in device mode alike:
 
@@ -115,7 +124,8 @@ Capture is paused with `CAPTURE_REFUSED` (`provider/sensitive.ts`), in the wrapp
   argument, so the default is to pause.
 - After a hand-off that ended with an error, on its tab, until a `snapshot` reads the page again: the person may still
   be at the step.
-- When the host's `state` reports a hand-off, or sensitive fields, or cannot be read.
+- When a person holds the screen's control lease, or the coordinator reports an open hand-off, or its state cannot be
+  read.
 - On a tab whose last `snapshot` showed a password, one-time-code or payment field.
 
 Starting a `recording` is a capture; its `stop`, `cancel` and `status` are never refused, so a recording can always be
@@ -128,14 +138,16 @@ translated password field, and a one-time-code field named "Code", are not seen.
 `snapshot`, or was read under another handle of the same tab (a tab answers to its number and to a chosen id), is not
 known either. The hand-off rules above do not depend on the page, and they are the ones to rely on.
 
-Without the declaration nothing changes: the plugin behaves exactly as it did before the capability existed.
+Without a coordinator configured nothing changes: the tools are the server's own, unwrapped, and no request leaves this
+machine.
 
 ## OpenCode APIs used
 
-Only the public `@opencode/plugin` 2.4.5 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`, `ctx.rpc`,
-`ctx.session`, `ctx.command`, `ctx.skill` and `ctx.mcp`. The contract's `register` uses `ctx.permission` for the
-call gate. The status view (`src/tui.ts`) uses `@opencode/plugin/tui`: its `dialog` API, the keymap layer and the
-data events it subscribes to while open.
+Only the public `@opencode/plugin` 2.4.5 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`,
+`ctx.session`, `ctx.command`, `ctx.skill`, `ctx.mcp`, `ctx.rpc` and `ctx.permission`. The contract's `register` uses
+`ctx.permission` for the call gate, and the device transport's `ctx.rpc` files one request per Chrome call. The status
+view (`src/tui.ts`) uses `@opencode/plugin/tui`: its `dialog` API, the keymap layer and the data events it subscribes to
+while open.
 
 ## What is cached
 

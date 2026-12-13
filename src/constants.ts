@@ -2,7 +2,7 @@
  * `<server>_<tool>`, so this is also the rules' prefix. */
 export const SERVER_NAME = "browse"
 /** The browse release this plugin pins and ships. A person's own binary is reported untested. */
-export const PINNED_VERSION = "0.3.1"
+export const PINNED_VERSION = "0.4.0"
 
 /**
  * Every code this plugin's own code raises or prints. The contract's own codes (`HOST_UNTESTED`, `OPTIONS_INVALID`,
@@ -33,6 +33,9 @@ type PluginCode =
   | "DEVICE_TOOL_REFUSED"
   | "CAPTURE_REFUSED"
   | "COMPUTER_UNAVAILABLE"
+  | "SCREEN_UNAVAILABLE"
+  | "CONTROL_HELD_BY_PERSON"
+  | "SENSITIVE_HANDOFF_ACTIVE"
 
 export const PLUGIN_CODES: readonly PluginCode[] = [
   "SERVER_NOT_REGISTERED",
@@ -58,6 +61,9 @@ export const PLUGIN_CODES: readonly PluginCode[] = [
   "DEVICE_TOOL_REFUSED",
   "CAPTURE_REFUSED",
   "COMPUTER_UNAVAILABLE",
+  "SCREEN_UNAVAILABLE",
+  "CONTROL_HELD_BY_PERSON",
+  "SENSITIVE_HANDOFF_ACTIVE",
 ]
 
 export const isPluginCode = (value: unknown): value is PluginCode => typeof value === "string" && (PLUGIN_CODES as readonly string[]).includes(value)

@@ -222,13 +222,15 @@ export function createSensitiveTracker(): SensitiveTracker {
 
 interface CaptureCheckInput {
   readonly toolName: string
+  /** Who holds the screen's control lease when the coordinator says: a person's turn refuses a capture. */
+  readonly holder?: string | undefined
   /** The call's own input: a recording's `stop`, `cancel` or `status` is not a capture. Omitted, the call counts as one. */
   readonly toolInput?: unknown
   readonly tabKey?: string
   readonly state?: CaptureStateCheck | undefined
   readonly tracker?: SensitiveTracker | undefined
   readonly pageText?: string | undefined
-  /** Set true when `computer` is declared and `state` could not be verified: capture fails closed. */
+  /** Set true when a screen coordinator is configured and `state` could not be verified: capture fails closed. */
   readonly stateUnavailable?: boolean
 }
 
@@ -239,6 +241,14 @@ interface CaptureCheckInput {
  */
 export function assertCaptureAllowed(input: CaptureCheckInput): void {
   if (!isCaptureCall(input.toolName, input.toolInput)) return
+
+  if (input.holder === "person") {
+    throw browseError(
+      "CAPTURE_REFUSED",
+      `Capture tool "${input.toolName}" is refused while a person holds control of the screen.`,
+      "Wait until the person hands control back, then retry.",
+    )
+  }
 
   if (input.tracker?.isActiveSensitiveHandoff() || input.state?.handoff?.sensitive === true) {
     throw browseError(

@@ -1,9 +1,39 @@
 # Changelog
 
-## Unreleased
+## 0.0.8 (2026-12-13)
 
-- The contract pin moves to `plugin-contract` v0.5.0, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, over
-  `git+https://`, with `telemetry: { version }` passed to `register(...)`.
+The 0.4.0 pin, brand-neutral options, and a `/v1/screens` coordinator.
+
+Decision 0054 (`principles` PR #221): browser and computer use split into neutral capability plugins, one live-screen
+and lease protocol, and a brand-templated extension.
+
+- The pinned browse moves to 0.4.0 (`manifest/browse.json`, `PINNED_VERSION`): the manifest and the four platform
+  binaries are re-pinned from the release service, and the shipped extension moves to 0.4.0 with it
+  (`manifest/extension.json`, `managed-extension/`). The tool surface, the plain 26 tools, is unchanged; the fixture
+  (`test/fixtures/live-tools.json`) and `device-tools.json` are re-captured from the real 0.4.0 binary and its
+  `network`, `console` and `recording` descriptions and the `recording` output schema are refreshed.
+- New brand-neutral, configurable options (`src/options.ts`, `package.json` capabilities): `storeId`, `extensionOrigins`,
+  `dataHome`, `relayPort`, `humanInput`, `defaultTarget`, `screenUrl` and `screenId`. `serverEnvironment(options)` writes
+  each as browse's own switch (`OPENCODE_BROWSER_STORE_ID`, `OPENCODE_BROWSER_EXTENSION_ORIGINS`, `OPENCODE_BROWSER_HOME`,
+  `OPENCODE_BROWSER_PORT`), and always pins `OPENCODE_BROWSER_TOOLS=plain` and `OPENCODE_BROWSER_AUTO_UPDATE=off`.
+- `OPENCODE_BROWSER_HUMAN_INPUT=0` is written unless `humanInput: true`: an agent that pretends to be a person is a
+  stealth default this plugin refuses (rule 5.1). `relayPort()` now reads the port the options set, and
+  `OPENCODE_BROWSER_HOME` names browse's data root through all of them.
+- `src/provider/computer.ts` is rebuilt on a clean `/v1/screens` HTTP client (`src/provider/screens.ts`): screen state,
+  the agent's control lease, a person's pre-emption, the sensitive hand-off and its wait. It is activated by
+  `screenUrl` or `METAL_SCREEN_URL` and nothing else, sends `Authorization: Bearer <METAL_SCREEN_TOKEN>` when one is set
+  and never logs it, and is a graceful no-op in standalone OpenCode. The unimplemented `host.core`, `metal.capabilities`
+  and `metal.engine-seal` hooks are retired here, and `device.ts` keeps only the `device.chrome` transport.
+- Fail-closed capture is preserved and widened: `CAPTURE_REFUSED` while a person holds the screen's lease, while a
+  sensitive hand-off is open, while `/v1/screens` state cannot be read when a coordinator is configured, and on a page
+  whose last snapshot held password, OTP or payment fields. Two new codes name the lease's refusals:
+  `CONTROL_HELD_BY_PERSON` and `SENSITIVE_HANDOFF_ACTIVE`, and `SCREEN_UNAVAILABLE` names a coordinator that did not
+  answer. The status report lists the browser targets the install can drive (`host`, `real`, `managed`, `device`) and
+  the target a new tab binds, and the screen coordinator when the host published one.
+- The package moves to 0.0.8.
+
+The contract pin moves to `plugin-contract` v0.5.0, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, over
+`git+https://`, with `telemetry: { version }` passed to `register(...)`.
 
 ## 0.0.7 (2026-12-08)
 

@@ -41,7 +41,7 @@ itself before it files the hand-off, so the level decides it as it decides every
 
 ## One tab at a time
 
-browse 0.3.1 has no sessions: a tab is the handle, and every tool takes `tab`. `navigate` without a `tab` opens a new
+browse 0.4.0 has no sessions: a tab is the handle, and every tool takes `tab`. `navigate` without a `tab` opens a new
 background tab and returns its id; `tabs` lists every agent tab and every tab the person lent. A tab can carry its own
 limits when it is opened:
 

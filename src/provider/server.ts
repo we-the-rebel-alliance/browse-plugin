@@ -4,6 +4,7 @@
 import type { Plugin } from "@opencode/plugin"
 import { join } from "node:path"
 import { errorText, SERVER_NAME } from "../constants.js"
+import type { Options } from "../options.js"
 import { packageRoot } from "../package.js"
 import { reasonOf } from "../redact.js"
 import type { BinaryInfo } from "./binary.js"
@@ -15,15 +16,30 @@ const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
 export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]
 
 /**
- * The entry's environment. `AUTO_UPDATE=off` stops the relay from replacing the pinned file, and `TOOLS=plain` pins the
- * surface this plugin classifies: browse's plain browser tools, the ones an OpenCode agent composes, rather than the
- * `execute` tool it gives clients without Code Mode. Both are browse's own switches (`rust/crates/browse-relay/src/
- * surface.rs` and `update.rs`).
+ * The entry's environment. `TOOLS=plain` pins the surface this plugin classifies (browse's plain browser tools, the
+ * ones an OpenCode agent composes, rather than the `execute` tool it gives clients without Code Mode), and
+ * `AUTO_UPDATE=off` stops the relay from replacing the pinned file (`rust/crates/browse-relay/src/surface.rs` and
+ * `update.rs`).
+ *
+ * The rest come from the options, and each is browse's own switch:
+ *
+ * - `HUMAN_INPUT=0` is always written unless the person sets `humanInput: true`. The relay's human-like pointer and
+ *   typing exist to look like a person to a page, and an agent that pretends to be one is the stealth default this
+ *   plugin refuses (decision 0054, rule 5.1).
+ * - `STORE_ID` and `EXTENSION_ORIGINS` let an operator run an extension published under their own store, instead of
+ *   the vendor's list. Every origin is `chrome-extension://` and 32 letters a to p, checked by `parseOptions`.
+ * - `HOME` is browse's data root (its relay token and pairing codes), and `PORT` its relay port, so a host that runs
+ *   several browsers side by side gives each one its own.
  */
-export function serverEnvironment(): Record<string, string> {
+export function serverEnvironment(options: Options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false }): Record<string, string> {
   return {
     OPENCODE_BROWSER_TOOLS: "plain",
     OPENCODE_BROWSER_AUTO_UPDATE: "off",
+    OPENCODE_BROWSER_HUMAN_INPUT: options.humanInput ? "1" : "0",
+    ...(options.storeId === undefined ? {} : { OPENCODE_BROWSER_STORE_ID: options.storeId }),
+    ...(options.extensionOrigins === undefined || options.extensionOrigins.length === 0 ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: options.extensionOrigins.join(",") }),
+    ...(options.dataHome === undefined ? {} : { OPENCODE_BROWSER_HOME: options.dataHome }),
+    ...(options.relayPort === undefined ? {} : { OPENCODE_BROWSER_PORT: String(options.relayPort) }),
   }
 }
 

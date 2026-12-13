@@ -68,6 +68,12 @@ export interface ReportFacts {
   readonly mode: "real" | "managed" | "device"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
+  /** The browser targets this install can drive, and the one a new tab binds to. */
+  readonly targets?: { readonly available: readonly string[]; readonly default: string | null }
+  /** The screen coordinator this host published, when it did. */
+  readonly screens?: { readonly url: string; readonly screenId: string; readonly holder: string | null }
+  /** The options in force, for the target a new tab binds to. */
+  readonly options?: { readonly defaultTarget?: string }
   readonly tools?: readonly string[]
   readonly unguardedAgents: readonly string[]
   readonly problems?: readonly string[]
@@ -86,6 +92,10 @@ export interface Report {
   readonly mode: "real" | "managed" | "device"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
+  /** The browser targets this install can drive, and the one a new tab binds to. */
+  readonly targets: { readonly available: readonly string[]; readonly default: string | null }
+  /** The screen coordinator this host published, when it did. */
+  readonly screens?: { readonly url: string; readonly screenId: string; readonly holder: string | null }
   readonly legacy: boolean
   readonly tools: number
   readonly unknownCount: number
@@ -149,6 +159,16 @@ function managedText({ managed }: Report) {
 
 const ACCESS_TEXT = (status: Report) => `${status.access.run} run · ${status.access.ask} ask · ${status.access.off} off; option access is "${status.accessMode}"`
 
+/** The browser targets a person can drive, and the one a new tab binds to. */
+function targetsText({ targets }: Report): string {
+  const available = targets.available.length === 0 ? "none" : targets.available.join(", ")
+  return targets.default === null ? `${available} (no default target)` : `${available}; a new tab binds ${targets.default}`
+}
+
+/** The host's screen coordinator, and who holds its screen, when this host published one. */
+const screensText = ({ screens }: Report): string | undefined =>
+  screens === undefined ? undefined : `${screens.url} (screen ${screens.screenId}${screens.holder === null ? "" : `, control ${screens.holder}`})`
+
 function toolsText({ tools, unknownCount, unknownTools }: Report) {
   if (unknownCount === 0) return `${tools} available, 0 unknown`
   const more = unknownCount - unknownTools.length
@@ -159,12 +179,14 @@ function toolsText({ tools, unknownCount, unknownTools }: Report) {
 export function formatReport(status: Report) {
   const managed = managedText(status)
   const device = status.mode === "device"
+  const screens = screensText(status)
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : undefined].filter(Boolean).join("; ")
   const lines = [
     "Browse status",
     `- Connection: ${STATE_TEXT[status.state]}${details ? ` (${details})` : ""}`,
     `- Mode: ${device ? "device (the desktop app lends your Chrome)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
     `- Access: ${ACCESS_TEXT(status)}`,
+    `- Targets: ${targetsText(status)}`,
     `- Browser: ${device ? "the person's Chrome, through the desktop app" : binaryText(status)}`,
   ]
   // In device mode the relay, the extension and recording all live on the person's computer, in the app that lends
@@ -173,6 +195,7 @@ export function formatReport(status: Report) {
     if (managed) lines.push(`- Managed: ${managed}`)
     lines.push(`- Relay: ${relayText(status)}`, `- Extension: ${extensionText(status)}`, `- Recording: ${formatRecording(status.recording)}`)
   }
+  if (screens !== undefined) lines.push(`- Screen: ${screens}`)
   lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
@@ -185,13 +208,23 @@ export function formatReport(status: Report) {
 /** The report's shape, reused by the handler's output and the status dialog's RPC call. */
 export const REPORT_SCHEMA: Record<string, unknown> = {
   type: "object",
-  required: ["version", "state", "mode", "legacy", "host", "binary", "relay", "extension", "tools", "unknownCount", "unknownTools", "unguardedAgents", "access", "problems", "updates", "nextStep"],
+  required: ["version", "state", "mode", "legacy", "host", "binary", "relay", "extension", "targets", "tools", "unknownCount", "unknownTools", "unguardedAgents", "access", "problems", "updates", "nextStep"],
   properties: {
     version: { type: "string" },
     state: { enum: ["connected", "connecting", "failed", "disabled", "not_configured", "conflict", "host_untested"] },
     mode: { enum: ["real", "managed", "device"] },
     legacy: { type: "boolean" },
     error: { type: "string" },
+    targets: {
+      type: "object",
+      required: ["available", "default"],
+      properties: { available: strings, default: nullableString },
+    },
+    screens: {
+      type: "object",
+      required: ["url", "screenId", "holder"],
+      properties: { url: { type: "string" }, screenId: { type: "string" }, holder: nullableString },
+    },
     source: {
       type: "object",
       required: ["type"],

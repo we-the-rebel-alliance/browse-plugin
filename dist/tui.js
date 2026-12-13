@@ -85,6 +85,11 @@ function managedText({ managed }) {
   return `${managed.state}${running} \xB7 extension ${managed.extension.version ?? "unknown"} \xB7 ${chromium}`;
 }
 var ACCESS_TEXT = (status) => `${status.access.run} run \xB7 ${status.access.ask} ask \xB7 ${status.access.off} off; option access is "${status.accessMode}"`;
+function targetsText({ targets }) {
+  const available = targets.available.length === 0 ? "none" : targets.available.join(", ");
+  return targets.default === null ? `${available} (no default target)` : `${available}; a new tab binds ${targets.default}`;
+}
+var screensText = ({ screens }) => screens === void 0 ? void 0 : `${screens.url} (screen ${screens.screenId}${screens.holder === null ? "" : `, control ${screens.holder}`})`;
 function toolsText({ tools, unknownCount, unknownTools }) {
   if (unknownCount === 0) return `${tools} available, 0 unknown`;
   const more = unknownCount - unknownTools.length;
@@ -94,18 +99,21 @@ function toolsText({ tools, unknownCount, unknownTools }) {
 function formatReport(status) {
   const managed = managedText(status);
   const device = status.mode === "device";
+  const screens = screensText(status);
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : void 0].filter(Boolean).join("; ");
   const lines = [
     "Browse status",
     `- Connection: ${STATE_TEXT[status.state]}${details ? ` (${details})` : ""}`,
     `- Mode: ${device ? "device (the desktop app lends your Chrome)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
     `- Access: ${ACCESS_TEXT(status)}`,
+    `- Targets: ${targetsText(status)}`,
     `- Browser: ${device ? "the person's Chrome, through the desktop app" : binaryText(status)}`
   ];
   if (!device) {
     if (managed) lines.push(`- Managed: ${managed}`);
     lines.push(`- Relay: ${relayText(status)}`, `- Extension: ${extensionText(status)}`, `- Recording: ${formatRecording(status.recording)}`);
   }
+  if (screens !== void 0) lines.push(`- Screen: ${screens}`);
   lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
@@ -116,13 +124,23 @@ function formatReport(status) {
 }
 var REPORT_SCHEMA = {
   type: "object",
-  required: ["version", "state", "mode", "legacy", "host", "binary", "relay", "extension", "tools", "unknownCount", "unknownTools", "unguardedAgents", "access", "problems", "updates", "nextStep"],
+  required: ["version", "state", "mode", "legacy", "host", "binary", "relay", "extension", "targets", "tools", "unknownCount", "unknownTools", "unguardedAgents", "access", "problems", "updates", "nextStep"],
   properties: {
     version: { type: "string" },
     state: { enum: ["connected", "connecting", "failed", "disabled", "not_configured", "conflict", "host_untested"] },
     mode: { enum: ["real", "managed", "device"] },
     legacy: { type: "boolean" },
     error: { type: "string" },
+    targets: {
+      type: "object",
+      required: ["available", "default"],
+      properties: { available: strings, default: nullableString }
+    },
+    screens: {
+      type: "object",
+      required: ["url", "screenId", "holder"],
+      properties: { url: { type: "string" }, screenId: { type: "string" }, holder: nullableString }
+    },
     source: {
       type: "object",
       required: ["type"],

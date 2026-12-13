@@ -56,7 +56,7 @@ interface HostInput {
   readonly packagedBinary?: boolean
   /** A stand-in host that declares `chrome` and answers the core plugin's RPC, as a desktop-lending host does. */
   readonly declareChrome?: boolean
-  /** A stand-in host that declares `computer` and answers Phase 2 `computer` control RPCs. */
+  /** A stand-in host that declares `computer`, kept for the declaration's own tests: the plugin reads `/v1/screens`, not this. */
   readonly declareComputer?: boolean
   /** The id the stand-in host registers its core RPC under; the host's own `host.core` when left out. */
   readonly coreRpcId?: string

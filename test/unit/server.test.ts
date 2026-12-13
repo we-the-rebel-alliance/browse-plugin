@@ -10,7 +10,7 @@ interface Entry {
 }
 
 const WANTED = ["/pkg/bin/mcp.mjs", "--pinned", "abc", "/pkg/browse", "mcp"]
-const WANTED_ENV = { OPENCODE_BROWSER_TOOLS: "plain", OPENCODE_BROWSER_AUTO_UPDATE: "off" }
+const WANTED_ENV = { OPENCODE_BROWSER_TOOLS: "plain", OPENCODE_BROWSER_AUTO_UPDATE: "off", OPENCODE_BROWSER_HUMAN_INPUT: "0" }
 const ENV = serverEnvironment()
 
 /** A fake editor over a config record, with the transform `registerServer` uses. */
@@ -42,6 +42,41 @@ function run(entries: Record<string, Entry>, entry: { command: string[]; environ
   })
   return { configs, seen }
 }
+
+describe("serverEnvironment", () => {
+  const options = (extra: Record<string, unknown> = {}) => ({ browser: "real" as const, headless: false, verifyBinary: true, allowUntestedHost: false, access: "all" as const, humanInput: false, ...extra })
+
+  test("always pins the plain surface, turns auto-update off and refuses human-like input", () => {
+    expect(serverEnvironment(options())).toEqual({ OPENCODE_BROWSER_TOOLS: "plain", OPENCODE_BROWSER_AUTO_UPDATE: "off", OPENCODE_BROWSER_HUMAN_INPUT: "0" })
+  })
+
+  test("turns human-like input on only when the person explicitly asks for it", () => {
+    expect(serverEnvironment(options({ humanInput: true })).OPENCODE_BROWSER_HUMAN_INPUT).toBe("1")
+  })
+
+  test("carries the brand and relay options, each only when it is set", () => {
+    const env = serverEnvironment(
+      options({
+        storeId: "acme-browser",
+        extensionOrigins: ["chrome-extension://abcdefghijklmnopabcdefghijklmnop"],
+        dataHome: "/var/lib/browse",
+        relayPort: 23456,
+      }),
+    )
+    expect(env).toEqual({
+      OPENCODE_BROWSER_TOOLS: "plain",
+      OPENCODE_BROWSER_AUTO_UPDATE: "off",
+      OPENCODE_BROWSER_HUMAN_INPUT: "0",
+      OPENCODE_BROWSER_STORE_ID: "acme-browser",
+      OPENCODE_BROWSER_EXTENSION_ORIGINS: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+      OPENCODE_BROWSER_HOME: "/var/lib/browse",
+      OPENCODE_BROWSER_PORT: "23456",
+    })
+    for (const key of ["OPENCODE_BROWSER_STORE_ID", "OPENCODE_BROWSER_EXTENSION_ORIGINS", "OPENCODE_BROWSER_HOME", "OPENCODE_BROWSER_PORT"]) {
+      expect({ key, absent: key in serverEnvironment(options()) }).toEqual({ key, absent: false })
+    }
+  })
+})
 
 describe("registerServer", () => {
   test("registers the plugin's wrapper when the person has no browse entry", () => {

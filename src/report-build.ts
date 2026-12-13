@@ -23,6 +23,22 @@ const STATE_OF = { connected: "connected", pending: "connecting", failed: "faile
 const toolNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice("mcp:".length))
 
+/** The target a tab binds to in each mode, when the person names none. */
+const IMPLIED_TARGET = { real: "real", managed: "managed", device: "device" } as const
+
+/**
+ * The browser targets this install can drive, and the one a new tab binds to: the mode's own target, unless the
+ * person named another with `defaultTarget`. A hosted install that configured a screen coordinator also lists `host`,
+ * because the coordinator's screen is where a person watches and takes over the same work.
+ */
+function targetsOf(mode: "real" | "managed" | "device", options: { readonly defaultTarget?: string; readonly hostScreen?: boolean } = {}): { readonly available: readonly string[]; readonly default: string | null } {
+  const available: string[] = [IMPLIED_TARGET[mode]]
+  if (options.hostScreen === true) available.unshift("host")
+  if (mode === "real") available.push("managed")
+  const named = options.defaultTarget !== undefined && available.includes(options.defaultTarget) ? options.defaultTarget : IMPLIED_TARGET[mode]
+  return { available, default: named }
+}
+
 /** Every tool this plugin accounts for in the `browse` namespace: the server's tools and its own methods. */
 const classifiedNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).map((method) => (method.startsWith("mcp:") ? method.slice("mcp:".length) : method))
@@ -85,6 +101,8 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
     mode: facts.mode,
     ...(facts.managed ? { managed: facts.managed } : {}),
     ...(facts.recording ? { recording: facts.recording } : {}),
+    targets: facts.targets ?? targetsOf(facts.mode, { ...(facts.options?.defaultTarget === undefined ? {} : { defaultTarget: facts.options.defaultTarget }), ...(facts.screens === undefined ? {} : { hostScreen: true }) }),
+    ...(facts.screens ? { screens: facts.screens } : {}),
     legacy: facts.legacy === true,
     tools: listed.length,
     unknownCount: unknown.length,

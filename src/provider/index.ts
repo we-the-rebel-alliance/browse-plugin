@@ -10,11 +10,12 @@ import { reasonOf } from "../redact.js"
 import { hostOf, type HostCheck, type Report } from "../report.js"
 import { buildReport, readReport } from "../report-build.js"
 import { probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe } from "./binary.js"
-import { computerDeclared, guardToolCall, installComputerGuard, type ComputerContext, type ComputerGuardContext } from "./computer.js"
+import { guardToolCall, installScreenGuard, type ScreenGuardContext } from "./computer.js"
 import { createSensitiveTracker } from "./sensitive.js"
 import { chromeDeclared, registerDeviceTools, type DeviceContext, type DeviceTransport } from "./device.js"
 import { ManagedBrowser } from "./managed.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
+import { ScreenClient, screenConfigOf } from "./screens.js"
 import { registerServer, serverCommand, serverEnvironment, type ServerSource } from "./server.js"
 
 /** A small cache so a status read and a doctor run close together do not shell out twice. */
@@ -29,6 +30,19 @@ function cachedLive(bin: string | undefined, timeoutMs: number) {
   }
 }
 
+/**
+ * Who holds the coordinator's screen, for a report's row. A coordinator that cannot answer leaves the holder null: the
+ * report says where the screen is without claiming who has it, and never fails because a host is between restarts.
+ */
+async function screenHolder(client: ScreenClient): Promise<string | null> {
+  try {
+    const summary = await client.read(undefined, AbortSignal.timeout(2_000))
+    return summary.holder
+  } catch {
+    return null
+  }
+}
+
 /** What setup builds once: the provider calls, the live reads and the problems status reports. */
 export interface BrowseProvider {
   readonly options: Options | undefined
@@ -39,6 +53,8 @@ export interface BrowseProvider {
   readonly deviceMode: boolean
   /** The device transport's tools, when the capability was declared and they registered. */
   readonly device: DeviceTransport | undefined
+  /** The screen coordinator this host published, when it did; a report names it and no request is made without it. */
+  readonly screens: ScreenClient | undefined
   readonly recording: RecordingReadiness | undefined
   /** The diagnostic report, with the agents the caller read from its own call. */
   readonly report: (unguardedAgents: readonly string[], extraProblems?: readonly string[]) => Promise<Report>
@@ -57,7 +73,10 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   const options = parsed.ok ? parsed.options : undefined
   const hostChrome = chromeDeclared()
   const deviceMode = hostChrome || options?.browser === "device"
-  const computerMode = computerDeclared()
+  // The host's screen coordinator, when its configuration names one. Standalone OpenCode names none, so the guard
+  // wraps nothing and the hand-off stays the server's own tool.
+  const screenConfig = screenConfigOf({ ...(options?.screenUrl === undefined ? {} : { screenUrl: options.screenUrl }), ...(options?.screenId === undefined ? {} : { screenId: options.screenId }) })
+  const screens = screenConfig === undefined ? undefined : new ScreenClient(screenConfig)
   const level = options?.access ?? (deviceMode ? "ask-changes" : "all")
   const problems = new Map<string, string>()
   if (!parsed.ok) problems.set("options", parsed.problem)
@@ -103,7 +122,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
               tracker: sensitiveTracker,
               guard: ({ toolName, input, call, run }) =>
                 guardToolCall({
-                  context: ctx as unknown as ComputerContext,
+                  context: { screens },
                   toolName,
                   input,
                   call,
@@ -127,6 +146,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
         mode: "device",
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
         tools: listed,
+        ...(options?.defaultTarget === undefined ? {} : { options: { defaultTarget: options.defaultTarget } }),
         problems: [...problems.values(), ...extraProblems],
         unguardedAgents,
       })
@@ -138,6 +158,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       managed: undefined,
       deviceMode,
       device,
+      screens,
       recording: undefined,
       report: reportOf,
       live: async () => ({}),
@@ -167,7 +188,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
 
     await registerServer(
       ctx.mcp,
-      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment() },
+      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(options) },
       (next, problem) => {
         source = next
         report("server")(problem)
@@ -189,11 +210,12 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     if (binary !== undefined) void probeVersion(binary.path).then((result) => (probe = result))
   }
 
-  // Phase 2 computer control guard: when the host declares `computer`, wrap local browser tools so they await screen
-  // control when a person holds it, route `handoff` to the host, and fail closed on capture tools during sensitive steps.
-  let computerGuard: { dispose(): Promise<void> } | undefined
-  if (options !== undefined && computerMode) {
-    computerGuard = await installComputerGuard(ctx as unknown as ComputerGuardContext, manifest.plugin.name, sensitiveTracker)
+  // Screen coordination: when this host configured a `/v1/screens` coordinator, wrap local browser tools so they await
+  // screen control when a person holds it, route `handoff` to the coordinator, and fail closed on capture tools during
+  // sensitive steps. A standalone host configures none, so nothing is wrapped and the server's own tools run unmodified.
+  let screenGuard: { dispose(): Promise<void> } | undefined
+  if (options !== undefined && screens !== undefined) {
+    screenGuard = await installScreenGuard({ ...(ctx as unknown as Omit<ScreenGuardContext, "screens">), screens }, manifest.plugin.name, sensitiveTracker)
   }
 
   // Recording readiness: ffmpeg for agent-opened tabs, and the toolbar-click backend that needs nothing.
@@ -203,6 +225,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
     const all = [...problems.values(), ...extraProblems]
     const localMode: "real" | "managed" = options?.browser === "managed" ? "managed" : "real"
+    const optionsFact = options?.defaultTarget === undefined ? {} : { options: { defaultTarget: options.defaultTarget } }
+    const screensFact = screens === undefined ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } }
     if (binary === undefined) {
       return buildReport(manifest, {
         host,
@@ -212,6 +236,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
         ...(source ? { source } : {}),
         problems: all,
         ...(recording ? { recording } : {}),
+        ...optionsFact,
+        ...screensFact,
         unguardedAgents,
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
       })
@@ -225,6 +251,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       probe,
       problems: all,
       ...(recording ? { recording } : {}),
+      ...optionsFact,
+      ...screensFact,
       unguardedAgents,
       live: () => live(),
       managed: () => managed?.status(),
@@ -238,12 +266,13 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     managed,
     deviceMode: false,
     device: undefined,
+    screens,
     recording,
     report: reportOf,
     live: (force = false) => live(force),
     problems: () => [...problems.values()],
     async dispose() {
-      await computerGuard?.dispose()
+      await screenGuard?.dispose()
       await managed?.stop()
     },
   }

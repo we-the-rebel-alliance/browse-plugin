@@ -34,12 +34,12 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
   plugin-contract v0.5.0), `conformance.json` (plugin-contract v0.5.0), `SHA256SUMS` (sha256sum format), the four
-  `browse-<platform>.gz` native files (browse 0.3.1), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.5.0 at commit `998140ec`; the browse MCP server 0.3.1, the browse extension 0.3.1
+  `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
+- **Consumes:** plugin-contract v0.5.0 at commit `998140ec`; the browse MCP server 0.4.0, the browse extension 0.4.0
   and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
   2.4.5.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
-  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.7 line.
+  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.8 line.
 
 ## Highlights
 
@@ -55,7 +55,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.7
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.8
 opencode
 ```
 
@@ -232,3 +232,6 @@ None.
 | `DEVICE_TOOL_REFUSED` | a browser tool is outside the safe remote tool allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
 | `CAPTURE_REFUSED` | a capture tool (`screenshot`, `screenshot_diff`, starting a `recording`, or `pdf`) was refused because a hand-off is in flight or ended without an answer, the page was seen to hold password, one-time-code or payment fields, or screen state could not be verified; or a hand-off was refused because a recording is still running |
 | `COMPUTER_UNAVAILABLE` | while `computer` is declared, the host published no engine seal, its computer control bridge did not answer or refused, its reply was unsealed or named no known control holder or hand-off outcome, or a wait ended while a person still holds the screen; check that the host screen proxy is running |
+| `SCREEN_UNAVAILABLE` | the host's `/v1/screens` coordinator did not answer, answered a screen state this plugin cannot read, or refused the request; check that the coordinator is running and `screenUrl` (or `METAL_SCREEN_URL`) points at it |
+| `CONTROL_HELD_BY_PERSON` | a person holds the screen's control lease, so the agent did not take control, or a wait ended while they still held it; wait for them to hand back, or call `handoff` |
+| `SENSITIVE_HANDOFF_ACTIVE` | a sensitive hand-off is open on the screen, so the agent did not take control; wait for the person to finish the sensitive step |

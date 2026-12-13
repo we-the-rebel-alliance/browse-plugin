@@ -1,6 +1,7 @@
-// A stand-in host inside the test's own process: it publishes the capabilities a host declares (`chrome` and/or
-// `computer`) and answers the core plugin's RPC, exactly as a host lending a desktop's Chrome or exposing a Phase 2
-// screen does. It holds no browser and no relay; it records what it was asked and answers with what the test set.
+// A stand-in host inside the test's own process: it publishes the `chrome` capability and answers the core plugin's
+// RPC, exactly as a host lending a desktop's Chrome does. It holds no browser and no relay; it records what it was
+// asked and answers with what the test set. Screen control is not here: the plugin reads a `/v1/screens` coordinator
+// over HTTP (see test/host/screens.test.ts), so `computer` is declared for the declaration's own tests only.
 import { Plugin } from "@opencode/plugin"
 import { CAPABILITIES_SYMBOL, CORE_RPC_ID, SEAL_SYMBOL } from "../../src/provider/device.js"
 
@@ -21,13 +22,13 @@ interface CoreAnswer {
 }
 
 interface FakeHost {
-  /** Every request the plugin filed (`device.chrome` or `computer`), oldest first. */
+  /** Every request the plugin filed (`device.chrome`), oldest first. */
   readonly requests: { id: string; kind: string; body: Record<string, unknown>; keep: boolean }[]
   /** The default answer for `device.chrome` requests; a test sets its own. */
   answer: CoreAnswer
   /** Optional dynamic handler taking precedence over `answer`. */
   handler?: (request: { id: string; kind: string; body: Record<string, unknown>; keep: boolean }) => Promise<CoreAnswer> | CoreAnswer
-  /** What this host declares (`chrome` and/or `computer` in the capabilities). */
+  /** What this host declares in the capabilities: `chrome`, and `computer` for the declaration's own tests. */
   declares: { chrome?: boolean; computer?: boolean }
   /** The id this host's core plugin registers its RPC under: the host's own, unless a test names another. */
   rpcId: string

@@ -1,18 +1,18 @@
 {
   "app": "browse",
   "artifact": "extension",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "channel": "stable",
   "manifest": "https://anoma.ly/release/browse/extension/stable.json",
   "upstream": "https://github.com/anomalyco/browse",
   "licence": "MIT",
   "copyright": "Copyright (c) 2025 opencode",
   "zip": {
-    "url": "https://anoma.ly/release/browse/files/1f95b06e25361cabe4570afdb688a280a222c8bf5a2a2799619ea059aea05f38/browse-extension-0.3.1.zip",
-    "sha256": "1f95b06e25361cabe4570afdb688a280a222c8bf5a2a2799619ea059aea05f38",
-    "bytes": 154819
+    "url": "https://anoma.ly/release/browse/files/6b5bbda384c7be6f411dd0ece63f8bd4f937d9b303c8c9b7aa0ecb2034fd241a/browse-extension-0.4.0.zip",
+    "sha256": "6b5bbda384c7be6f411dd0ece63f8bd4f937d9b303c8c9b7aa0ecb2034fd241a",
+    "bytes": 157328
   },
-  "totalBytes": 529364,
+  "totalBytes": 536141,
   "files": [
     {
       "path": "assets/onboarding-BM-jV6_L.css",
@@ -20,8 +20,8 @@
       "bytes": 17752
     },
     {
-      "path": "assets/onboarding-BadJu2z-.js",
-      "sha256": "5c3c18d36feac73a2daf97ddb341c192035b5647a5e8b2c08a395a610561ff75",
+      "path": "assets/onboarding-DK-JIcts.js",
+      "sha256": "f64ac15e182536b5d6234b17b237f457d83fee21e0500093292069a6507a9f80",
       "bytes": 60483
     },
     {
@@ -30,13 +30,13 @@
       "bytes": 703
     },
     {
-      "path": "assets/protocol-1eXFkAKs.js",
-      "sha256": "51c58262d7d3ab7cd6dbc6332bf205ae834f660a1899b3da8f84545b544b82aa",
-      "bytes": 3884
+      "path": "assets/protocol-BDn6Mi2l.js",
+      "sha256": "d953efad19eaef0e9588b3c3263a1a2a42c40ca2b78dae72a5395e224b68e6dc",
+      "bytes": 3956
     },
     {
-      "path": "assets/relay-form-DBKSb2-K.js",
-      "sha256": "679162713c2d032bbeae1dba80329883256e94e33d13254d88bb41da2fdefa84",
+      "path": "assets/relay-form-CCrpWenR.js",
+      "sha256": "3d58592d39cc91ae2ed45e376c72f32fac088af86ad8c2a6e3ddf5fce11ca0a7",
       "bytes": 192381
     },
     {
@@ -45,14 +45,14 @@
       "bytes": 43162
     },
     {
+      "path": "assets/settings-CCdrK-Eh.js",
+      "sha256": "9ae7d6b808864f641d60f86f448625babe4e5c4e7edd1af35d60d52bc77f5093",
+      "bytes": 98387
+    },
+    {
       "path": "assets/settings-knM5NhZx.css",
       "sha256": "8d18184e2b1f15d37db048dac80ebacc6ee3a68c6a537f6e1f44651564d31421",
       "bytes": 27491
-    },
-    {
-      "path": "assets/settings-qwK3F8Bx.js",
-      "sha256": "88a714437065202a72bb6f4d1803edab5e7e14e53e89592be0e5a9bdcefb07ac",
-      "bytes": 98387
     },
     {
       "path": "assets/welcome-DoPKnGcG.js",
@@ -61,13 +61,13 @@
     },
     {
       "path": "background.js",
-      "sha256": "d274a4233bf4f8f04d9e00f79c7f6890c8fb9b0a1e104f7502cd914240f62248",
-      "bytes": 68090
+      "sha256": "8dee5440fa2124d8dbed58aa44cad5435b4d29e98be779ad30b3d42da755141b",
+      "bytes": 73380
     },
     {
       "path": "content.js",
-      "sha256": "bacc8513ba1ae3e58c3f3ef74ed0d8efc96c07cadd9e10037c8fc035fa5f7326",
-      "bytes": 10930
+      "sha256": "561777613f7f50c3a73287f4d8e9ecf02fb931954ef1a92832aa0dc156557568",
+      "bytes": 12327
     },
     {
       "path": "icons/icon-128.png",
@@ -96,17 +96,17 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "f2f538010e0a6000c2fb622990c829b43bcf6d5504a9ef181ffe7daf375074b9",
-      "bytes": 1345
+      "sha256": "ff0dcb4e3ade5aba629e32f02b688ff3c921f9c4930936da17c812060b9ca116",
+      "bytes": 1363
     },
     {
       "path": "onboarding.html",
-      "sha256": "b7762f22b4c1a4b6d4235d4d79ba308b2c83c2e7b69423a9931a1716ae1e5f91",
+      "sha256": "dfd794ed521bfa41a8d80037af86854a88acd4944ff8b38ee6f7b71c98e47413",
       "bytes": 528
     },
     {
       "path": "settings.html",
-      "sha256": "eb9ac72af3cc8d429d2fd7053699105549f6af299c5ef045cf358fd9cae7b658",
+      "sha256": "97cbb3c87737464390dab2ad54d74adc471e3f0638b425034aad54fddb2e599f",
       "bytes": 514
     },
     {
@@ -115,5 +115,5 @@
       "bytes": 217
     }
   ],
-  "pinnedAt": "2026-12-05T21:14:03.160Z"
+  "pinnedAt": "2026-12-13T16:24:11.449Z"
 }

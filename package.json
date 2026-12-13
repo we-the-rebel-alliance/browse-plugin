@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@we-the-rebel-alliance/browse-plugin",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "private": true,
   "type": "module",
   "description": "Give an agent the person's own browser through the browse extension: their tabs, logins and 2FA",
@@ -104,6 +104,56 @@
           "type": "boolean",
           "default": true,
           "description": "Check the pinned binary's SHA-256 before running it."
+        },
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A browser store id the relay accepts a store extension from; sets OPENCODE_BROWSER_STORE_ID."
+        },
+        "extensionOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^chrome-extension://[a-p]{32}$"
+          },
+          "minItems": 1,
+          "description": "The extension origins the relay accepts, each \"chrome-extension://\" and 32 letters a to p; sets OPENCODE_BROWSER_EXTENSION_ORIGINS."
+        },
+        "dataHome": {
+          "type": "string",
+          "minLength": 1,
+          "description": "browse's data root, where the relay token and pairing codes live; sets OPENCODE_BROWSER_HOME."
+        },
+        "relayPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The relay's port; sets OPENCODE_BROWSER_PORT. Omitted, browse's default 19988."
+        },
+        "humanInput": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let the relay move the pointer and type like a person. Off by default: an agent that pretends to be one is a stealth default this plugin refuses."
+        },
+        "defaultTarget": {
+          "type": "string",
+          "enum": [
+            "host",
+            "real",
+            "managed",
+            "device"
+          ],
+          "description": "The browser target a new tab binds to. Omitted, the target the mode implies."
+        },
+        "screenUrl": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A host screen coordinator's /v1/screens base URL, such as http://127.0.0.1:8788; METAL_SCREEN_URL when omitted. Without one, nothing is coordinated and the plugin stands alone."
+        },
+        "screenId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The host coordinator's screen id for this computer's desktop screen."
         }
       }
     },

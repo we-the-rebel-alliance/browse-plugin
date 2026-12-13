@@ -81,6 +81,9 @@ describe("the plugin on the real host", () => {
         expect((report.output as { binary?: unknown }).binary).toBeDefined()
         expect((report.output as { relay?: unknown }).relay).toBeDefined()
         expect((report.output as { extension?: unknown }).extension).toBeDefined()
+        // The targets a new tab can bind, and no coordinator row: this is a standalone host.
+        expect((report.output as { targets?: unknown }).targets).toEqual({ available: ["real", "managed"], default: "real" })
+        expect(report.output).not.toHaveProperty("screens")
       }
 
       // 6. The MCP server is registered, and the TUI is kept and reads report over the same RPC id.

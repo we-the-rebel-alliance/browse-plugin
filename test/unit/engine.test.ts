@@ -86,7 +86,7 @@ describe("resolution", () => {
     const cacheRoot = join(root, "cache")
     mkdirSync(join(root, "manifest"), { recursive: true })
     writeFileSync(join(root, "manifest", "browse.json"), JSON.stringify({
-      version: "0.3.1",
+      version: "0.4.0",
       upstream: "https://github.com/anomalyco/browse",
       licence: "MIT",
       targets: { [key]: { target: "test", sha256: options.pinned ?? sha(binary), bytes: Buffer.byteLength(binary) } },
@@ -126,7 +126,7 @@ describe("resolution", () => {
     const r = release("binary")
     place(r.cached, "binary")
     const info = await resolveBinary({ packageRoot: r.root, cacheRoot: r.cacheRoot })
-    expect(info).toMatchObject({ source: "package", version: "0.3.1", verified: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
+    expect(info).toMatchObject({ source: "package", version: "0.4.0", verified: true, tested: true, path: r.cached, pinnedSha256: sha("binary") })
   })
 
   test("a cached binary that is not the pinned bytes is never run: without permission it is refused, and the file stays", async () => {

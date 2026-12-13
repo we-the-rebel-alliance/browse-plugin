@@ -188,7 +188,7 @@ interface HostRpc {
 }
 
 /** The part of the plugin context a core request needs: the engine's plugin RPC. */
-export interface CoreRpcContext {
+interface CoreRpcContext {
   readonly rpc: (definition: unknown) => HostRpc
 }
 
@@ -219,7 +219,7 @@ export async function requestCore(context: CoreRpcContext, request: CoreRpcReque
  * Whether the engine's seal vouches for an answer. Only the boolean `true` does: a promise, any other value and a
  * check that throws are all a no.
  */
-export function sealVouches(engine: EngineSeal, requestId: string, answer: unknown, seal: unknown): boolean {
+function sealVouches(engine: EngineSeal, requestId: string, answer: unknown, seal: unknown): boolean {
   try {
     return engine.answerMatches(requestId, answer, seal) === true
   } catch {
@@ -301,7 +301,7 @@ export function chromeDeclared(holder: object = globalThis): boolean {
  * The engine's seal, when the host published one. Absent on a host that does not seal its core plugin's answers, such as
  * stock OpenCode; then there is nothing to check an answer against, so no request is filed at all.
  */
-export function sealOf(holder: object = globalThis): EngineSeal | undefined {
+function sealOf(holder: object = globalThis): EngineSeal | undefined {
   try {
     const seal = (holder as Record<symbol, unknown>)[SEAL_SYMBOL]
     return typeof seal === "object" && seal !== null && typeof (seal as EngineSeal).answerMatches === "function" ? (seal as EngineSeal) : undefined

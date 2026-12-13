@@ -2,7 +2,7 @@
   "schema": 1,
   "plugin": "browse-plugin",
   "repository": "we-the-rebel-alliance/browse-plugin",
-  "tag": "v0.0.7",
+  "tag": "v0.0.8",
   "built": {
     "commit": "20d641bb055d9d5b0b77ac52a793292fa895cd55",
     "run": 0,
@@ -12,46 +12,46 @@
     "browse": {
       "darwin-arm64": {
         "name": "browse-darwin-arm64.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-darwin-arm64.gz",
-        "bytes": 3281619,
-        "sha256": "3fec50704801c1d8b6040742e3f3b3964add5e734cbb358a6a5f33baca3a372d",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.8/browse-darwin-arm64.gz",
+        "bytes": 3501259,
+        "sha256": "27dc1597a3bfd543692f95fb2993cb64765f3926bfbc9366c21b84083f468638",
         "executable": {
           "name": "browse",
-          "bytes": 5676336,
-          "sha256": "7faa93a29580f63fbb6ff38368155ede29b22f1604f05c55d4979e34e235a86a"
+          "bytes": 6203440,
+          "sha256": "4cde5769010248ae6be380f10c98782f671f97291cad217a4405d932ab495c7e"
         }
       },
       "darwin-x64": {
         "name": "browse-darwin-x64.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-darwin-x64.gz",
-        "bytes": 3494249,
-        "sha256": "010f1360e0995f7ea3f5470599c56da87ea27debd5de5b183176bb5f49fac903",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.8/browse-darwin-x64.gz",
+        "bytes": 3759028,
+        "sha256": "fed301cc884c6034328fb7659e8b6c839139370498130f419706642c55c3795c",
         "executable": {
           "name": "browse",
-          "bytes": 6968800,
-          "sha256": "bc0211fa2c8b09e286737f3b6c1273966bcc3ac210fa8f85f4b7a279a8386f29"
+          "bytes": 7571192,
+          "sha256": "f6cec19aa722e28a64f0cb60f06d8b50d3e79830955b37d299554aa82cd286ce"
         }
       },
       "linux-arm64-gnu": {
         "name": "browse-linux-arm64-gnu.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-linux-arm64-gnu.gz",
-        "bytes": 3719092,
-        "sha256": "f9ee6b399e3289a1d00d3c22fdf08769e5415225db9394a90eedc65f36792ced",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.8/browse-linux-arm64-gnu.gz",
+        "bytes": 3909393,
+        "sha256": "4dd01fc2082b2f6ebe0dc11d522615cd5bcdddd9621ae8e17721247e806d12cb",
         "executable": {
           "name": "browse",
-          "bytes": 6982056,
-          "sha256": "fd5dedcb52a65ccf0e3d637a084444a8d5bddd3163e48bb6002f484b9d065963"
+          "bytes": 7360288,
+          "sha256": "98e253d54e7c3dc12ecb9eb3c3549dcac3f4912bf540ef85088794dbb480b4a6"
         }
       },
       "linux-x64-gnu": {
         "name": "browse-linux-x64-gnu.gz",
-        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/browse-linux-x64-gnu.gz",
-        "bytes": 3897809,
-        "sha256": "cbd450fed45b5aade4701c54630626922b6f68a3982f4531670b866cb1959f4c",
+        "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.8/browse-linux-x64-gnu.gz",
+        "bytes": 4108800,
+        "sha256": "92734a2b4b9114eb8632b11ae7c2a0426a1d9d6eb32f3057b706870fad044c8e",
         "executable": {
           "name": "browse",
-          "bytes": 8313400,
-          "sha256": "7298d7d6f5d4ea7247150f3f9b6289343cb31838ae9d0f53fd7375a1a39039d9"
+          "bytes": 8772400,
+          "sha256": "999917561bed6c7e30a59d8a0eccd0c3e1f91812afe7f840909bc877ffd01a7b"
         }
       }
     }
@@ -59,7 +59,7 @@
   "licences": [
     {
       "name": "LICENSE.browse",
-      "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.7/LICENSE.browse",
+      "url": "https://github.com/we-the-rebel-alliance/browse-plugin/releases/download/v0.0.8/LICENSE.browse",
       "bytes": 1065,
       "sha256": "625f0f619133f89bbbb2abe37369613dfa1885eba1e50d02170deb62bb42cb6b"
     }

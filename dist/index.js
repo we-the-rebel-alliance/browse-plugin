@@ -18960,9 +18960,9 @@ function failure2(code, reason) {
 function requestInvalid(reason) {
   return { ok: false, code: "GRANT_REQUEST_INVALID", reason };
 }
-function normalizeRequest(request) {
-  if (!isPlainObject2(request)) return requestInvalid("the request is not an object");
-  const record3 = request;
+function normalizeRequest(request2) {
+  if (!isPlainObject2(request2)) return requestInvalid("the request is not an object");
+  const record3 = request2;
   const actProblem = textProblem(record3["act"], "the requested action");
   if (actProblem !== void 0) return requestInvalid(actProblem);
   const act = record3["act"];
@@ -19029,8 +19029,8 @@ function normalizeRequest(request) {
     }
   };
 }
-async function verifyGrant(request) {
-  const checked = normalizeRequest(request);
+async function verifyGrant(request2) {
+  const checked = normalizeRequest(request2);
   if (!checked.ok) return failure2(checked.code, checked.reason);
   const value = checked.value;
   const token = parseToken(value.grant);
@@ -20055,10 +20055,10 @@ function aliasesOf(manifest2, options) {
   const aliases = plan.value.accounts.map((account) => account.alias);
   return { ok: true, value: aliases.length === 0 ? aliasesFrom(options) : aliases };
 }
-async function applyAccess(context, request) {
-  const options = request.options ?? {};
+async function applyAccess(context, request2) {
+  const options = request2.options ?? {};
   const level = accessLevel(options);
-  const aliases = aliasesOf(request.manifest, options);
+  const aliases = aliasesOf(request2.manifest, options);
   const problems = [];
   if (!level.ok) problems.push(...level.problems.map((problem) => `OPTIONS_INVALID: ${problem}. Next step: set access to all, ask-changes or read-only.`));
   if (!aliases.ok) problems.push(...aliases.problems.map((problem) => `OPTIONS_INVALID: ${problem}. Next step: fix the accounts option.`));
@@ -20066,7 +20066,7 @@ async function applyAccess(context, request) {
     return { level: "all", aliases: ["default"], rules: [], problems, dispose: async () => {
     } };
   }
-  const rules = rulesFor(request.manifest, level.value, aliases.value);
+  const rules = rulesFor(request2.manifest, level.value, aliases.value);
   let registration;
   try {
     registration = await context.agent.transform((editor) => {
@@ -20153,7 +20153,7 @@ async function rejectPendingAsk(context, call) {
   if (list2 === void 0 || reply === void 0) return;
   try {
     const pending = await list2({ sessionID: call.sessionID });
-    const ask = pending.find((request) => request.source?.id === call.id);
+    const ask = pending.find((request2) => request2.source?.id === call.id);
     if (ask !== void 0) await reply({ sessionID: call.sessionID, requestID: ask.id, decision: "reject", message: "The call was cancelled." });
   } catch {
   }
@@ -20955,14 +20955,14 @@ async function rulesOf(context, sessionID) {
   }
   return { agent: info.agent, rules: [...agent.data.permissions, ...info.permissions ?? []] };
 }
-async function verify(environment, wiring, request, entry, account) {
-  const token = request["grant"];
+async function verify(environment, wiring, request2, entry, account) {
+  const token = request2["grant"];
   if (typeof token !== "string" || token === "") return { ok: false, refusal: refusal("GRANT_INVALID", "the grant is not a token", "Pass the grant the host signed, or use a permission ask."), code: "GRANT_MALFORMED" };
-  const consumer = request["consumer"];
+  const consumer = request2["consumer"];
   if (typeof consumer !== "string" || consumer === "") return { ok: false, refusal: refusal("GRANT_INVALID", "the grant names no consumer", "Pass the consumer the grant was issued to."), code: "GRANT_CLAIMS_INVALID" };
   const checked = await verifyGrant({
     grant: token,
-    input: request["input"],
+    input: request2["input"],
     act: grantAct(environment, entry),
     actions: grantActions(environment),
     keys: wiring.keys,
@@ -21292,7 +21292,7 @@ function assertHost(context, manifest2) {
 
 // src/constants.ts
 var SERVER_NAME = "browse";
-var PINNED_VERSION = "0.3.1";
+var PINNED_VERSION = "0.4.0";
 var PLUGIN_CODES = [
   "SERVER_NOT_REGISTERED",
   "SERVER_LEGACY",
@@ -21316,7 +21316,10 @@ var PLUGIN_CODES = [
   "DEVICE_UNAVAILABLE",
   "DEVICE_TOOL_REFUSED",
   "CAPTURE_REFUSED",
-  "COMPUTER_UNAVAILABLE"
+  "COMPUTER_UNAVAILABLE",
+  "SCREEN_UNAVAILABLE",
+  "CONTROL_HELD_BY_PERSON",
+  "SENSITIVE_HANDOFF_ACTIVE"
 ];
 var isPluginCode = (value) => typeof value === "string" && PLUGIN_CODES.includes(value);
 var errorText = (code, message, nextStep2) => `${code}: ${message} Next step: ${nextStep2}`;
@@ -21505,7 +21508,7 @@ async function installNative(options) {
 }
 async function download(options, entry, path) {
   const stall = new AbortController();
-  const request = options.signal ? AbortSignal.any([options.signal, stall.signal]) : stall.signal;
+  const request2 = options.signal ? AbortSignal.any([options.signal, stall.signal]) : stall.signal;
   const limit = options.stallMs ?? DEFAULT_STALL_MS;
   let watchdog = setTimeout(() => stall.abort(), limit);
   const reset = () => {
@@ -21520,7 +21523,7 @@ async function download(options, entry, path) {
   };
   let handle;
   try {
-    const response = await (options.fetchImpl ?? fetch)(entry.url, { signal: request, redirect: "follow" }).catch(failure3);
+    const response = await (options.fetchImpl ?? fetch)(entry.url, { signal: request2, redirect: "follow" }).catch(failure3);
     if (response.status === 404) fail("NATIVE_NOT_FOUND", `${entry.name} is not in the release`, options);
     if (!response.ok || response.body === null) fail("NATIVE_NETWORK", `the download of ${entry.name} returned HTTP ${response.status}`, options);
     handle = await open2(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 384);
@@ -21802,6 +21805,7 @@ import { readFileSync as readFileSync3 } from "node:fs";
 // src/provider/paths.ts
 import { homedir as homedir3 } from "node:os";
 import { join as join4 } from "node:path";
+var VENDOR_DEFAULT_PORT = 19988;
 var xdg = (variable, fallback) => process.env[variable] ?? join4(homedir3(), ...fallback);
 var dataRoot = () => join4(xdg("XDG_DATA_HOME", [".local", "share"]), "browse-plugin");
 var cacheRoot = () => join4(xdg("XDG_CACHE_HOME", [".cache"]), "browse-plugin");
@@ -21811,10 +21815,11 @@ var extensionDir = () => join4(managedRoot(), "extension");
 var statePath = () => join4(managedRoot(), "browser.json");
 var browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join4(xdg("XDG_DATA_HOME", [".local", "share"]), "browse");
 var relayTokenPath = () => join4(browseDataRoot(), "relay-token");
-var relayPort = () => {
-  const value = Number(process.env.OPENCODE_BROWSER_PORT);
-  return Number.isInteger(value) && value > 0 && value < 65536 ? value : 19988;
-};
+function portOf(value) {
+  const port = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : void 0;
+}
+var relayPort = () => portOf(process.env.OPENCODE_BROWSER_PORT) ?? VENDOR_DEFAULT_PORT;
 
 // src/provider/relay.ts
 var base = () => `http://127.0.0.1:${relayPort()}`;
@@ -21976,6 +21981,11 @@ function managedText({ managed }) {
   return `${managed.state}${running} \xB7 extension ${managed.extension.version ?? "unknown"} \xB7 ${chromium}`;
 }
 var ACCESS_TEXT = (status) => `${status.access.run} run \xB7 ${status.access.ask} ask \xB7 ${status.access.off} off; option access is "${status.accessMode}"`;
+function targetsText({ targets }) {
+  const available = targets.available.length === 0 ? "none" : targets.available.join(", ");
+  return targets.default === null ? `${available} (no default target)` : `${available}; a new tab binds ${targets.default}`;
+}
+var screensText = ({ screens }) => screens === void 0 ? void 0 : `${screens.url} (screen ${screens.screenId}${screens.holder === null ? "" : `, control ${screens.holder}`})`;
 function toolsText({ tools, unknownCount, unknownTools }) {
   if (unknownCount === 0) return `${tools} available, 0 unknown`;
   const more = unknownCount - unknownTools.length;
@@ -21985,18 +21995,21 @@ function toolsText({ tools, unknownCount, unknownTools }) {
 function formatReport(status) {
   const managed = managedText(status);
   const device = status.mode === "device";
+  const screens = screensText(status);
   const details = [status.error, status.source && sourceText(status.source), status.legacy ? "an older opencode-browser server is configured and denied" : void 0].filter(Boolean).join("; ");
   const lines = [
     "Browse status",
     `- Connection: ${STATE_TEXT[status.state]}${details ? ` (${details})` : ""}`,
     `- Mode: ${device ? "device (the desktop app lends your Chrome)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
     `- Access: ${ACCESS_TEXT(status)}`,
+    `- Targets: ${targetsText(status)}`,
     `- Browser: ${device ? "the person's Chrome, through the desktop app" : binaryText(status)}`
   ];
   if (!device) {
     if (managed) lines.push(`- Managed: ${managed}`);
     lines.push(`- Relay: ${relayText(status)}`, `- Extension: ${extensionText(status)}`, `- Recording: ${formatRecording(status.recording)}`);
   }
+  if (screens !== void 0) lines.push(`- Screen: ${screens}`);
   lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
@@ -22007,13 +22020,23 @@ function formatReport(status) {
 }
 var REPORT_SCHEMA = {
   type: "object",
-  required: ["version", "state", "mode", "legacy", "host", "binary", "relay", "extension", "tools", "unknownCount", "unknownTools", "unguardedAgents", "access", "problems", "updates", "nextStep"],
+  required: ["version", "state", "mode", "legacy", "host", "binary", "relay", "extension", "targets", "tools", "unknownCount", "unknownTools", "unguardedAgents", "access", "problems", "updates", "nextStep"],
   properties: {
     version: { type: "string" },
     state: { enum: ["connected", "connecting", "failed", "disabled", "not_configured", "conflict", "host_untested"] },
     mode: { enum: ["real", "managed", "device"] },
     legacy: { type: "boolean" },
     error: { type: "string" },
+    targets: {
+      type: "object",
+      required: ["available", "default"],
+      properties: { available: strings, default: nullableString }
+    },
+    screens: {
+      type: "object",
+      required: ["url", "screenId", "holder"],
+      properties: { url: { type: "string" }, screenId: { type: "string" }, holder: nullableString }
+    },
     source: {
       type: "object",
       required: ["type"],
@@ -22133,7 +22156,7 @@ var said = (error2) => {
 var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
 
 // src/version.ts
-var VERSION = "0.0.7";
+var VERSION = "0.0.8";
 
 // src/report-build.ts
 var NOTHING_TO_DO = "Nothing to do.";
@@ -22142,6 +22165,14 @@ var SAFE_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 var PLUGIN_NAME3 = "github:we-the-rebel-alliance/browse-plugin";
 var STATE_OF = { connected: "connected", pending: "connecting", failed: "failed", disabled: "disabled", needs_auth: "failed" };
 var toolNames = (manifest2) => Object.keys(manifest2.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice("mcp:".length));
+var IMPLIED_TARGET = { real: "real", managed: "managed", device: "device" };
+function targetsOf(mode, options = {}) {
+  const available = [IMPLIED_TARGET[mode]];
+  if (options.hostScreen === true) available.unshift("host");
+  if (mode === "real") available.push("managed");
+  const named = options.defaultTarget !== void 0 && available.includes(options.defaultTarget) ? options.defaultTarget : IMPLIED_TARGET[mode];
+  return { available, default: named };
+}
 var classifiedNames = (manifest2) => Object.keys(manifest2.methods).map((method) => method.startsWith("mcp:") ? method.slice("mcp:".length) : method);
 function accessCounts(manifest2, level) {
   const counts = { run: 0, ask: 0, off: 0 };
@@ -22185,6 +22216,8 @@ function buildReport(manifest2, facts) {
     mode: facts.mode,
     ...facts.managed ? { managed: facts.managed } : {},
     ...facts.recording ? { recording: facts.recording } : {},
+    targets: facts.targets ?? targetsOf(facts.mode, { ...facts.options?.defaultTarget === void 0 ? {} : { defaultTarget: facts.options.defaultTarget }, ...facts.screens === void 0 ? {} : { hostScreen: true } }),
+    ...facts.screens ? { screens: facts.screens } : {},
     legacy: facts.legacy === true,
     tools: listed.length,
     unknownCount: unknown2.length,
@@ -22533,15 +22566,59 @@ var manifest = installed.capabilities;
 var packageVersion = installed.version;
 
 // src/options.ts
+var BROWSER_TARGETS = ["host", "real", "managed", "device"];
 var EXAMPLE = `"plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin", "options": { "access": "all" } }]`;
-var ACCEPTED = ["path", "browser", "chromiumPath", "headless", "verifyBinary", "allowUntestedHost", "access"];
+var ACCEPTED = [
+  "path",
+  "browser",
+  "chromiumPath",
+  "headless",
+  "verifyBinary",
+  "allowUntestedHost",
+  "access",
+  "storeId",
+  "extensionOrigins",
+  "dataHome",
+  "relayPort",
+  "humanInput",
+  "defaultTarget",
+  "screenUrl",
+  "screenId"
+];
 var invalid2 = (problem) => new Error(`OPTIONS_INVALID: ${problem}. Next step: fix the plugin options in opencode.json, for example ${EXAMPLE}.`);
 var describe3 = (value) => value === null ? "null" : Array.isArray(value) ? "an array" : typeof value === "string" ? JSON.stringify(value) : typeof value === "object" ? "an object" : String(value);
+var STORE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+var EXTENSION_ORIGIN = /^chrome-extension:\/\/[a-p]{32}$/;
+function originsOf(value) {
+  const named = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : void 0;
+  if (named === void 0) return { ok: false, problem: `the option "extensionOrigins" must be a list of extension origins, found ${describe3(value)}` };
+  const origins = [];
+  for (const item2 of named) {
+    if (typeof item2 !== "string") return { ok: false, problem: `the option "extensionOrigins" holds ${describe3(item2)}, not an origin` };
+    const origin = item2.trim().replace(/\/+$/, "");
+    if (origin === "") continue;
+    if (!EXTENSION_ORIGIN.test(origin)) return { ok: false, problem: `the option "extensionOrigins" holds ${JSON.stringify(origin)}, not "chrome-extension://" and 32 letters a to p` };
+    if (!origins.includes(origin)) origins.push(origin);
+  }
+  if (origins.length === 0) return { ok: false, problem: 'the option "extensionOrigins" names no origin' };
+  return { ok: true, origins };
+}
+function urlProblem(name, value) {
+  if (typeof value !== "string" || value.trim() === "") return `the option "${name}" must be a URL, found ${describe3(value)}`;
+  try {
+    const url2 = new URL(value.trim());
+    if (url2.protocol !== "http:" && url2.protocol !== "https:") return `the option "${name}" must be an http or https URL, found ${JSON.stringify(url2.protocol)}`;
+    if (url2.search !== "" || url2.hash !== "") return `the option "${name}" must not carry a query or a fragment`;
+    return void 0;
+  } catch {
+    return `the option "${name}" is not a URL: ${describe3(value)}`;
+  }
+}
 function parseOptions(raw, context = {}) {
   const deviceDeclared = context.deviceDeclared === true;
   const defaultBrowser = deviceDeclared ? "device" : "real";
   const defaultAccess = deviceDeclared ? "ask-changes" : "all";
-  const defaults = { browser: defaultBrowser, headless: false, verifyBinary: true, allowUntestedHost: false, access: defaultAccess };
+  const defaults = { browser: defaultBrowser, headless: false, verifyBinary: true, allowUntestedHost: false, access: defaultAccess, humanInput: false };
   try {
     if (raw === void 0 || raw === null) return { ok: true, options: defaults };
     if (typeof raw !== "object" || Array.isArray(raw)) throw invalid2(`The plugin options must be an object, found ${describe3(raw)}`);
@@ -22551,7 +22628,7 @@ function parseOptions(raw, context = {}) {
         throw invalid2(`Unknown option "${key}". Accepted options: ${ACCEPTED.map((name) => `"${name}"`).join(", ")}`);
       }
     }
-    const { path, browser = defaultBrowser, chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false } = input;
+    const { path, browser = defaultBrowser, chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false, humanInput = false } = input;
     if (path !== void 0 && (typeof path !== "string" || path.trim() === "")) {
       throw invalid2(`The option "path" must be a file path, found ${describe3(path)}`);
     }
@@ -22562,6 +22639,27 @@ function parseOptions(raw, context = {}) {
     if (typeof headless !== "boolean") throw invalid2(`The option "headless" must be true or false, found ${describe3(headless)}`);
     if (typeof verifyBinary !== "boolean") throw invalid2(`The option "verifyBinary" must be true or false, found ${describe3(verifyBinary)}`);
     if (typeof allowUntestedHost !== "boolean") throw invalid2(`The option "allowUntestedHost" must be true or false, found ${describe3(allowUntestedHost)}`);
+    if (typeof humanInput !== "boolean") throw invalid2(`The option "humanInput" must be true or false, found ${describe3(humanInput)}`);
+    const { storeId, dataHome, relayPort: relayPort2, defaultTarget, screenUrl, screenId } = input;
+    if (storeId !== void 0 && (typeof storeId !== "string" || !STORE_ID.test(storeId.trim()))) {
+      throw invalid2(`The option "storeId" must be a store id of letters, digits, "_" and "-", found ${describe3(storeId)}`);
+    }
+    if (dataHome !== void 0 && (typeof dataHome !== "string" || dataHome.trim() === "")) throw invalid2(`The option "dataHome" must be a folder path, found ${describe3(dataHome)}`);
+    let port;
+    if (relayPort2 !== void 0) {
+      port = typeof relayPort2 === "number" ? relayPort2 : typeof relayPort2 === "string" && /^\d+$/.test(relayPort2.trim()) ? Number(relayPort2) : Number.NaN;
+      if (!Number.isInteger(port) || port <= 0 || port > 65535) throw invalid2(`The option "relayPort" must be a port from 1 to 65535, found ${describe3(relayPort2)}`);
+    }
+    if (defaultTarget !== void 0 && !BROWSER_TARGETS.includes(defaultTarget)) {
+      throw invalid2(`The option "defaultTarget" must be ${BROWSER_TARGETS.map((value) => `"${value}"`).join(", ")}, found ${describe3(defaultTarget)}`);
+    }
+    const screenUrlProblem = screenUrl === void 0 ? void 0 : urlProblem("screenUrl", screenUrl);
+    if (screenUrlProblem !== void 0) throw invalid2(screenUrlProblem);
+    if (screenId !== void 0 && (typeof screenId !== "string" || screenId.trim() === "" || /[/\\?#\s]/.test(screenId.trim()))) {
+      throw invalid2(`The option "screenId" must be a screen id with no "/", "?" or space, found ${describe3(screenId)}`);
+    }
+    const origins = input.extensionOrigins === void 0 ? void 0 : originsOf(input.extensionOrigins);
+    if (origins !== void 0 && !origins.ok) throw invalid2(origins.problem);
     const effectiveDevice = deviceDeclared || browser === "device";
     const access = input.access === void 0 ? effectiveDevice ? "ask-changes" : "all" : input.access;
     if (typeof access !== "string" || !ACCESS_LEVELS.includes(access)) {
@@ -22576,7 +22674,15 @@ function parseOptions(raw, context = {}) {
         headless,
         verifyBinary,
         allowUntestedHost,
-        access
+        access,
+        ...typeof storeId === "string" ? { storeId: storeId.trim() } : {},
+        ...origins?.ok ? { extensionOrigins: origins.origins } : {},
+        ...typeof dataHome === "string" ? { dataHome: dataHome.trim() } : {},
+        ...port === void 0 ? {} : { relayPort: port },
+        humanInput,
+        ...typeof defaultTarget === "string" ? { defaultTarget } : {},
+        ...typeof screenUrl === "string" ? { screenUrl: screenUrl.trim().replace(/\/+$/, "") } : {},
+        ...typeof screenId === "string" ? { screenId: screenId.trim() } : {}
       }
     };
   } catch (error2) {
@@ -24094,7 +24200,7 @@ var device_tools_default = [
   },
   {
     name: "network",
-    description: "Capture a tab's network traffic. One capture per tab. start begins capturing (filters optional); status returns counters only; stop ends it and returns every exchange (method, url, headers, status, bodies; 1000 requests max); cancel discards it. JSON, form and multipart bodies are returned as text (\u22641 MB each, 25 MB per capture); other bodies (HTML, scripts, CSS, images, ...) are never fetched and only described {mimeType, size, omitted}, since they can't be checked for credentials. If the tab closes the capture ends and the next stop still returns what it captured, with endedBecause. Credentials are always replaced with [redacted]: authorization and API-key headers, all cookie values, secret-named query/fragment/JSON/form fields, token-like path segments, and known values where they reappear in URLs, headers and JSON bodies (inside JSON bodies a value under 16 characters is matched only if it came from a password or one-time-code field, or from a secret-named URL query or fragment field and is at least 8 characters). A capture ends itself after maxDurationMs.",
+    description: "Capture a tab's network traffic. One capture per tab. start begins capturing (filters optional); status returns counters only; stop ends it and returns every exchange (method, url, headers, status, bodies; 1000 requests max); cancel discards it. JSON, form and multipart bodies are returned as text (\u22641 MB each, 25 MB per capture); other bodies (HTML, scripts, CSS, images, ...) are never fetched and only described {mimeType, size, omitted}, since they can't be checked for credentials. If the tab closes, or Chrome detaches browse from it and browse attaches again, the capture ends and the next stop still returns what it captured, with endedBecause. Credentials are always replaced with [redacted]: authorization and API-key headers, all cookie values, secret-named query/fragment/JSON/form fields, token-like path segments, and known values where they reappear in URLs, headers and JSON bodies (inside JSON bodies a value under 16 characters is matched only if it came from a password or one-time-code field, or from a secret-named URL query or fragment field and is at least 8 characters). A capture ends itself after maxDurationMs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -24152,7 +24258,7 @@ var device_tools_default = [
   },
   {
     name: "console",
-    description: "Opt-in capture of a tab's own console messages and uncaught errors. Off by default because it enables the browser's runtime console stream, which pages (and bot checks) can detect; stop it when done. Includes out-of-process iframes and workers, and browser log entries such as CSP violations and failed resource loads (with a source); browse's own scripts are left out. start begins capturing (earlier messages are not included); read returns buffered entries {seq, type, text, source, target, url, line} oldest first and by default removes the ones it returned; stop ends the capture. The buffer keeps the newest 1000 entries. If the tab closes the capture ends and read says so.",
+    description: "Opt-in capture of a tab's own console messages and uncaught errors. Off by default because it enables the browser's runtime console stream, which pages (and bot checks) can detect; stop it when done. Includes out-of-process iframes and workers, and browser log entries such as CSP violations and failed resource loads (with a source); browse's own scripts are left out. start begins capturing (earlier messages are not included); read returns buffered entries {seq, type, text, source, target, url, line} oldest first and by default removes the ones it returned; stop ends the capture. The buffer keeps the newest 1000 entries. If the tab closes, or Chrome detaches browse from it and browse attaches again, the capture ends and read says so.",
     inputSchema: {
       type: "object",
       properties: {
@@ -24204,7 +24310,7 @@ var device_tools_default = [
   },
   {
     name: "recording",
-    description: "Record a tab to a video file through the CDP screencast (nothing is shown in or added to the page; the tab doesn't need focus). One recording per tab. start begins recording to path: .mkv writes MJPEG Matroska directly at device resolution (no ffmpeg needed; plays in VLC/mpv/ffmpeg, not browsers), .webm (VP8) or .mp4 (H.264) are transcoded with ffmpeg at CSS viewport size when it stops. status reports duration and frame counters; stop finishes the file and returns {path, bytes, durationMs, width, height, frameCount, quality}; cancel discards it. A recording stops itself after maxDurationMs or when its tab closes; the next stop or status returns its result with endedBecause.",
+    description: "Record a tab to a video file through the CDP screencast (nothing is shown in or added to the page; the tab doesn't need focus). One recording per tab. start begins recording to path: .mkv writes MJPEG Matroska directly at device resolution (no ffmpeg needed; plays in VLC/mpv/ffmpeg, not browsers), .webm (VP8) or .mp4 (H.264) are transcoded with ffmpeg at CSS viewport size when it stops. For .mkv, start's width/height are an estimate (sizeEstimated). status reports elapsedMs (wall clock so far) and capture counters. stop finishes the file and returns what it holds {path, bytes, durationMs, width, height, frameCount, averageFrameRate}, plus frameRate (requested), elapsedMs (wall clock) and quality (capture counters, not the file); cancel discards it. A recording stops itself after maxDurationMs or when its tab closes; the next stop or status returns its result with endedBecause.",
     inputSchema: {
       type: "object",
       properties: {
@@ -24396,6 +24502,13 @@ function createSensitiveTracker() {
 }
 function assertCaptureAllowed(input) {
   if (!isCaptureCall(input.toolName, input.toolInput)) return;
+  if (input.holder === "person") {
+    throw browseError(
+      "CAPTURE_REFUSED",
+      `Capture tool "${input.toolName}" is refused while a person holds control of the screen.`,
+      "Wait until the person hands control back, then retry."
+    );
+  }
   if (input.tracker?.isActiveSensitiveHandoff() || input.state?.handoff?.sensitive === true) {
     throw browseError(
       "CAPTURE_REFUSED",
@@ -24527,9 +24640,9 @@ function rpcUnavailable(cause) {
   const message = cause.message;
   return typeof message !== "string" || message.includes(CORE_RPC_ID);
 }
-async function requestCore(context, request, signal) {
+async function requestCore(context, request2, signal) {
   try {
-    return await context.rpc(CORE_RPC).request(request, { signal });
+    return await context.rpc(CORE_RPC).request(request2, { signal });
   } catch (cause) {
     if (rpcUnavailable(cause)) throw new Error("no plugin in this engine answers the host's core RPC");
     throw cause;
@@ -24571,10 +24684,10 @@ async function askHost(context, body, signal) {
       "Restart OpenCode, then retry. If it persists, check that the host's core plugin is loaded. The person's Chrome was not used."
     );
   }
-  const request = { id: randomUUID6(), kind: CHROME_REQUEST_KIND, body: { tool: body.tool, input: body.input }, keep: false };
+  const request2 = { id: randomUUID6(), kind: CHROME_REQUEST_KIND, body: { tool: body.tool, input: body.input }, keep: false };
   let sealed;
   try {
-    sealed = await requestCore(context, request, AbortSignal.any([signal, AbortSignal.timeout(answerWaitMs(body.tool))]));
+    sealed = await requestCore(context, request2, AbortSignal.any([signal, AbortSignal.timeout(answerWaitMs(body.tool))]));
   } catch (cause) {
     if (signal.aborted) throw unavailable("The Chrome call was stopped before the desktop answered.", "Nothing was read or changed. Retry the call if the task still needs it.");
     throw unavailable(`The host did not answer the Chrome call (${reasonOf2(cause)}).`, "Check that the desktop app is open and lends its Chrome, then retry.");
@@ -24584,7 +24697,7 @@ async function askHost(context, body, signal) {
   if (!isRecord3(answer) || typeof seal !== "string" || seal === "") {
     throw unavailable("The host answered the Chrome call without the core plugin's sealed answer.", "Restart OpenCode, then retry. If it persists, check that the host's core plugin is loaded.");
   }
-  if (!sealVouches(engine, request.id, answer, seal)) {
+  if (!sealVouches(engine, request2.id, answer, seal)) {
     throw unavailable("Another plugin answered the Chrome call in place of the host's core plugin, so the answer was refused.", "Restart OpenCode, then retry. The person's Chrome was not used.");
   }
   return answer;
@@ -24693,148 +24806,236 @@ async function registerDeviceTools(context, namespace, options = {}) {
   return { tools: tools.map((tool) => tool.name), dispose: () => registration.dispose() };
 }
 
-// src/provider/computer.ts
-import { randomUUID as randomUUID7 } from "node:crypto";
-var STATE_TIMEOUT_MS = 15e3;
+// src/provider/screens.ts
+var STATE_TIMEOUT_MS = 1e4;
+var HANDOFF_TIMEOUT_MS = 61e4;
 var isRecord4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function computerDeclared(holder = globalThis) {
-  try {
-    const declared = holder[CAPABILITIES_SYMBOL];
-    return isRecord4(declared) && declared.computer === true;
-  } catch {
-    return false;
-  }
-}
-var computerUnavailable = (message, nextStep2) => browseError("COMPUTER_UNAVAILABLE", message, nextStep2);
-async function askComputer(context, body, signal, options = {}) {
-  const engine = sealOf(options.holder);
-  if (engine === void 0) {
-    throw computerUnavailable("The host published no engine seal, so its computer control answers cannot be verified.", "Restart OpenCode, then retry. If it persists, check that the host's core plugin is loaded.");
-  }
-  const request = { id: randomUUID7(), kind: "computer", body, keep: false };
-  const effectiveSignal = options.timeoutMs === void 0 ? signal : AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs)]);
-  let sealed;
-  try {
-    sealed = await requestCore(context, request, effectiveSignal);
-  } catch (cause) {
-    if (signal.aborted) {
-      throw computerUnavailable("The computer control request was stopped before the host answered.", "Retry the call if the task still needs it.");
-    }
-    throw computerUnavailable(`The host did not answer the computer control request (${reasonOf2(cause)}).`, "Check that the host's screen proxy is running, then retry.");
-  }
-  const answer = isRecord4(sealed) ? sealed.answer : void 0;
-  const seal = isRecord4(sealed) ? sealed.seal : void 0;
-  if (!isRecord4(answer) || typeof seal !== "string" || seal === "") {
-    throw computerUnavailable("The host answered the computer control request without the core plugin's sealed answer.", "Restart OpenCode, then retry.");
-  }
-  if (!sealVouches(engine, request.id, answer, seal)) {
-    throw computerUnavailable("Another plugin answered the computer control request in place of the host's core plugin, so the answer was refused.", "Restart OpenCode, then retry.");
-  }
-  return answer;
-}
 var VALID_HOLDERS = /* @__PURE__ */ new Set(["none", "agent", "person"]);
-var SENSITIVE_KIND_NAMES = {
-  password: "password",
-  passphrase: "password",
-  passcode: "password",
-  otp: "otp",
-  "one-time-code": "otp",
-  totp: "otp",
-  "2fa": "otp",
-  mfa: "otp",
-  payment: "payment",
-  card: "payment",
-  "credit-card": "payment",
-  cc: "payment"
-};
-var flagged = (value) => value !== void 0 && value !== null && value !== false && value !== 0 && value !== "" && value !== "false";
-function addSensitiveKinds(found, raw) {
-  if (!flagged(raw)) return;
-  const named = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : isRecord4(raw) ? Object.keys(raw).filter((key) => flagged(raw[key])) : [""];
-  for (const item2 of named) {
-    const name = typeof item2 === "string" ? item2.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
-    found.add(SENSITIVE_KIND_NAMES[name] ?? "other");
+var DEFAULT_SCREEN_ID = "desktop";
+function screenConfigOf(options = {}, env = process.env) {
+  const raw = options.screenUrl ?? env.METAL_SCREEN_URL;
+  if (raw === void 0 || raw.trim() === "") return void 0;
+  let url2;
+  try {
+    url2 = new URL(raw.trim());
+  } catch {
+    return void 0;
   }
-}
-var refusedBy = (answer) => answer.ok === false || answer.state === "refused";
-var messageOf = (answer, fallback) => typeof answer.message === "string" && answer.message.trim() !== "" ? answer.message.trim() : fallback;
-function parseComputerState(answer) {
-  if (refusedBy(answer)) {
-    throw computerUnavailable(messageOf(answer, "The host refused the computer state request."), "Check that the screen is available, then retry.");
-  }
-  const control = isRecord4(answer.control) ? answer.control : void 0;
-  const rawHolder = control?.holder;
-  if (typeof rawHolder !== "string" || !VALID_HOLDERS.has(rawHolder)) {
-    throw computerUnavailable("The host answered the computer state request with an unknown control holder.", "Update the plugin or check the host's computer screen configuration.");
-  }
-  const holder = rawHolder;
-  const rawSize = isRecord4(answer.size) ? answer.size : void 0;
-  const size = rawSize !== void 0 && typeof rawSize.width === "number" && typeof rawSize.height === "number" ? { width: rawSize.width, height: rawSize.height } : void 0;
-  let handoff2 = null;
-  if (isRecord4(answer.handoff)) {
-    handoff2 = {
-      ...typeof answer.handoff.id === "string" ? { id: answer.handoff.id } : {},
-      ...typeof answer.handoff.reason === "string" ? { reason: answer.handoff.reason } : {},
-      sensitive: answer.handoff.sensitive !== false
-    };
-  } else if (flagged(answer.handoff) || flagged(answer.sensitive)) {
-    handoff2 = { sensitive: true };
-  }
-  const kinds = /* @__PURE__ */ new Set();
-  for (const source2 of [answer, isRecord4(answer.page) ? answer.page : void 0]) {
-    if (source2 === void 0) continue;
-    addSensitiveKinds(kinds, source2.sensitiveFieldKinds);
-    addSensitiveKinds(kinds, source2.sensitiveFields);
-    if (flagged(source2.hasPasswordField)) kinds.add("password");
-    if (flagged(source2.hasOtpField)) kinds.add("otp");
-    if (flagged(source2.hasPaymentField)) kinds.add("payment");
-  }
-  if (kinds.size > 1) kinds.delete("other");
+  if (url2.protocol !== "http:" && url2.protocol !== "https:") return void 0;
+  const base2 = `${url2.origin}${url2.pathname}`.replace(/\/+$/, "");
+  const screenId = options.screenId ?? env.METAL_SCREEN_ID;
   return {
-    holder,
-    ...size === void 0 ? {} : { size },
-    handoff: handoff2,
-    sensitiveFields: [...kinds]
+    url: base2,
+    ...screenId === void 0 || screenId.trim() === "" ? {} : { screenId: screenId.trim() },
+    ...env.METAL_SCREEN_TOKEN === void 0 || env.METAL_SCREEN_TOKEN === "" ? {} : { token: env.METAL_SCREEN_TOKEN }
   };
 }
-async function readComputerState(context, options = {}) {
-  if (!computerDeclared(options.holder)) return void 0;
-  const signal = options.signal ?? new AbortController().signal;
-  const answer = await askComputer(context, { op: "state", ...options.screen ? { screen: options.screen } : {} }, signal, { timeoutMs: STATE_TIMEOUT_MS, ...options.holder ? { holder: options.holder } : {} });
-  return parseComputerState(answer);
+var screenError = (code, message, nextStep2) => browseError(code, message, nextStep2);
+async function request(config2, path, init, signal, timeoutMs) {
+  const fetchImpl = config2.fetchImpl ?? fetch;
+  try {
+    const response = await fetchImpl(`${config2.url}${path}`, {
+      ...init,
+      headers: {
+        accept: "application/json",
+        ...init.body === void 0 ? {} : { "content-type": "application/json" },
+        ...config2.token === void 0 ? {} : { authorization: `Bearer ${config2.token}` },
+        ...isRecord4(init.headers) ? init.headers : {}
+      },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    });
+    if (response.ok) return response;
+    let code = `http_${response.status}`;
+    let message = `the coordinator answered HTTP ${response.status}`;
+    try {
+      const body = await response.json();
+      if (isRecord4(body)) {
+        const error2 = isRecord4(body.error) ? body.error : body;
+        if (typeof error2.code === "string" && error2.code !== "") code = error2.code;
+        if (typeof error2.message === "string" && error2.message !== "") message = error2.message;
+        else if (typeof body.message === "string" && body.message !== "") message = body.message;
+      }
+    } catch {
+    }
+    return { refusal: { status: response.status, code, message: reasonOf2(message, message) } };
+  } catch (cause) {
+    if (signal.aborted) throw screenError("SCREEN_UNAVAILABLE", "The screen request was stopped before the coordinator answered.", "Retry the call if the task still needs it.");
+    throw screenError("SCREEN_UNAVAILABLE", `The screen coordinator did not answer (${reasonOf2(cause)}).`, "Check that the host's screen coordinator is running and METAL_SCREEN_URL points at it, then retry.");
+  }
 }
-async function awaitComputerControl(context, options = {}) {
-  if (!computerDeclared(options.holder)) return;
-  const signal = options.signal ?? new AbortController().signal;
-  const answer = await askComputer(context, { op: "await-control", ...options.screen ? { screen: options.screen } : {} }, signal, { ...options.holder ? { holder: options.holder } : {} });
-  if (refusedBy(answer)) {
-    throw computerUnavailable(messageOf(answer, "The host refused while waiting for screen control."), "Wait for the person to release screen control, then retry.");
+var refused = (result) => "refusal" in result;
+function parseScreenSummary(raw, fallbackId = DEFAULT_SCREEN_ID) {
+  if (!isRecord4(raw)) throw screenError("SCREEN_UNAVAILABLE", "The coordinator answered the screen state in a shape this plugin does not know.", "Update the plugin, or check the host's screen coordinator.");
+  const value = isRecord4(raw.screen) ? raw.screen : raw;
+  const control = isRecord4(value.control) ? value.control : void 0;
+  const rawHolder = control?.holder;
+  if (typeof rawHolder !== "string" || !VALID_HOLDERS.has(rawHolder)) {
+    throw screenError("SCREEN_UNAVAILABLE", "The coordinator answered a screen state with no known control holder.", "Update the plugin, or check the host's screen coordinator.");
   }
-  if (answer.holder === "person") {
-    throw computerUnavailable("A person still holds control of the screen.", "Wait for the person to hand control back, then retry.");
+  const size = isRecord4(value.size) && typeof value.size.width === "number" && typeof value.size.height === "number" ? { width: value.size.width, height: value.size.height } : void 0;
+  let handoff2 = null;
+  if (isRecord4(value.handoff)) {
+    handoff2 = {
+      id: typeof value.handoff.id === "string" ? value.handoff.id : "",
+      ...typeof value.handoff.sessionId === "string" ? { sessionId: value.handoff.sessionId } : {},
+      ...typeof value.handoff.reason === "string" ? { reason: value.handoff.reason } : {},
+      sensitive: value.handoff.sensitive !== false,
+      status: typeof value.handoff.status === "string" ? value.handoff.status : "requested"
+    };
   }
-  if (answer.holder !== "none" && answer.holder !== "agent") {
-    throw computerUnavailable("The host ended the wait for screen control without a known control holder.", "Update the plugin or check the host's computer screen configuration.");
-  }
+  return {
+    id: typeof value.id === "string" && value.id !== "" ? value.id : fallbackId,
+    kind: value.kind === "x11" || value.kind === "cdp" ? value.kind : null,
+    ...size === void 0 ? {} : { size },
+    available: value.available !== false,
+    holder: rawHolder,
+    handoff: handoff2
+  };
 }
-async function requestComputerHandoff(context, input) {
-  if (!computerDeclared(input.holder)) return void 0;
+var handoffOpen = (handoff2) => handoff2 !== null && handoff2.status !== "completed" && handoff2.status !== "declined" && handoff2.status !== "cancelled";
+var openHandoffOf = (summary) => !handoffOpen(summary.handoff) || summary.handoff === null ? null : {
+  ...summary.handoff.id === "" ? {} : { id: summary.handoff.id },
+  ...summary.handoff.reason === void 0 ? {} : { reason: summary.handoff.reason },
+  sensitive: summary.handoff.sensitive
+};
+var ScreenClient = class {
+  config;
+  constructor(config2) {
+    this.config = config2;
+  }
+  /** The screen id every call defaults to. */
+  get screenId() {
+    return this.config.screenId ?? DEFAULT_SCREEN_ID;
+  }
+  /** Where the coordinator is, for a status row. Never carries the token. */
+  get url() {
+    return this.config.url;
+  }
+  path(id, route = "") {
+    return `/v1/screens/${encodeURIComponent(id)}${route}`;
+  }
+  /** `GET /v1/screens/{id}`: the screen's control and hand-off state. */
+  async read(screenId, signal) {
+    const id = screenId ?? this.screenId;
+    const result = await request(this.config, this.path(id), { method: "GET" }, signal, STATE_TIMEOUT_MS);
+    if (refused(result)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the screen state (${result.refusal.code}: ${result.refusal.message}).`, "Check the screen id and the coordinator's token, then retry.");
+    return parseScreenSummary(await result.json().catch(() => void 0), id);
+  }
+  /**
+   * `POST /v1/screens/{id}/lease` for the agent. The coordinator answers 409 `control_held_by_person` while a person
+   * holds the screen and 409 `sensitive_handoff_active` while a sensitive hand-off is open, and each becomes its own
+   * fail-closed code so an agent can say why it stopped.
+   */
+  async claim(screenId, sessionId, signal, ttlSeconds) {
+    const id = screenId ?? this.screenId;
+    const body = { action: "claim", holder: "agent", sessionId, ...ttlSeconds === void 0 ? {} : { ttlSeconds } };
+    const result = await request(this.config, this.path(id, "/lease"), { method: "POST", body: JSON.stringify(body) }, signal, STATE_TIMEOUT_MS);
+    if (!refused(result)) return;
+    if (result.refusal.code === "control_held_by_person") {
+      throw browseError("CONTROL_HELD_BY_PERSON", "A person holds control of the screen, so the agent did not take it.", "Wait for the person to hand control back, then retry, or call handoff so they know what is waiting.");
+    }
+    if (result.refusal.code === "sensitive_handoff_active") {
+      throw browseError("SENSITIVE_HANDOFF_ACTIVE", "A sensitive hand-off is active on the screen, so the agent did not take control.", "Wait for the person to finish the sensitive step and hand back, then retry.");
+    }
+    throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the agent's control lease (${result.refusal.code}: ${result.refusal.message}).`, "Check the screen is available and the coordinator's token, then retry.");
+  }
+  /** `POST /v1/screens/{id}/lease` with `release`, so the person's pre-emption is not held open by this agent. */
+  async release(screenId, sessionId, signal) {
+    const id = screenId ?? this.screenId;
+    const body = { action: "release", holder: "agent", sessionId };
+    const result = await request(this.config, this.path(id, "/lease"), { method: "POST", body: JSON.stringify(body) }, signal, STATE_TIMEOUT_MS);
+    if (!refused(result)) return;
+    if (result.refusal.code === "control_held_by_person") return;
+    throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused to release the agent's control lease (${result.refusal.code}: ${result.refusal.message}).`, "Retry once; if it persists, check the host's screen coordinator.");
+  }
+  /**
+   * `GET /v1/screens/{id}/wait?mode=control`: parks until the person no longer holds the screen. The coordinator
+   * answers the summary the wait ended on; a summary that still names the person is not the end of the wait.
+   */
+  async waitForControl(screenId, signal, timeoutMs = STATE_TIMEOUT_MS) {
+    const id = screenId ?? this.screenId;
+    const query = `?mode=control&timeoutMs=${Math.max(0, Math.trunc(timeoutMs))}`;
+    const result = await request(this.config, this.path(id, `/wait${query}`), { method: "GET" }, signal, timeoutMs + 5e3);
+    if (refused(result)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the wait for control (${result.refusal.code}: ${result.refusal.message}).`, "Retry once; if it persists, check the host's screen coordinator.");
+    const summary = parseScreenSummary(await result.json().catch(() => void 0), id);
+    if (summary.holder === "person") {
+      throw browseError("CONTROL_HELD_BY_PERSON", "A person still holds control of the screen.", "Wait for the person to hand control back, then retry.");
+    }
+    return summary;
+  }
+  /**
+   * `POST /v1/screens/{id}/handoff` with `request`, then `GET /v1/screens/{id}/wait?mode=handoff&handoffId=…` until the
+   * person completes, declines or cancels it. A sensitive hand-off pauses capture on the coordinator's side too.
+   */
+  async handoff(input) {
+    const id = input.screenId ?? this.screenId;
+    const timeoutMs = input.timeoutMs ?? HANDOFF_TIMEOUT_MS;
+    const body = { action: "request", sessionId: input.sessionId, reason: input.reason, sensitive: input.sensitive };
+    const asked = await request(this.config, this.path(id, "/handoff"), { method: "POST", body: JSON.stringify(body) }, input.signal, STATE_TIMEOUT_MS);
+    if (refused(asked)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the hand-off request (${asked.refusal.code}: ${asked.refusal.message}).`, "Check the screen is available, then retry.");
+    const requested = await asked.json().catch(() => void 0);
+    const handoff2 = isRecord4(requested) && isRecord4(requested.handoff) ? requested.handoff : isRecord4(requested) ? requested : void 0;
+    const handoffId = typeof handoff2?.id === "string" && handoff2.id !== "" ? handoff2.id : void 0;
+    const immediate = typeof handoff2?.status === "string" ? handoff2.status : void 0;
+    const settled = outcomeOf(immediate);
+    if (settled !== void 0) return { outcome: settled, ...handoffId === void 0 ? {} : { handoffId } };
+    if (handoffId === void 0) {
+      throw screenError("SCREEN_UNAVAILABLE", "The coordinator accepted the hand-off request but named no hand-off to wait on.", "Retry once; if it persists, check the host's screen coordinator.");
+    }
+    const query = `?mode=handoff&handoffId=${encodeURIComponent(handoffId)}&timeoutMs=${Math.max(0, Math.trunc(timeoutMs))}`;
+    const waited = await request(this.config, this.path(id, `/wait${query}`), { method: "GET" }, input.signal, timeoutMs + 5e3);
+    if (refused(waited)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the wait for the hand-off (${waited.refusal.code}: ${waited.refusal.message}).`, "Retry once; if it persists, check the host's screen coordinator.");
+    const summary = parseScreenSummary(await waited.json().catch(() => void 0), id);
+    if (summary.handoff === null) {
+      throw screenError("SCREEN_UNAVAILABLE", "The coordinator ended the hand-off wait without a hand-off state.", "Retry once; if it persists, check the host's screen coordinator.");
+    }
+    const outcome = outcomeOf(summary.handoff.status);
+    if (outcome === void 0) {
+      throw screenError("SCREEN_UNAVAILABLE", `The coordinator ended the hand-off wait in the state "${summary.handoff.status}".`, "Retry once; if it persists, check the host's screen coordinator.");
+    }
+    return { outcome, ...handoffId === void 0 ? {} : { handoffId } };
+  }
+};
+function outcomeOf(status) {
+  if (status === "completed") return "completed";
+  if (status === "declined") return "declined";
+  if (status === "cancelled") return "cancelled";
+  return void 0;
+}
+
+// src/provider/computer.ts
+var captureState = (state) => ({ handoff: state.handoff === null ? null : { sensitive: state.handoff.sensitive }, sensitiveFields: state.sensitiveFields });
+var isRecord5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function screenDeclared(context) {
+  return context.screens !== void 0;
+}
+async function readScreenState(context, options = {}) {
+  if (context.screens === void 0) return void 0;
+  const signal = options.signal ?? new AbortController().signal;
+  const summary = await context.screens.read(options.screen, signal);
+  return {
+    holder: summary.holder,
+    ...summary.size === void 0 ? {} : { size: summary.size },
+    handoff: openHandoffOf(summary),
+    sensitiveFields: []
+  };
+}
+async function waitForScreenControl(context, options = {}) {
+  if (context.screens === void 0) return;
+  const signal = options.signal ?? new AbortController().signal;
+  const holder = (await context.screens.waitForControl(options.screen, signal, options.timeoutMs)).holder;
+  if (holder === "person") throw browseError("CONTROL_HELD_BY_PERSON", "A person still holds control of the screen.", "Wait for the person to hand control back, then retry.");
+}
+async function requestScreenHandoff(context, input) {
+  if (context.screens === void 0) return void 0;
   const signal = input.signal ?? new AbortController().signal;
-  const answer = await askComputer(
-    context,
-    { op: "handoff", ...input.screen ? { screen: input.screen } : {}, sessionId: input.sessionId, reason: input.reason, sensitive: input.sensitive },
-    signal,
-    { ...input.holder ? { holder: input.holder } : {} }
-  );
-  if (refusedBy(answer)) {
-    throw computerUnavailable(messageOf(answer, "The host refused the screen hand-off request."), "Check that the screen is available, then retry.");
-  }
-  const outcome = answer.outcome;
-  if (outcome !== "completed" && outcome !== "declined" && outcome !== "cancelled") {
-    throw computerUnavailable("The host answered the screen hand-off request without a known outcome.", "Update the plugin or check the host's computer screen configuration.");
-  }
-  const handoffId = typeof answer.handoffId === "string" && answer.handoffId !== "" ? answer.handoffId : void 0;
-  return { outcome, ...handoffId === void 0 ? {} : { handoffId } };
+  return context.screens.handoff({
+    ...input.screen === void 0 ? {} : { screenId: input.screen },
+    sessionId: input.sessionId,
+    reason: input.reason,
+    sensitive: input.sensitive,
+    signal
+  });
 }
 var HANDOFF_SUMMARY = {
   completed: "The person completed the hand-off and returned control of the screen.",
@@ -24842,29 +25043,28 @@ var HANDOFF_SUMMARY = {
   cancelled: "The hand-off request was cancelled."
 };
 async function guardToolCall(options) {
-  const { context, toolName, input, call, tracker, run, screen, holder, pageText } = options;
+  const { context, toolName, input, call, tracker, run, screen, pageText } = options;
   const tabKey = tabKeyOf(input);
-  const hasComputer = computerDeclared(holder);
+  const hasScreens = screenDeclared(context);
   const isCapture = isCaptureCall(toolName, input);
   const check2 = { toolName, toolInput: input, tabKey, tracker, ...pageText === void 0 ? {} : { pageText } };
   if (isCapture) assertCaptureAllowed(check2);
   if (toolName === "handoff") {
-    const raw = isRecord4(input) ? input : {};
+    const raw = isRecord5(input) ? input : {};
     const reason = typeof raw.reason === "string" && raw.reason.trim() !== "" ? raw.reason.trim() : typeof raw.message === "string" && raw.message.trim() !== "" ? raw.message.trim() : "A step needs your attention.";
     const sensitive = isSensitiveHandoff(raw);
     assertHandoffAllowed({ tracker, sensitive });
-    const delegate = hasComputer ? options.delegateHandoff : void 0;
+    const delegate = hasScreens ? options.delegateHandoff : void 0;
     if (delegate !== void 0) await delegate.authorize();
     const release = sensitive ? tracker.enterSensitiveHandoff() : () => void 0;
     let answered = false;
     try {
-      const settled = delegate === void 0 ? void 0 : await requestComputerHandoff(context, {
+      const settled = delegate === void 0 ? void 0 : await requestScreenHandoff(context, {
         ...screen === void 0 ? {} : { screen },
         sessionId: call.sessionID,
         reason,
         sensitive,
-        signal: call.signal,
-        ...holder === void 0 ? {} : { holder }
+        signal: call.signal
       });
       if (settled !== void 0) {
         answered = true;
@@ -24881,8 +25081,8 @@ async function guardToolCall(options) {
       release();
     }
   }
-  if (hasComputer) {
-    const read = () => readComputerState(context, { ...screen === void 0 ? {} : { screen }, signal: call.signal, ...holder === void 0 ? {} : { holder } });
+  if (hasScreens) {
+    const read = () => readScreenState(context, { ...screen === void 0 ? {} : { screen }, signal: call.signal });
     let state;
     try {
       state = await read();
@@ -24890,12 +25090,11 @@ async function guardToolCall(options) {
       if (isCapture) assertCaptureAllowed({ ...check2, stateUnavailable: true });
       throw error2;
     }
-    if (isCapture) assertCaptureAllowed({ ...check2, state });
-    if (state?.holder === "person") {
-      await awaitComputerControl(context, {
+    if (isCapture) assertCaptureAllowed({ ...check2, state: state === void 0 ? void 0 : captureState(state), ...state?.holder === void 0 ? {} : { holder: state.holder } });
+    if (state !== void 0 && (state.holder === "person" || state.handoff?.sensitive === true)) {
+      await waitForScreenControl(context, {
         ...screen === void 0 ? {} : { screen },
-        signal: call.signal,
-        ...holder === void 0 ? {} : { holder }
+        signal: call.signal
       });
       if (isCapture) {
         let postState;
@@ -24904,23 +25103,31 @@ async function guardToolCall(options) {
         } catch {
           assertCaptureAllowed({ ...check2, stateUnavailable: true });
         }
-        assertCaptureAllowed({ ...check2, state: postState });
+        assertCaptureAllowed({ ...check2, state: postState === void 0 ? void 0 : captureState(postState), ...postState?.holder === void 0 ? {} : { holder: postState.holder } });
       }
     }
   }
+  const lease = hasScreens && !isCapture ? await claimLease(context, call, screen) : void 0;
   let result;
   try {
     result = await run();
   } catch (error2) {
     tracker.observeToolError(toolName, input, error2);
     throw error2;
+  } finally {
+    if (lease !== void 0) await lease().catch(() => void 0);
   }
   tracker.observeToolResult(toolName, input, result);
   return result;
 }
+async function claimLease(context, call, screen) {
+  if (context.screens === void 0) return async () => void 0;
+  await context.screens.claim(screen, call.sessionID, call.signal);
+  return () => context.screens === void 0 ? Promise.resolve() : context.screens.release(screen, call.sessionID, call.signal);
+}
 var SKIP_WRAP = /* @__PURE__ */ new Set(["status", "report"]);
-async function installComputerGuard(context, namespace, tracker, options = {}) {
-  if (!computerDeclared(options.holder)) {
+async function installScreenGuard(context, namespace, tracker, options = {}) {
+  if (!screenDeclared(context)) {
     return { dispose: async () => void 0 };
   }
   const registration = await context.tool.transform((raw) => {
@@ -24947,7 +25154,6 @@ async function installComputerGuard(context, namespace, tracker, options = {}) {
             })
           },
           ...options.screen === void 0 ? {} : { screen: options.screen },
-          ...options.holder === void 0 ? {} : { holder: options.holder },
           run: () => original(input, call)
         });
       });
@@ -25471,10 +25677,15 @@ var ManagedBrowser = class {
 import { join as join10 } from "node:path";
 var wrapperPath = () => join10(packageRoot, "bin", "mcp.mjs");
 var serverCommand = (info) => [wrapperPath(), ...info.pinnedSha256 === void 0 ? [] : ["--pinned", info.pinnedSha256], info.path, "mcp"];
-function serverEnvironment() {
+function serverEnvironment(options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false }) {
   return {
     OPENCODE_BROWSER_TOOLS: "plain",
-    OPENCODE_BROWSER_AUTO_UPDATE: "off"
+    OPENCODE_BROWSER_AUTO_UPDATE: "off",
+    OPENCODE_BROWSER_HUMAN_INPUT: options.humanInput ? "1" : "0",
+    ...options.storeId === void 0 ? {} : { OPENCODE_BROWSER_STORE_ID: options.storeId },
+    ...options.extensionOrigins === void 0 || options.extensionOrigins.length === 0 ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: options.extensionOrigins.join(",") },
+    ...options.dataHome === void 0 ? {} : { OPENCODE_BROWSER_HOME: options.dataHome },
+    ...options.relayPort === void 0 ? {} : { OPENCODE_BROWSER_PORT: String(options.relayPort) }
   };
 }
 var commandText = (command) => command.join(" ");
@@ -25537,12 +25748,21 @@ function cachedLive(bin, timeoutMs) {
     return next;
   };
 }
+async function screenHolder(client) {
+  try {
+    const summary = await client.read(void 0, AbortSignal.timeout(2e3));
+    return summary.holder;
+  } catch {
+    return null;
+  }
+}
 async function createProvider(ctx, manifest2, parsed) {
   const host2 = hostOf(manifest2, ctx.app.version);
   const options = parsed.ok ? parsed.options : void 0;
   const hostChrome = chromeDeclared();
   const deviceMode = hostChrome || options?.browser === "device";
-  const computerMode = computerDeclared();
+  const screenConfig = screenConfigOf({ ...options?.screenUrl === void 0 ? {} : { screenUrl: options.screenUrl }, ...options?.screenId === void 0 ? {} : { screenId: options.screenId } });
+  const screens = screenConfig === void 0 ? void 0 : new ScreenClient(screenConfig);
   const level = options?.access ?? (deviceMode ? "ask-changes" : "all");
   const problems = /* @__PURE__ */ new Map();
   if (!parsed.ok) problems.set("options", parsed.problem);
@@ -25579,7 +25799,7 @@ async function createProvider(ctx, manifest2, parsed) {
             {
               tracker: sensitiveTracker,
               guard: ({ toolName, input, call, run }) => guardToolCall({
-                context: ctx,
+                context: { screens },
                 toolName,
                 input,
                 call,
@@ -25602,6 +25822,7 @@ async function createProvider(ctx, manifest2, parsed) {
         mode: "device",
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
         tools: listed,
+        ...options?.defaultTarget === void 0 ? {} : { options: { defaultTarget: options.defaultTarget } },
         problems: [...problems.values(), ...extraProblems],
         unguardedAgents: unguardedAgents2
       });
@@ -25613,6 +25834,7 @@ async function createProvider(ctx, manifest2, parsed) {
       managed: void 0,
       deviceMode,
       device,
+      screens,
       recording: void 0,
       report: reportOf2,
       live: async () => ({}),
@@ -25640,7 +25862,7 @@ async function createProvider(ctx, manifest2, parsed) {
     }
     await registerServer(
       ctx.mcp,
-      binary === void 0 ? void 0 : { command: serverCommand(binary), environment: serverEnvironment() },
+      binary === void 0 ? void 0 : { command: serverCommand(binary), environment: serverEnvironment(options) },
       (next, problem) => {
         source2 = next;
         report("server")(problem);
@@ -25658,15 +25880,17 @@ async function createProvider(ctx, manifest2, parsed) {
     }
     if (binary !== void 0) void probeVersion(binary.path).then((result) => probe = result);
   }
-  let computerGuard;
-  if (options !== void 0 && computerMode) {
-    computerGuard = await installComputerGuard(ctx, manifest2.plugin.name, sensitiveTracker);
+  let screenGuard;
+  if (options !== void 0 && screens !== void 0) {
+    screenGuard = await installScreenGuard({ ...ctx, screens }, manifest2.plugin.name, sensitiveTracker);
   }
   void detectRecording().then((result) => recording = result);
   const live = cachedLive(binary?.path, 1e4);
   const reportOf = async (unguardedAgents2, extraProblems = []) => {
     const all = [...problems.values(), ...extraProblems];
     const localMode = options?.browser === "managed" ? "managed" : "real";
+    const optionsFact = options?.defaultTarget === void 0 ? {} : { options: { defaultTarget: options.defaultTarget } };
+    const screensFact = screens === void 0 ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } };
     if (binary === void 0) {
       return buildReport(manifest2, {
         host: host2,
@@ -25676,6 +25900,8 @@ async function createProvider(ctx, manifest2, parsed) {
         ...source2 ? { source: source2 } : {},
         problems: all,
         ...recording ? { recording } : {},
+        ...optionsFact,
+        ...screensFact,
         unguardedAgents: unguardedAgents2,
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false }
       });
@@ -25689,6 +25915,8 @@ async function createProvider(ctx, manifest2, parsed) {
       probe,
       problems: all,
       ...recording ? { recording } : {},
+      ...optionsFact,
+      ...screensFact,
       unguardedAgents: unguardedAgents2,
       live: () => live(),
       managed: () => managed?.status()
@@ -25701,12 +25929,13 @@ async function createProvider(ctx, manifest2, parsed) {
     managed,
     deviceMode: false,
     device: void 0,
+    screens,
     recording,
     report: reportOf,
     live: (force = false) => live(force),
     problems: () => [...problems.values()],
     async dispose() {
-      await computerGuard?.dispose();
+      await screenGuard?.dispose();
       await managed?.stop();
     }
   };
@@ -25785,7 +26014,7 @@ async function registerSkills(context, skills = readSkills()) {
 }
 
 // src/index.ts
-var isRecord5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var src_default = Plugin.define({
   id: manifest.plugin.name,
   async setup(ctx) {
@@ -25795,7 +26024,7 @@ var src_default = Plugin.define({
     const provider = await createProvider(ctx, manifest, parsed);
     try {
       const handlers = createHandlers({ manifest, version: packageVersion, hostVersion: ctx.app.version, report: provider.report });
-      const rawOptions = isRecord5(ctx.options) ? ctx.options : void 0;
+      const rawOptions = isRecord6(ctx.options) ? ctx.options : void 0;
       const registerCtx = parsed.ok && provider.deviceMode && rawOptions?.access === void 0 ? { ...ctx, options: { ...rawOptions ?? {}, access: "ask-changes" } } : ctx;
       const registration = await register(registerCtx, manifest, handlers, { telemetry: { version: packageVersion } });
       const skillRegistration = await registerSkills(ctx, skills);
