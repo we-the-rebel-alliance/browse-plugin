@@ -80,7 +80,7 @@ function safeJson(text: string): unknown {
 }
 
 const summaryOf = (screen: MockScreen) => ({
-  id: "desktop",
+  id: "default",
   kind: "x11",
   display: ":100",
   size: screen.size,
@@ -97,8 +97,8 @@ const send = (response: ServerResponse, status: number, body: unknown) => {
 
 function answer(method: string, url: URL, body: unknown, screen: MockScreen, response: ServerResponse) {
   const route = url.pathname
-  if (method === "GET" && route === "/v1/screens/desktop") return send(response, 200, summaryOf(screen))
-  if (method === "POST" && route === "/v1/screens/desktop/lease") {
+  if (method === "GET" && route === "/v1/screens/default") return send(response, 200, summaryOf(screen))
+  if (method === "POST" && route === "/v1/screens/default/lease") {
     const request = (body ?? {}) as Record<string, unknown>
     if (request.action === "claim" && request.holder === "agent") {
       // A person always pre-empts an agent, and a sensitive hand-off blocks an agent claim: the locked 409s.
@@ -109,7 +109,7 @@ function answer(method: string, url: URL, body: unknown, screen: MockScreen, res
     if (request.action === "release") screen.holder = screen.holder === "agent" ? "none" : screen.holder
     return send(response, 200, { action: request.action, holder: screen.holder })
   }
-  if (method === "POST" && route === "/v1/screens/desktop/handoff") {
+  if (method === "POST" && route === "/v1/screens/default/handoff") {
     const request = (body ?? {}) as Record<string, unknown>
     if (request.action === "request") {
       const declined = screen.handoffPath.length === 0 && screen.handoff !== null && screen.handoff.status === "declined"
@@ -118,7 +118,7 @@ function answer(method: string, url: URL, body: unknown, screen: MockScreen, res
     }
     return send(response, 400, { error: { code: "invalid_request", message: "unknown action" } })
   }
-  if (method === "GET" && route === "/v1/screens/desktop/wait") {
+  if (method === "GET" && route === "/v1/screens/default/wait") {
     if (url.searchParams.get("mode") === "handoff") {
       const next = screen.handoffPath.shift()
       if (next !== undefined && screen.handoff !== null) screen.handoff = { ...screen.handoff, status: next }
@@ -181,7 +181,7 @@ describe("standalone graceful no-op", () => {
   })
 
   test("screenConfigOf reads the option, then METAL_SCREEN_URL, and refuses a non-http URL", () => {
-    expect(screenConfigOf({ screenUrl: "http://127.0.0.1:8788/" }, {})).toEqual({ url: "http://127.0.0.1:8788" })
+    expect(screenConfigOf({ screenUrl: "http://127.0.0.1:8787/" }, {})).toEqual({ url: "http://127.0.0.1:8787" })
     expect(screenConfigOf({}, { METAL_SCREEN_URL: "https://metal.example/" })).toEqual({ url: "https://metal.example" })
     expect(screenConfigOf({ screenUrl: "http://a.example" }, { METAL_SCREEN_URL: "https://b.example" })).toEqual({ url: "http://a.example" })
     expect(screenConfigOf({ screenId: "desk-1" }, { METAL_SCREEN_URL: "http://a.example" })).toEqual({ url: "http://a.example", screenId: "desk-1" })
@@ -201,7 +201,7 @@ describe("the coordinator's screen state", () => {
     expect(state).toMatchObject({ holder: "person", size: { width: 1280, height: 800 }, handoff: { id: "hf_1", reason: "Sign in", sensitive: true } })
     expect(state?.holder).toBe("person")
     expect(state?.handoff?.sensitive).toBe(true)
-    const read = seen("GET", "/v1/screens/desktop").at(-1)!
+    const read = seen("GET", "/v1/screens/default").at(-1)!
     expect(read.authorization).toBe(`Bearer ${HEADER}`)
     server.screen.holder = "none"
     server.screen.handoff = null
@@ -226,8 +226,8 @@ describe("the coordinator's screen state", () => {
   })
 
   test("a summary without a known holder is refused, never read as a free screen", () => {
-    expect(() => parseScreenSummary({ id: "desktop", control: { holder: "robot" } })).toThrow(/^SCREEN_UNAVAILABLE: /)
-    expect(() => parseScreenSummary({ id: "desktop" })).toThrow(/^SCREEN_UNAVAILABLE: /)
+    expect(() => parseScreenSummary({ id: "default", control: { holder: "robot" } })).toThrow(/^SCREEN_UNAVAILABLE: /)
+    expect(() => parseScreenSummary({ id: "default" })).toThrow(/^SCREEN_UNAVAILABLE: /)
     expect(() => parseScreenSummary("nope")).toThrow(/^SCREEN_UNAVAILABLE: /)
   })
 
@@ -265,7 +265,7 @@ describe("the control lease", () => {
   test("an agent claims a free screen, and a person's claim pre-empts it with control_held_by_person", async () => {
     server.screen.holder = "none"
     await expect(client().claim(undefined, nextSession(), new AbortController().signal)).resolves.toBeUndefined()
-    expect(seen("POST", "/v1/screens/desktop/lease").at(-1)?.body).toMatchObject({ action: "claim", holder: "agent" })
+    expect(seen("POST", "/v1/screens/default/lease").at(-1)?.body).toMatchObject({ action: "claim", holder: "agent" })
     expect(server.screen.holder).toBe("agent")
 
     // The coordinator lets a person pre-empt the agent at any time.
@@ -292,7 +292,7 @@ describe("the control lease", () => {
   test("a wait for control ends when the person hands back, and refuses while they still hold it", async () => {
     server.screen.holder = "none"
     await expect(waitForScreenControl(context(), { signal: new AbortController().signal })).resolves.toBeUndefined()
-    expect(seen("GET", "/v1/screens/desktop/wait").at(-1)?.query.mode).toBe("control")
+    expect(seen("GET", "/v1/screens/default/wait").at(-1)?.query.mode).toBe("control")
     server.screen.holder = "person"
     await expect(waitForScreenControl(context(), { signal: new AbortController().signal })).rejects.toMatchObject({ code: "CONTROL_HELD_BY_PERSON" })
     server.screen.holder = "none"
@@ -303,7 +303,7 @@ describe("the agent's control lease around a tool", () => {
   test("a click claims the agent's lease and releases it at once, so a person can take over between calls", async () => {
     server.screen.holder = "none"
     server.screen.handoff = null
-    const before = { claims: seen("POST", "/v1/screens/desktop/lease").length }
+    const before = { claims: seen("POST", "/v1/screens/default/lease").length }
     const result = await guardToolCall({
       context: context(),
       toolName: "click",
@@ -313,7 +313,7 @@ describe("the agent's control lease around a tool", () => {
       run: async () => ({ output: "clicked", content: "clicked" }),
     })
     expect(result).toEqual({ output: "clicked", content: "clicked" })
-    const leases = seen("POST", "/v1/screens/desktop/lease").slice(before.claims).map((entry) => (entry.body as { action: string }).action)
+    const leases = seen("POST", "/v1/screens/default/lease").slice(before.claims).map((entry) => (entry.body as { action: string }).action)
     expect(leases).toEqual(["claim", "release"])
     expect(server.screen.holder).toBe("none")
   })
@@ -321,7 +321,7 @@ describe("the agent's control lease around a tool", () => {
   test("a click on a screen a person holds never claims over them", async () => {
     // The wait ends while the person still holds the screen, and the tool stops with the coordinator's own code.
     server.screen.holder = "person"
-    const before = seen("POST", "/v1/screens/desktop/lease").length
+    const before = seen("POST", "/v1/screens/default/lease").length
     await expect(
       guardToolCall({
         context: context(),
@@ -332,16 +332,16 @@ describe("the agent's control lease around a tool", () => {
         run: async () => ({ output: "clicked", content: "clicked" }),
       }),
     ).rejects.toMatchObject({ code: "CONTROL_HELD_BY_PERSON" })
-    expect(seen("POST", "/v1/screens/desktop/lease").length).toBe(before)
+    expect(seen("POST", "/v1/screens/default/lease").length).toBe(before)
     server.screen.holder = "none"
   })
 
   test("a capture takes no lease: its own rules decide, and a state read is enough", async () => {
     server.screen.holder = "none"
     server.screen.handoff = null
-    const before = seen("POST", "/v1/screens/desktop/lease").length
+    const before = seen("POST", "/v1/screens/default/lease").length
     await guardToolCall({ context: context(), toolName: "screenshot", input: { tab: 1 }, call: call(), tracker: createSensitiveTracker(), run: async () => ({ output: "png", content: "png" }) })
-    expect(seen("POST", "/v1/screens/desktop/lease").length).toBe(before)
+    expect(seen("POST", "/v1/screens/default/lease").length).toBe(before)
   })
 })
 
@@ -351,9 +351,9 @@ describe("the sensitive hand-off", () => {
     server.screen.handoffPath = ["completed"]
     const result = await requestScreenHandoff(context(), { sessionId: nextSession(), reason: "Sign in to GitHub", sensitive: true, signal: new AbortController().signal })
     expect(result).toEqual({ outcome: "completed", handoffId: "hf_1" })
-    const request = seen("POST", "/v1/screens/desktop/handoff").at(-1)!
+    const request = seen("POST", "/v1/screens/default/handoff").at(-1)!
     expect(request.body).toMatchObject({ action: "request", reason: "Sign in to GitHub", sensitive: true })
-    const wait = seen("GET", "/v1/screens/desktop/wait").at(-1)!
+    const wait = seen("GET", "/v1/screens/default/wait").at(-1)!
     expect(wait.query).toMatchObject({ mode: "handoff", handoffId: "hf_1" })
     server.screen.handoff = null
   })
@@ -398,7 +398,7 @@ describe("the sensitive hand-off", () => {
   })
 
   test("a hand-off the person's rules refuse files nothing with the coordinator", async () => {
-    const before = seen("POST", "/v1/screens/desktop/handoff").length
+    const before = seen("POST", "/v1/screens/default/handoff").length
     const tracker = createSensitiveTracker()
     await expect(
       guardToolCall({
@@ -415,7 +415,7 @@ describe("the sensitive hand-off", () => {
         run: async () => ({ output: "never", content: "never" }),
       }),
     ).rejects.toThrow(/PERMISSION_DENIED/)
-    expect(seen("POST", "/v1/screens/desktop/handoff").length).toBe(before)
+    expect(seen("POST", "/v1/screens/default/handoff").length).toBe(before)
   })
 })
 

@@ -49,9 +49,9 @@ export interface Options {
   readonly humanInput: boolean
   /** The target a new tab binds to. Omitted, the target the mode implies. */
   readonly defaultTarget?: BrowserTarget
-  /** A coordinator's `/v1/screens` base URL, such as `http://127.0.0.1:8788` (`METAL_SCREEN_URL` when omitted). */
+  /** A coordinator's `/v1/screens` base URL, such as `http://127.0.0.1:8787` (`METAL_SCREEN_URL` when omitted). */
   readonly screenUrl?: string
-  /** The coordinator's screen id for this host's desktop screen, when its URL does not name one. */
+  /** The coordinator's screen id for this host's desktop screen, defaulting to `default`. */
   readonly screenId?: string
 }
 
