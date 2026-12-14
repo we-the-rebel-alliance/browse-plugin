@@ -22786,7 +22786,7 @@ var REPORT_SCHEMA = {
 };
 
 // src/version.ts
-var VERSION = "0.0.9";
+var VERSION = "0.0.10";
 
 // src/report-build.ts
 var NOTHING_TO_DO = "Nothing to do.";
@@ -25038,7 +25038,7 @@ var STATE_TIMEOUT_MS = 1e4;
 var HANDOFF_TIMEOUT_MS = 61e4;
 var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var VALID_HOLDERS = /* @__PURE__ */ new Set(["none", "agent", "person"]);
-var DEFAULT_SCREEN_ID = "desktop";
+var DEFAULT_SCREEN_ID = "default";
 function screenConfigOf(options = {}, env = process.env) {
   const raw = options.screenUrl ?? env.METAL_SCREEN_URL;
   if (raw === void 0 || raw.trim() === "") return void 0;
@@ -25078,7 +25078,12 @@ async function request(config2, path, init, signal, timeoutMs) {
       const body = await response.json();
       if (isRecord2(body)) {
         const error2 = isRecord2(body.error) ? body.error : body;
-        if (typeof error2.code === "string" && error2.code !== "") code = error2.code;
+        const errorDetails = isRecord2(error2.details) ? error2.details : void 0;
+        const bodyDetails = isRecord2(body.details) ? body.details : void 0;
+        const detailCode = typeof errorDetails?.code === "string" && errorDetails.code !== "" ? errorDetails.code : typeof bodyDetails?.code === "string" && bodyDetails.code !== "" ? bodyDetails.code : void 0;
+        const fallbackCode = typeof error2.code === "string" && error2.code !== "" ? error2.code : typeof body.code === "string" && body.code !== "" ? body.code : void 0;
+        if (detailCode !== void 0) code = detailCode;
+        else if (fallbackCode !== void 0) code = fallbackCode;
         if (typeof error2.message === "string" && error2.message !== "") message = error2.message;
         else if (typeof body.message === "string" && body.message !== "") message = body.message;
       }
@@ -25102,9 +25107,10 @@ function parseScreenSummary(raw, fallbackId = DEFAULT_SCREEN_ID) {
   const size = isRecord2(value.size) && typeof value.size.width === "number" && typeof value.size.height === "number" ? { width: value.size.width, height: value.size.height } : void 0;
   let handoff2 = null;
   if (isRecord2(value.handoff)) {
+    const sessionId = typeof value.handoff.sessionId === "string" ? value.handoff.sessionId : typeof value.handoff.session_id === "string" ? value.handoff.session_id : void 0;
     handoff2 = {
       id: typeof value.handoff.id === "string" ? value.handoff.id : "",
-      ...typeof value.handoff.sessionId === "string" ? { sessionId: value.handoff.sessionId } : {},
+      ...sessionId === void 0 ? {} : { sessionId },
       ...typeof value.handoff.reason === "string" ? { reason: value.handoff.reason } : {},
       sensitive: value.handoff.sensitive !== false,
       status: typeof value.handoff.status === "string" ? value.handoff.status : "requested"

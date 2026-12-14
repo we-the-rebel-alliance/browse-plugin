@@ -58,9 +58,9 @@ export type ScreenHandoffOutcome = "completed" | "declined" | "cancelled"
 
 /** Where the coordinator is, and the token one request carries. */
 interface ScreenConfig {
-  /** The coordinator's base URL, such as `http://127.0.0.1:8788`. No trailing slash. */
+  /** The coordinator's base URL, such as `http://127.0.0.1:8787`. No trailing slash. */
   readonly url: string
-  /** The screen this host's desktop screen is, when the base URL names none. */
+  /** The coordinator's screen id for this host's desktop screen, defaulting to `default`. */
   readonly screenId?: string
   /** The bearer token, when the coordinator wants one. Never logged. */
   readonly token?: string
@@ -72,8 +72,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const VALID_HOLDERS = new Set<ScreenHolder>(["none", "agent", "person"])
 
-/** The screen id a call names: its own, the configured one, or `desktop` when neither names one. */
-const DEFAULT_SCREEN_ID = "desktop"
+/** The screen id a call names: its own, the configured one, or `default` when neither names one. */
+const DEFAULT_SCREEN_ID = "default"
 
 /**
  * The coordinator this host publishes, or undefined. `options.screenUrl` wins over `METAL_SCREEN_URL`; a value that is
@@ -127,14 +127,29 @@ async function request(config: ScreenConfig, path: string, init: RequestInit, si
       signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     })
     if (response.ok) return response
-    // The coordinator's error body: `{ error: { code, message } }` with the locked contract's codes, or a plain text.
+    // The coordinator's error body: Metal 0.1.0 `{ code, message, details: { code } }`, `{ error: { code, message } }`, or plain text.
     let code = `http_${response.status}`
     let message = `the coordinator answered HTTP ${response.status}`
     try {
       const body: unknown = await response.json()
       if (isRecord(body)) {
         const error = isRecord(body.error) ? body.error : body
-        if (typeof error.code === "string" && error.code !== "") code = error.code
+        const errorDetails = isRecord(error.details) ? error.details : undefined
+        const bodyDetails = isRecord(body.details) ? body.details : undefined
+        const detailCode =
+          typeof errorDetails?.code === "string" && errorDetails.code !== ""
+            ? errorDetails.code
+            : typeof bodyDetails?.code === "string" && bodyDetails.code !== ""
+              ? bodyDetails.code
+              : undefined
+        const fallbackCode =
+          typeof error.code === "string" && error.code !== ""
+            ? error.code
+            : typeof body.code === "string" && body.code !== ""
+              ? body.code
+              : undefined
+        if (detailCode !== undefined) code = detailCode
+        else if (fallbackCode !== undefined) code = fallbackCode
         if (typeof error.message === "string" && error.message !== "") message = error.message
         else if (typeof body.message === "string" && body.message !== "") message = body.message
       }
@@ -164,9 +179,15 @@ export function parseScreenSummary(raw: unknown, fallbackId = DEFAULT_SCREEN_ID)
   // A hand-off is sensitive unless the coordinator says, with the boolean `false`, that it is not (fail closed).
   let handoff: ScreenHandoff | null = null
   if (isRecord(value.handoff)) {
+    const sessionId =
+      typeof value.handoff.sessionId === "string"
+        ? value.handoff.sessionId
+        : typeof value.handoff.session_id === "string"
+          ? value.handoff.session_id
+          : undefined
     handoff = {
       id: typeof value.handoff.id === "string" ? value.handoff.id : "",
-      ...(typeof value.handoff.sessionId === "string" ? { sessionId: value.handoff.sessionId } : {}),
+      ...(sessionId === undefined ? {} : { sessionId }),
       ...(typeof value.handoff.reason === "string" ? { reason: value.handoff.reason } : {}),
       sensitive: value.handoff.sensitive !== false,
       status: typeof value.handoff.status === "string" ? value.handoff.status : "requested",

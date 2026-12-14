@@ -22,7 +22,7 @@ function coordinator(): { readonly url: string; readonly screen: Screen; readonl
   const screen: Screen = { holder: "none", handoff: null, handoffPath: [] }
   const requests: string[] = []
   const summary = () => ({
-    id: "desktop",
+    id: "default",
     kind: "x11",
     size: { width: 1280, height: 800 },
     available: true,
@@ -35,8 +35,8 @@ function coordinator(): { readonly url: string; readonly screen: Screen; readonl
     async fetch(request) {
       const url = new URL(request.url)
       requests.push(`${request.method} ${url.pathname}${url.search}`)
-      if (request.method === "GET" && url.pathname === "/v1/screens/desktop") return send(summary())
-      if (request.method === "GET" && url.pathname === "/v1/screens/desktop/wait") {
+      if (request.method === "GET" && url.pathname === "/v1/screens/default") return send(summary())
+      if (request.method === "GET" && url.pathname === "/v1/screens/default/wait") {
         if (url.searchParams.get("mode") === "handoff" && screen.handoff !== null) {
           const next = screen.handoffPath.shift()
           if (next !== undefined) screen.handoff = { ...screen.handoff, status: next }
@@ -48,7 +48,7 @@ function coordinator(): { readonly url: string; readonly screen: Screen; readonl
         }
         return send(summary())
       }
-      if (request.method === "POST" && url.pathname === "/v1/screens/desktop/lease") {
+      if (request.method === "POST" && url.pathname === "/v1/screens/default/lease") {
         const body = (await request.json()) as { action: string; holder: string }
         if (body.action === "claim" && body.holder === "agent") {
           if (screen.holder === "person") return new Response(JSON.stringify({ error: { code: "control_held_by_person", message: "a person holds the screen" } }), { status: 409 })
@@ -58,7 +58,7 @@ function coordinator(): { readonly url: string; readonly screen: Screen; readonl
         if (body.action === "release" && screen.holder === "agent") screen.holder = "none"
         return send({ action: body.action, holder: screen.holder })
       }
-      if (request.method === "POST" && url.pathname === "/v1/screens/desktop/handoff") {
+      if (request.method === "POST" && url.pathname === "/v1/screens/default/handoff") {
         const body = (await request.json()) as { reason: string; sensitive: boolean }
         screen.handoff = { id: "hf_1", reason: body.reason, sensitive: body.sensitive !== false, status: "requested" }
         return send({ handoff: summary().handoff })
@@ -83,7 +83,7 @@ describe("a host with a /v1/screens coordinator", () => {
       const clicked = await attempt(host, await session(host), "build", "click", "once", { tab: 1, ref: "e1" })
       expect(clicked.ok).toBe(true)
       expect(host.fake.tools()).toContain("click")
-      expect(screens.requests.filter((entry) => entry.startsWith("GET /v1/screens/desktop/wait?mode=control")).length).toBeGreaterThan(0)
+      expect(screens.requests.filter((entry) => entry.startsWith("GET /v1/screens/default/wait?mode=control")).length).toBeGreaterThan(0)
     } finally {
       await host.close()
       await screens.close()
@@ -98,8 +98,8 @@ describe("a host with a /v1/screens coordinator", () => {
       const handedOff = await attempt(host, await session(host), "build", "handoff", "once", { tab: 1, message: "Enter your password" })
       expect(handedOff.ok).toBe(true)
       if (handedOff.ok) expect(handedOff.result).toMatchObject({ output: { outcome: "completed", handoffId: "hf_1" } })
-      expect(screens.requests).toContain("POST /v1/screens/desktop/handoff")
-      expect(screens.requests.some((entry) => entry.startsWith("GET /v1/screens/desktop/wait?mode=handoff"))).toBe(true)
+      expect(screens.requests).toContain("POST /v1/screens/default/handoff")
+      expect(screens.requests.some((entry) => entry.startsWith("GET /v1/screens/default/wait?mode=handoff"))).toBe(true)
       // The server's own hand-off never ran: the coordinator's answered in its place.
       expect(host.fake.tools()).not.toContain("handoff")
     } finally {
@@ -130,7 +130,7 @@ describe("a host with a /v1/screens coordinator", () => {
     try {
       const report = await host.call("report", {})
       expect(report.ok).toBe(true)
-      if (report.ok) expect(report.output).toMatchObject({ screens: { url: screens.url, screenId: "desktop", holder: "none" } })
+      if (report.ok) expect(report.output).toMatchObject({ screens: { url: screens.url, screenId: "default", holder: "none" } })
       const { data: servers } = await host.client.mcp.list({ location: host.location })
       expect(servers.find((server) => server.name === "browse")?.status.status).toBe("connected")
       const tools = (await host.probe().tool.list()).filter((tool) => typeof tool.id === "string" && tool.id.startsWith("browse_"))

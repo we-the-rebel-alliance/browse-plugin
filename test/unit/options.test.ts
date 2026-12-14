@@ -52,7 +52,7 @@ describe("the plugin's own options", () => {
       relayPort: 23456,
       humanInput: true,
       defaultTarget: "managed",
-      screenUrl: "http://127.0.0.1:8788/",
+      screenUrl: "http://127.0.0.1:8787/",
       screenId: "desk-1",
     })
     expect(options).toMatchObject({
@@ -62,7 +62,7 @@ describe("the plugin's own options", () => {
       relayPort: 23456,
       humanInput: true,
       defaultTarget: "managed",
-      screenUrl: "http://127.0.0.1:8788",
+      screenUrl: "http://127.0.0.1:8787",
       screenId: "desk-1",
     })
   })

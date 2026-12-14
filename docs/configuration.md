@@ -19,8 +19,8 @@ that work.
 | `relayPort` | integer | none | The relay's port; sets OPENCODE_BROWSER_PORT. Omitted, browse's default 19988. |
 | `humanInput` | boolean | `false` | Let the relay move the pointer and type like a person. Off by default: an agent that pretends to be one is a stealth default this plugin refuses. |
 | `defaultTarget` | `host` \| `real` \| `managed` \| `device` | none | The browser target a new tab binds to. Omitted, the target the mode implies. |
-| `screenUrl` | string | none | A host screen coordinator's /v1/screens base URL, such as http://127.0.0.1:8788; METAL_SCREEN_URL when omitted. Without one, nothing is coordinated and the plugin stands alone. |
-| `screenId` | string | none | The host coordinator's screen id for this computer's desktop screen. |
+| `screenUrl` | string | none | A host screen coordinator's /v1/screens base URL, such as http://127.0.0.1:8787; METAL_SCREEN_URL when omitted. Without one, nothing is coordinated and the plugin stands alone. |
+| `screenId` | string | none | The host coordinator's screen id for this computer's desktop screen. Omitted, "default". |
 <!-- /generated:configuration -->
 
 ## Examples
@@ -28,13 +28,13 @@ that work.
 A signed-in browser, everything allowed:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.9" }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.10" }] }
 ```
 
 Ask before every change:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.9", "options": { "access": "ask-changes" } }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.10", "options": { "access": "ask-changes" } }] }
 ```
 
 Managed mode, headed, with a Chromium you built yourself:
@@ -43,7 +43,7 @@ Managed mode, headed, with a Chromium you built yourself:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.9",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.10",
       "options": { "browser": "managed", "chromiumPath": "/Applications/Chromium.app/Contents/MacOS/Chromium" }
     }
   ]

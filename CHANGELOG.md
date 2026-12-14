@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.10 (2026-12-14)
+
+Fixes Metal `/v1/screens` 409 conflict code parsing, aligns the default screen id to `default`, and updates coordinator examples to port `8787`.
+
+- **Conflict subtype parsing (`src/provider/screens.ts`):** reads `details.code` (`error.details.code`, then `body.details.code`) before falling back to `error.code` or `body.code` when parsing `/v1/screens` HTTP errors. Metal `0.1.0` flat `409` conflict payloads (`{"code":"conflict","details":{"code":"sensitive_handoff_active"}}` and `control_held_by_person`) now fail closed with `SENSITIVE_HANDOFF_ACTIVE` or `CONTROL_HELD_BY_PERSON` instead of `SCREEN_UNAVAILABLE`, and `release()` ignores flat `409` `control_held_by_person` responses cleanly.
+- **Wire compatibility (`src/provider/screens.ts`):** `parseScreenSummary` accepts snake_case `handoff.session_id` alongside camelCase `handoff.sessionId`.
+- **Default screen id and example URL (`src/provider/screens.ts`, `src/options.ts`, `package.json`, `docs/configuration.md`):** aligns `DEFAULT_SCREEN_ID` to `default` (matching `hosts/boxd/etc/metal/screens.json` and `computer-plugin`) and updates Metal coordinator example URLs to `http://127.0.0.1:8787`.
+- **Regression tests (`test/unit/screens.test.ts`, `test/unit/computer.test.ts`, `test/host/screens.test.ts`, `test/unit/options.test.ts`):** covers flat and nested `409` conflict payloads, graceful `release()` handling, snake_case `session_id` summaries, and `/v1/screens/default` routing.
+- The package moves to `0.0.10`.
+
 ## 0.0.9 (2026-12-14)
 
 Decision `0062` (Gate A7) security hardening: fail-closed CDP deny-list via `browser-extension` `v0.1.1`, wrapper environment hardening, and residual-risk documentation (`#72`).
