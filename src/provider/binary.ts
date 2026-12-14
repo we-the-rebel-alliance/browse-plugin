@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { browseError, PINNED_VERSION } from "../constants.js"
 import { cachedNative, cachePath, installNative, NativeError, readNativeManifest, type NativeManifest } from "./native.js"
+import { stripDangerousBrowserEnv } from "./server.js"
 
 type PlatformKey = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "linux-arm64-gnu"
 
@@ -243,7 +244,7 @@ export interface Probe {
 /** Runs `browse --version` once. A binary that cannot answer is untested, never assumed good. */
 export function probeVersion(bin: string, timeoutMs = 5_000): Promise<Probe> {
   return new Promise((resolveProbe) => {
-    execFile(bin, ["--version"], { timeout: timeoutMs, env: { ...process.env }, maxBuffer: 1 << 20 }, (error, stdout) => {
+    execFile(bin, ["--version"], { timeout: timeoutMs, env: stripDangerousBrowserEnv(process.env), maxBuffer: 1 << 20 }, (error, stdout) => {
       if (error) return resolveProbe({ version: null, tested: false })
       const version = parseVersion(stdout) ?? null
       resolveProbe({ version, tested: version === PINNED_VERSION })
@@ -264,7 +265,7 @@ export function runBinary(bin: string, args: readonly string[], options: { timeo
     execFile(
       bin,
       [...args],
-      { timeout: options.timeoutMs ?? 15_000, cwd: options.cwd, env: options.env ?? { ...process.env }, maxBuffer: 8 << 20 },
+      { timeout: options.timeoutMs ?? 15_000, cwd: options.cwd, env: stripDangerousBrowserEnv(options.env ?? process.env), maxBuffer: 8 << 20 },
       (error, stdout, stderr) => {
         const timedOut = Boolean(error && "killed" in error && error.killed === true)
         resolveRun({ code: error && typeof (error as { code?: unknown }).code === "number" ? ((error as { code: number }).code) : error ? null : 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? ""), timedOut })

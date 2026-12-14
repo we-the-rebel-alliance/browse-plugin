@@ -21878,8 +21878,8 @@ import { execFile } from "node:child_process";
 import { createHash as createHash5 } from "node:crypto";
 import { existsSync as existsSync2, lstatSync, readFileSync as readFileSync3, statSync } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname3, join as join3, resolve as resolve3 } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname as dirname3, join as join4, resolve as resolve3 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/provider/native.ts
 import { createHash as createHash4, randomUUID as randomUUID5 } from "node:crypto";
@@ -22121,6 +22121,119 @@ async function decompress(options, entry, source2, target) {
   }
 }
 
+// src/provider/server.ts
+import { join as join3 } from "node:path";
+
+// src/package.ts
+import { fileURLToPath } from "node:url";
+var packageRoot = fileURLToPath(new URL("..", import.meta.url));
+
+// src/redact.ts
+var SECRETS = [
+  [/\b(bearer|basic|token)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
+  [/\b([\w-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|signature|credential)["']?\s*[:=]\s*)["']?[^\s"'&,;]+["']?/gi, "$1[redacted]"],
+  [/\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, "[redacted]"],
+  [/\b(?:tvly|sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abposr]|lin_api|lin_oauth)[-_][\w-]{8,}/gi, "[redacted]"],
+  [/[\w+=-]{40,}/g, "[redacted]"]
+];
+var REASON_LIMIT = 160;
+var CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g;
+var BIDI = /[‎‏‪-‮⁦-⁩]/g;
+var withoutUrlSecrets = (text4) => text4.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url2) => url2.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1").replace(/[?#].*$/s, ""));
+var oneLine = (text4) => text4.replace(BIDI, "").replace(CONTROLS, " ").replace(/\s+/g, " ").trim();
+function cut(text4, limit) {
+  const characters = Array.from(text4);
+  return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}\u2026` : text4;
+}
+function shortReason(text4) {
+  const reason = oneLine(SECRETS.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), withoutUrlSecrets(text4))).replace(/[.\s]+$/, "");
+  if (reason === "") return void 0;
+  return cut(reason, REASON_LIMIT);
+}
+var said = (error2) => {
+  if (error2 instanceof Error) return error2.message;
+  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
+  return typeof message === "string" ? message : String(error2);
+};
+var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
+
+// src/provider/server.ts
+var wrapperPath = () => join3(packageRoot, "bin", "mcp.mjs");
+var serverCommand = (info) => [wrapperPath(), ...info.pinnedSha256 === void 0 ? [] : ["--pinned", info.pinnedSha256], info.path, "mcp"];
+var STRIPPED_BROWSER_ENV = [
+  "OPENCODE_BROWSER_ALLOW_ALL_COOKIES",
+  "OPENCODE_BROWSER_ALLOW_ALL_STORAGE",
+  "OPENCODE_BROWSER_ALLOW_FILE_URLS"
+];
+var STRIPPED_BROWSER_ENV_SET = new Set(STRIPPED_BROWSER_ENV);
+function stripDangerousBrowserEnv(env) {
+  const clean = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (!STRIPPED_BROWSER_ENV_SET.has(key.toUpperCase())) clean[key] = value;
+  }
+  return clean;
+}
+function serverEnvironment(options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false }) {
+  return {
+    OPENCODE_BROWSER_TOOLS: "plain",
+    OPENCODE_BROWSER_AUTO_UPDATE: "off",
+    OPENCODE_BROWSER_HUMAN_INPUT: options.humanInput ? "1" : "0",
+    ...options.storeId === void 0 ? {} : { OPENCODE_BROWSER_STORE_ID: options.storeId },
+    ...options.extensionOrigins === void 0 || options.extensionOrigins.length === 0 ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: options.extensionOrigins.join(",") },
+    ...options.dataHome === void 0 ? {} : { OPENCODE_BROWSER_HOME: options.dataHome },
+    ...options.relayPort === void 0 ? {} : { OPENCODE_BROWSER_PORT: String(options.relayPort) }
+  };
+}
+var commandText = (command) => command.join(" ");
+function owned(command) {
+  if (!Array.isArray(command) || command.length < 2) return false;
+  const parts = command.filter((part) => typeof part === "string");
+  if (parts.length !== command.length || parts.at(-1) !== "mcp") return false;
+  const program = parts.at(-2) ?? "";
+  if (parts.some((part) => /[/\\]browse-plugin[/\\]bin[/\\]mcp\.mjs$/.test(part))) return true;
+  return /(^|[/\\])browse(\.exe)?$/.test(program) || /[/\\]@opencode[/\\]browse[/\\]dist[/\\]cli\.m?js$/.test(program);
+}
+function registerServer(mcp, entry, record3) {
+  return mcp.transform((editor) => {
+    try {
+      const legacy = editor.get("opencode-browser");
+      const legacyProblem = legacy === void 0 ? void 0 : errorText("SERVER_LEGACY", `An older "opencode-browser" MCP server is still in your config, alongside this plugin.`, `Remove the "opencode-browser" entry, then restart OpenCode.`);
+      const existing = editor.get(SERVER_NAME);
+      if (existing === void 0) {
+        if (entry === void 0) return record3(void 0, legacyProblem);
+        editor.set(SERVER_NAME, { type: "local", command: [...entry.command], environment: { ...entry.environment } });
+        return record3({ type: "plugin", command: commandText(entry.command) }, legacyProblem);
+      }
+      if (existing.type !== "local") {
+        return record3({ type: "conflict", command: existing.type, expected: entry === void 0 ? "the pinned browse binary" : commandText(entry.command) }, legacyProblem);
+      }
+      if (!owned(existing.command)) {
+        return record3(
+          {
+            type: "conflict",
+            command: commandText(existing.command.filter((part) => typeof part === "string")),
+            expected: entry === void 0 ? "the pinned browse binary" : commandText(entry.command)
+          },
+          legacyProblem
+        );
+      }
+      if (entry === void 0) {
+        return record3({ type: "adopted", command: commandText(existing.command.filter((part) => typeof part === "string")) }, legacyProblem);
+      }
+      editor.update(SERVER_NAME, (config2) => {
+        if (config2.type !== "local") return;
+        config2.command = [...entry.command];
+        const environment = config2.environment !== null && typeof config2.environment === "object" && !Array.isArray(config2.environment) ? config2.environment : {};
+        const sanitized = stripDangerousBrowserEnv(environment);
+        config2.environment = { ...sanitized, ...entry.environment };
+      });
+      record3({ type: "adopted", command: commandText(entry.command) }, legacyProblem);
+    } catch (error2) {
+      record3(void 0, errorText("SERVER_NOT_REGISTERED", `The ${SERVER_NAME} MCP server could not be registered (${reasonOf2(error2)}).`, "Restart OpenCode."));
+    }
+  });
+}
+
 // src/provider/binary.ts
 var NATIVE_MODULE = "browse";
 var INSTALL_COMMAND = "/browse-install";
@@ -22132,10 +22245,10 @@ function platformKey(platform = process.platform, arch = process.arch) {
   return void 0;
 }
 var platformLabel = (platform = process.platform, arch = process.arch) => `${platform}-${arch}`;
-var packageRootDefault = () => join3(dirname3(fileURLToPath(import.meta.url)), "..");
+var packageRootDefault = () => join4(dirname3(fileURLToPath2(import.meta.url)), "..");
 function defaultCacheRoot(env = process.env, home = homedir3(), platform = process.platform) {
-  const base2 = env.XDG_CACHE_HOME ?? (platform === "darwin" ? join3(home, "Library", "Caches") : join3(home, ".cache"));
-  return join3(base2, "browse-plugin");
+  const base2 = env.XDG_CACHE_HOME ?? (platform === "darwin" ? join4(home, "Library", "Caches") : join4(home, ".cache"));
+  return join4(base2, "browse-plugin");
 }
 var sha256 = (path) => createHash5("sha256").update(readFileSync3(path)).digest("hex");
 var digests = /* @__PURE__ */ new Map();
@@ -22163,7 +22276,7 @@ function checkExecutable(path) {
 }
 function readPin(root) {
   try {
-    return JSON.parse(readFileSync3(join3(root, "manifest", "browse.json"), "utf8"));
+    return JSON.parse(readFileSync3(join4(root, "manifest", "browse.json"), "utf8"));
   } catch {
     throw browseError("BINARY_MISSING", "This copy of the plugin has no browse pin (manifest/browse.json).", "Reinstall the plugin from a release.");
   }
@@ -22254,7 +22367,7 @@ function parseVersion(output) {
 }
 function probeVersion(bin, timeoutMs = 5e3) {
   return new Promise((resolveProbe) => {
-    execFile(bin, ["--version"], { timeout: timeoutMs, env: { ...process.env }, maxBuffer: 1 << 20 }, (error2, stdout) => {
+    execFile(bin, ["--version"], { timeout: timeoutMs, env: stripDangerousBrowserEnv(process.env), maxBuffer: 1 << 20 }, (error2, stdout) => {
       if (error2) return resolveProbe({ version: null, tested: false });
       const version2 = parseVersion(stdout) ?? null;
       resolveProbe({ version: version2, tested: version2 === PINNED_VERSION });
@@ -22266,7 +22379,7 @@ function runBinary(bin, args, options = {}) {
     execFile(
       bin,
       [...args],
-      { timeout: options.timeoutMs ?? 15e3, cwd: options.cwd, env: options.env ?? { ...process.env }, maxBuffer: 8 << 20 },
+      { timeout: options.timeoutMs ?? 15e3, cwd: options.cwd, env: stripDangerousBrowserEnv(options.env ?? process.env), maxBuffer: 8 << 20 },
       (error2, stdout, stderr) => {
         const timedOut = Boolean(error2 && "killed" in error2 && error2.killed === true);
         resolveRun({ code: error2 && typeof error2.code === "number" ? error2.code : error2 ? null : 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? ""), timedOut });
@@ -22350,17 +22463,17 @@ import { readFileSync as readFileSync4 } from "node:fs";
 
 // src/provider/paths.ts
 import { homedir as homedir4 } from "node:os";
-import { join as join4 } from "node:path";
+import { join as join5 } from "node:path";
 var VENDOR_DEFAULT_PORT = 19988;
-var xdg = (variable, fallback) => process.env[variable] ?? join4(homedir4(), ...fallback);
-var dataRoot = () => join4(xdg("XDG_DATA_HOME", [".local", "share"]), "browse-plugin");
-var cacheRoot = () => join4(xdg("XDG_CACHE_HOME", [".cache"]), "browse-plugin");
-var managedRoot = () => join4(dataRoot(), "managed");
-var profileDir = () => join4(managedRoot(), "profile");
-var extensionDir = () => join4(managedRoot(), "extension");
-var statePath = () => join4(managedRoot(), "browser.json");
-var browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join4(xdg("XDG_DATA_HOME", [".local", "share"]), "browse");
-var relayTokenPath = () => join4(browseDataRoot(), "relay-token");
+var xdg = (variable, fallback) => process.env[variable] ?? join5(homedir4(), ...fallback);
+var dataRoot = () => join5(xdg("XDG_DATA_HOME", [".local", "share"]), "browse-plugin");
+var cacheRoot = () => join5(xdg("XDG_CACHE_HOME", [".cache"]), "browse-plugin");
+var managedRoot = () => join5(dataRoot(), "managed");
+var profileDir = () => join5(managedRoot(), "profile");
+var extensionDir = () => join5(managedRoot(), "extension");
+var statePath = () => join5(managedRoot(), "browser.json");
+var browseDataRoot = () => process.env.OPENCODE_BROWSER_HOME ?? join5(xdg("XDG_DATA_HOME", [".local", "share"]), "browse");
+var relayTokenPath = () => join5(browseDataRoot(), "relay-token");
 function portOf(value) {
   const port = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : void 0;
@@ -22438,12 +22551,12 @@ async function stopManagedRelay(instanceId, buildId) {
 // src/provider/recording.ts
 import { execFile as execFile3 } from "node:child_process";
 import { accessSync, constants as constants2, existsSync as existsSync3, statSync as statSync2 } from "node:fs";
-import { delimiter, join as join5 } from "node:path";
+import { delimiter, join as join6 } from "node:path";
 function findFfmpeg(env = process.env) {
   for (const directory of (env.PATH ?? "").split(delimiter)) {
     if (directory === "") continue;
     for (const name of process.platform === "win32" ? ["ffmpeg.exe"] : ["ffmpeg"]) {
-      const candidate = join5(directory, name);
+      const candidate = join6(directory, name);
       try {
         if (existsSync3(candidate) && statSync2(candidate).isFile()) {
           accessSync(candidate, constants2.X_OK);
@@ -22672,37 +22785,8 @@ var REPORT_SCHEMA = {
   }
 };
 
-// src/redact.ts
-var SECRETS = [
-  [/\b(bearer|basic|token)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
-  [/\b([\w-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|signature|credential)["']?\s*[:=]\s*)["']?[^\s"'&,;]+["']?/gi, "$1[redacted]"],
-  [/\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]{4,}/g, "[redacted]"],
-  [/\b(?:tvly|sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abposr]|lin_api|lin_oauth)[-_][\w-]{8,}/gi, "[redacted]"],
-  [/[\w+=-]{40,}/g, "[redacted]"]
-];
-var REASON_LIMIT = 160;
-var CONTROLS = /[\u0000-\u001f\u007f-\u009f]+/g;
-var BIDI = /[‎‏‪-‮⁦-⁩]/g;
-var withoutUrlSecrets = (text4) => text4.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url2) => url2.replace(/^(https?:\/\/)[^/?#@]*@/i, "$1").replace(/[?#].*$/s, ""));
-var oneLine = (text4) => text4.replace(BIDI, "").replace(CONTROLS, " ").replace(/\s+/g, " ").trim();
-function cut(text4, limit) {
-  const characters = Array.from(text4);
-  return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}\u2026` : text4;
-}
-function shortReason(text4) {
-  const reason = oneLine(SECRETS.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), withoutUrlSecrets(text4))).replace(/[.\s]+$/, "");
-  if (reason === "") return void 0;
-  return cut(reason, REASON_LIMIT);
-}
-var said = (error2) => {
-  if (error2 instanceof Error) return error2.message;
-  const message = typeof error2 === "object" && error2 !== null ? error2.message : void 0;
-  return typeof message === "string" ? message : String(error2);
-};
-var reasonOf2 = (error2, fallback = "no reason given") => shortReason(said(error2)) ?? fallback;
-
 // src/version.ts
-var VERSION = "0.0.8";
+var VERSION = "0.0.9";
 
 // src/report-build.ts
 var NOTHING_TO_DO = "Nothing to do.";
@@ -23103,14 +23187,8 @@ function createHandlers(parts) {
 
 // src/manifest.ts
 import { readFileSync as readFileSync5 } from "node:fs";
-import { join as join6 } from "node:path";
-
-// src/package.ts
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-var packageRoot = fileURLToPath2(new URL("..", import.meta.url));
-
-// src/manifest.ts
-var installed = JSON.parse(readFileSync5(join6(packageRoot, "package.json"), "utf8"));
+import { join as join7 } from "node:path";
+var installed = JSON.parse(readFileSync5(join7(packageRoot, "package.json"), "utf8"));
 var manifest = installed.capabilities;
 var packageVersion = installed.version;
 
@@ -25516,7 +25594,7 @@ async function installScreenGuard(context, namespace, tracker, options = {}) {
 // src/provider/extension.ts
 import { createHash as createHash6 } from "node:crypto";
 import { cpSync, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync6, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname as dirname4, join as join7, relative, sep } from "node:path";
+import { dirname as dirname4, join as join8, relative, sep } from "node:path";
 var VALID_EXTENSION_ID = /^[a-p]{32}$/;
 function extensionIdOf(key) {
   try {
@@ -25532,7 +25610,7 @@ function extensionIdOf(key) {
 }
 function unpackedExtensionId(packageRoot2) {
   try {
-    const manifest2 = JSON.parse(readFileSync6(join7(packageRoot2, "managed-extension", "manifest.json"), "utf8"));
+    const manifest2 = JSON.parse(readFileSync6(join8(packageRoot2, "managed-extension", "manifest.json"), "utf8"));
     if (typeof manifest2.key !== "string" || manifest2.key.trim() === "") return void 0;
     const id = extensionIdOf(manifest2.key);
     return id !== void 0 && VALID_EXTENSION_ID.test(id) ? id : void 0;
@@ -25552,12 +25630,12 @@ function mergeExtensionOrigins(configured, required2) {
   }
   return out.length === 0 ? void 0 : out;
 }
-var readExtensionPin = (manifestDir) => JSON.parse(readFileSync6(join7(manifestDir, "extension.json"), "utf8"));
+var readExtensionPin = (manifestDir) => JSON.parse(readFileSync6(join8(manifestDir, "extension.json"), "utf8"));
 function verifyExtension(directory, pin) {
   const seen = /* @__PURE__ */ new Set();
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join7(dir, entry.name);
+      const path = join8(dir, entry.name);
       if (entry.isDirectory()) {
         const nested = walk(path);
         if (nested !== void 0) return nested;
@@ -25579,7 +25657,7 @@ function verifyExtension(directory, pin) {
   const missing = pin.files.filter((file2) => !seen.has(file2.path));
   if (missing.length > 0) return `${missing[0].path} is missing`;
   try {
-    const manifest2 = JSON.parse(readFileSync6(join7(directory, "manifest.json"), "utf8"));
+    const manifest2 = JSON.parse(readFileSync6(join8(directory, "manifest.json"), "utf8"));
     if (typeof manifest2.key !== "string" || manifest2.key.trim() === "") return "manifest.json does not carry a public key";
     const derived2 = extensionIdOf(manifest2.key);
     if (derived2 === void 0 || !VALID_EXTENSION_ID.test(derived2)) return "manifest.json key did not derive a valid extension id";
@@ -25591,7 +25669,7 @@ function verifyExtension(directory, pin) {
 }
 var DEFAULT_RELAY_PORTS = /\b(?:19988|19991)\b/g;
 function prepareExtension(packageRoot2, pin) {
-  const source2 = join7(packageRoot2, "managed-extension");
+  const source2 = join8(packageRoot2, "managed-extension");
   const problem = verifyExtension(source2, pin);
   if (problem !== void 0) {
     throw browseError("EXTENSION_UNVERIFIED", `The bundled browse extension does not match its pin (${problem}), so managed mode will not load it.`, "Reinstall the plugin.");
@@ -25602,7 +25680,7 @@ function prepareExtension(packageRoot2, pin) {
   cpSync(source2, destination, { recursive: true });
   const port = String(relayPort());
   for (const entry of readdirSync(destination, { recursive: true })) {
-    const file2 = join7(destination, String(entry));
+    const file2 = join8(destination, String(entry));
     if (!/\.(js|json)$/.test(file2) || !existsSync4(file2)) continue;
     const text4 = readFileSync6(file2, "utf8");
     if (DEFAULT_RELAY_PORTS.test(text4)) {
@@ -25615,23 +25693,23 @@ function prepareExtension(packageRoot2, pin) {
 }
 function writePairingCode(directory, code, port) {
   const payload = port === void 0 ? { code } : { code, port };
-  writeFileSync(join7(directory, "relay-pairing.json"), `${JSON.stringify(payload)}
+  writeFileSync(join8(directory, "relay-pairing.json"), `${JSON.stringify(payload)}
 `, { mode: 384 });
 }
 function clearPairingCode(directory) {
-  rmSync(join7(directory, "relay-pairing.json"), { force: true });
+  rmSync(join8(directory, "relay-pairing.json"), { force: true });
 }
 
 // src/provider/managed.ts
 import { spawn, execFile as execFile5 } from "node:child_process";
 import { existsSync as existsSync6, mkdirSync as mkdirSync4, openSync as openSync2, readFileSync as readFileSync8, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 
 // src/provider/chromium.ts
 import { createHash as createHash7 } from "node:crypto";
 import { execFile as execFile4 } from "node:child_process";
 import { createWriteStream as createWriteStream2, existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync7, rmSync as rmSync2, writeFileSync as writeFileSync2, chmodSync } from "node:fs";
-import { dirname as dirname5, join as join8 } from "node:path";
+import { dirname as dirname5, join as join9 } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 function managedPlatform(platform = process.platform, arch = process.arch) {
@@ -25643,15 +25721,15 @@ function managedPlatform(platform = process.platform, arch = process.arch) {
 }
 var sha2562 = (path) => createHash7("sha256").update(readFileSync7(path)).digest("hex");
 function readPin2(manifestDir) {
-  return JSON.parse(readFileSync7(join8(manifestDir, "chromium.json"), "utf8"));
+  return JSON.parse(readFileSync7(join9(manifestDir, "chromium.json"), "utf8"));
 }
-var installRoot = (version2) => join8(cacheRoot(), "chromium", version2);
+var installRoot = (version2) => join9(cacheRoot(), "chromium", version2);
 function executableIn(root, cftPlatform) {
-  if (cftPlatform.startsWith("mac-")) return join8(root, `chrome-${cftPlatform}`, "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing");
-  return join8(root, `chrome-${cftPlatform}`, "chrome");
+  if (cftPlatform.startsWith("mac-")) return join9(root, `chrome-${cftPlatform}`, "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing");
+  return join9(root, `chrome-${cftPlatform}`, "chrome");
 }
 function recordPath(version2) {
-  return join8(installRoot(version2), "install.json");
+  return join9(installRoot(version2), "install.json");
 }
 function installedChromium(pin, platform = managedPlatform()) {
   const asset = pin.platforms[platform];
@@ -25697,7 +25775,7 @@ async function installChromium(manifestDir, platform = managedPlatform()) {
     throw browseError("CHROMIUM_UNSUPPORTED", `There is no Chrome for Testing build for ${platform}.`, `Set "chromiumPath" to a Chromium or Chrome for Testing binary you already have, or use browse's real-browser mode.`);
   }
   const root = installRoot(pin.version);
-  const zip = join8(root, "chrome.zip");
+  const zip = join9(root, "chrome.zip");
   mkdirSync3(root, { recursive: true });
   try {
     await download2(asset.url, zip, asset);
@@ -25800,7 +25878,7 @@ var ManagedBrowser = class {
   manifestDir;
   constructor(options) {
     this.options = options;
-    this.manifestDir = join9(options.packageRoot, "manifest");
+    this.manifestDir = join10(options.packageRoot, "manifest");
     this.pin = readExtensionPin(this.manifestDir);
   }
   status() {
@@ -25922,7 +26000,7 @@ var ManagedBrowser = class {
     const log = (() => {
       try {
         mkdirSync4(managedRoot(), { recursive: true });
-        return openSync2(join9(managedRoot(), "browser.log"), "a", 384);
+        return openSync2(join10(managedRoot(), "browser.log"), "a", 384);
       } catch {
         return "ignore";
       }
@@ -25972,7 +26050,7 @@ var ManagedBrowser = class {
     const envOrigins = process.env.OPENCODE_BROWSER_EXTENSION_ORIGINS?.split(",").map((entry) => entry.trim()).filter(Boolean);
     const origins = mergeExtensionOrigins([...this.options.extensionOrigins ?? [], ...envOrigins ?? []], derivedOrigin);
     const env = {
-      ...process.env,
+      ...stripDangerousBrowserEnv(process.env),
       OPENCODE_BROWSER_AUTO_UPDATE: "off",
       ...origins === void 0 ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: origins.join(",") }
     };
@@ -26069,70 +26147,6 @@ var ManagedBrowser = class {
     this.state = "stopped";
   }
 };
-
-// src/provider/server.ts
-import { join as join10 } from "node:path";
-var wrapperPath = () => join10(packageRoot, "bin", "mcp.mjs");
-var serverCommand = (info) => [wrapperPath(), ...info.pinnedSha256 === void 0 ? [] : ["--pinned", info.pinnedSha256], info.path, "mcp"];
-function serverEnvironment(options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false }) {
-  return {
-    OPENCODE_BROWSER_TOOLS: "plain",
-    OPENCODE_BROWSER_AUTO_UPDATE: "off",
-    OPENCODE_BROWSER_HUMAN_INPUT: options.humanInput ? "1" : "0",
-    ...options.storeId === void 0 ? {} : { OPENCODE_BROWSER_STORE_ID: options.storeId },
-    ...options.extensionOrigins === void 0 || options.extensionOrigins.length === 0 ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: options.extensionOrigins.join(",") },
-    ...options.dataHome === void 0 ? {} : { OPENCODE_BROWSER_HOME: options.dataHome },
-    ...options.relayPort === void 0 ? {} : { OPENCODE_BROWSER_PORT: String(options.relayPort) }
-  };
-}
-var commandText = (command) => command.join(" ");
-function owned(command) {
-  if (!Array.isArray(command) || command.length < 2) return false;
-  const parts = command.filter((part) => typeof part === "string");
-  if (parts.length !== command.length || parts.at(-1) !== "mcp") return false;
-  const program = parts.at(-2) ?? "";
-  if (parts.some((part) => /[/\\]browse-plugin[/\\]bin[/\\]mcp\.mjs$/.test(part))) return true;
-  return /(^|[/\\])browse(\.exe)?$/.test(program) || /[/\\]@opencode[/\\]browse[/\\]dist[/\\]cli\.m?js$/.test(program);
-}
-function registerServer(mcp, entry, record3) {
-  return mcp.transform((editor) => {
-    try {
-      const legacy = editor.get("opencode-browser");
-      const legacyProblem = legacy === void 0 ? void 0 : errorText("SERVER_LEGACY", `An older "opencode-browser" MCP server is still in your config, alongside this plugin.`, `Remove the "opencode-browser" entry, then restart OpenCode.`);
-      const existing = editor.get(SERVER_NAME);
-      if (existing === void 0) {
-        if (entry === void 0) return record3(void 0, legacyProblem);
-        editor.set(SERVER_NAME, { type: "local", command: [...entry.command], environment: { ...entry.environment } });
-        return record3({ type: "plugin", command: commandText(entry.command) }, legacyProblem);
-      }
-      if (existing.type !== "local") {
-        return record3({ type: "conflict", command: existing.type, expected: entry === void 0 ? "the pinned browse binary" : commandText(entry.command) }, legacyProblem);
-      }
-      if (!owned(existing.command)) {
-        return record3(
-          {
-            type: "conflict",
-            command: commandText(existing.command.filter((part) => typeof part === "string")),
-            expected: entry === void 0 ? "the pinned browse binary" : commandText(entry.command)
-          },
-          legacyProblem
-        );
-      }
-      if (entry === void 0) {
-        return record3({ type: "adopted", command: commandText(existing.command.filter((part) => typeof part === "string")) }, legacyProblem);
-      }
-      editor.update(SERVER_NAME, (config2) => {
-        if (config2.type !== "local") return;
-        config2.command = [...entry.command];
-        const environment = config2.environment !== null && typeof config2.environment === "object" && !Array.isArray(config2.environment) ? config2.environment : {};
-        config2.environment = { ...environment, ...entry.environment };
-      });
-      record3({ type: "adopted", command: commandText(entry.command) }, legacyProblem);
-    } catch (error2) {
-      record3(void 0, errorText("SERVER_NOT_REGISTERED", `The ${SERVER_NAME} MCP server could not be registered (${reasonOf2(error2)}).`, "Restart OpenCode."));
-    }
-  });
-}
 
 // src/provider/index.ts
 function cachedLive(bin, timeoutMs) {

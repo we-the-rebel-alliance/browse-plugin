@@ -99,7 +99,7 @@ describe("the v0.0.0 wave", () => {
 
   test("the package is private and names the released version", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string; private?: boolean; publishConfig?: unknown }
-    expect(pkg.version).toBe("0.0.8")
+    expect(pkg.version).toBe("0.0.9")
     expect(pkg.private).toBe(true)
     expect(pkg.publishConfig).toBeUndefined()
     expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.7 \(/m)

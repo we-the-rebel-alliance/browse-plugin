@@ -89,7 +89,7 @@ describe("the pinned extension", () => {
   const pin = readExtensionPin(join(root, "manifest"))
 
   test("is the pinned browser-extension release, and every shipped file matches its digest", () => {
-    expect(pin.version).toBe("0.1.0")
+    expect(pin.version).toBe("0.1.1")
     expect(pin.upstreamTag).toBe("v0.4.0")
     expect(pin.extensionId).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
     expect(pin.files.length).toBeGreaterThan(10)

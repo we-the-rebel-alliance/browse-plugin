@@ -1,7 +1,7 @@
 {
   "app": "normal",
   "artifact": "extension",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "channel": "stable",
   "upstream": "https://github.com/anomalyco/browse",
   "upstreamTag": "v0.4.0",
@@ -11,11 +11,11 @@
   "copyright": "Copyright (c) 2025 opencode; Copyright (c) 2026 we-the-rebel-alliance",
   "extensionId": "nlcijaokigjjfdofpodlpjfbkhhdkelm",
   "zip": {
-    "url": "https://github.com/we-the-rebel-alliance/browser-extension/releases/download/v0.1.0/normal-browser-extension-0.1.0.zip",
-    "sha256": "34649632282cb1afbb9c9dad4450daff3978657fbfd9a70de2314d4013cc91cb",
-    "bytes": 100992
+    "url": "https://github.com/we-the-rebel-alliance/browser-extension/releases/download/v0.1.1/normal-browser-extension-0.1.1.zip",
+    "sha256": "b486506f7d2a442acef79318388989fb1931f9d669c67dd924b43a8dc6c2d39c",
+    "bytes": 104669
   },
-  "totalBytes": 255968,
+  "totalBytes": 269102,
   "files": [
     {
       "path": "assets/brand-B7KuoA2-.js",
@@ -69,8 +69,8 @@
     },
     {
       "path": "background.js",
-      "sha256": "71ea34d2c9cdc52179807ab91e6f3167126ae3d975e1342bdc8390f0560e9574",
-      "bytes": 73647
+      "sha256": "98ddd550aeed3f870334bf241fb241504e395f2a561fc8da872602983a91a365",
+      "bytes": 86781
     },
     {
       "path": "content.js",
@@ -104,7 +104,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "de9f761915f3e52e930328ab566e07a3b1550e459c877663a679c763908c0bd6",
+      "sha256": "e21f770f0a7835d66b23fbff69470d9485dbd543fda5ea0ed5558ef6486bda8c",
       "bytes": 1383
     },
     {
@@ -123,5 +123,5 @@
       "bytes": 217
     }
   ],
-  "pinnedAt": "2026-12-13T22:01:28.192Z"
+  "pinnedAt": "2026-12-14T09:42:49.924Z"
 }

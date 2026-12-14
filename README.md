@@ -67,16 +67,17 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   plugin-contract v0.6.0), `conformance.json` (plugin-contract v0.6.0), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
 - **Consumes:** plugin-contract v0.6.0 at commit `b3af392c`; the browse MCP server 0.4.0 (mirrored by
-  `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.0 (from
-  `we-the-rebel-alliance/browser-extension` v0.1.0) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
+  `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.1 (from
+  `we-the-rebel-alliance/browser-extension` v0.1.1) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
   size and SHA-256; and OpenCode's public plugin API 2.5.1 (`>=2.4.5 <2.6.0`).
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
-  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.8 line.
+  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.9 line.
 
 ## Highlights
 
 - The person's real profile, with no separate automation account.
 - One pinned binary, checked against its release SHA-256 at startup and at every use.
+- Fail-closed CDP deny-list and explicit tab grants in the pinned extension (`0.1.1`), blocking bulk cookie/storage extraction (`Network.getAllCookies`, `Storage.getCookies`, `Browser.*`, cross-origin `Target.*`) and redacting cookie/auth headers on network events.
 - Tabs with an allowed-origin list and read-only input, per call.
 - Managed mode with a pinned Chrome for Testing, checked the same way.
 - Three access levels: `all`, `ask-changes` and `read-only`.
@@ -87,7 +88,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.9
 opencode
 ```
 

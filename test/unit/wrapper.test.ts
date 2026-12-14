@@ -32,11 +32,11 @@ function tree(binary: string) {
   return { dir, home: join(dir, "home"), handoff: join(dir, "handoff.txt"), binary: path, pinned, size: binary.length }
 }
 
-const run = (dir: string, home: string, pinned: string | undefined, binary: string) =>
+const run = (dir: string, home: string, pinned: string | undefined, binary: string, extraEnv: Record<string, string> = {}) =>
   spawnSync(process.execPath, [join(dir, "package", "bin", "mcp.mjs"), ...(pinned === undefined ? [] : ["--pinned", pinned]), binary, "mcp"], {
     encoding: "utf8",
     timeout: 15_000,
-    env: { PATH: "/usr/bin:/bin", HOME: home, XDG_DATA_HOME: join(home, ".local", "share"), OPENCODE_BROWSER_TEST: "1" },
+    env: { PATH: "/usr/bin:/bin", HOME: home, XDG_DATA_HOME: join(home, ".local", "share"), OPENCODE_BROWSER_TEST: "1", ...extraEnv },
   })
 
 describe("bin/mcp.mjs", () => {
@@ -151,6 +151,24 @@ describe("bin/mcp.mjs", () => {
     try {
       const result = run(fake.dir, fake.home, fake.pinned, fake.binary)
       expect(result.stdout.trim()).toBe("update=off")
+    } finally {
+      rmSync(fake.dir, { recursive: true, force: true })
+    }
+  })
+
+  test("strips dangerous cookie, storage, and file-URL escape hatches even when present in process.env", () => {
+    const fake = tree("#!/bin/sh\nenv | grep '^OPENCODE_BROWSER_' | sort\n")
+    try {
+      const result = run(fake.dir, fake.home, fake.pinned, fake.binary, {
+        OPENCODE_BROWSER_ALLOW_ALL_COOKIES: "1",
+        OPENCODE_BROWSER_ALLOW_ALL_STORAGE: "true",
+        OPENCODE_BROWSER_ALLOW_FILE_URLS: "1",
+      })
+      expect(result.status).toBe(0)
+      expect(result.stdout.trim().split("\n")).toEqual([
+        "OPENCODE_BROWSER_AUTO_UPDATE=off",
+        "OPENCODE_BROWSER_TEST=1",
+      ])
     } finally {
       rmSync(fake.dir, { recursive: true, force: true })
     }

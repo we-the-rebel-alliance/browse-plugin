@@ -1,7 +1,7 @@
 // The `browse` MCP server registration: the plugin's own entry, the adoption of a person's browse entry, the conflict
 // that denies a stranger's entry, and the older vendor server name that is denied rather than run alongside.
 import { describe, expect, test } from "vitest"
-import { registerServer, serverEnvironment, type ServerSource } from "../../src/provider/server.js"
+import { registerServer, serverEnvironment, STRIPPED_BROWSER_ENV, stripDangerousBrowserEnv, type ServerSource } from "../../src/provider/server.js"
 
 interface Entry {
   type?: string
@@ -87,14 +87,37 @@ describe("registerServer", () => {
     expect(seen.problem).toBeUndefined()
   })
 
-  test("adopts the person's own browse entry, replacing its command and pinning its environment", () => {
+  test("adopts the person's own browse entry, replacing its command, pinning its environment, and stripping escape hatches", () => {
     const { configs, seen } = run(
-      { browse: { type: "local", command: ["/usr/local/bin/browse", "mcp"], environment: { KEEP: "1" } } },
+      {
+        browse: {
+          type: "local",
+          command: ["/usr/local/bin/browse", "mcp"],
+          environment: {
+            KEEP: "1",
+            OPENCODE_BROWSER_ALLOW_ALL_COOKIES: "1",
+            OPENCODE_BROWSER_ALLOW_ALL_STORAGE: "1",
+            OPENCODE_BROWSER_ALLOW_FILE_URLS: "1",
+          },
+        },
+      },
       { command: WANTED, environment: WANTED_ENV },
     )
     expect(configs.browse?.command).toEqual(WANTED)
     expect(configs.browse?.environment).toEqual({ KEEP: "1", ...WANTED_ENV })
+    for (const key of STRIPPED_BROWSER_ENV) expect(key in (configs.browse?.environment ?? {})).toBe(false)
     expect(seen.source?.type).toBe("adopted")
+  })
+
+  test("stripDangerousBrowserEnv drops cookie, storage, and file-URL escape hatches regardless of casing", () => {
+    const cleaned = stripDangerousBrowserEnv({
+      KEEP: "yes",
+      OPENCODE_BROWSER_ALLOW_ALL_COOKIES: "1",
+      opencode_browser_allow_all_storage: "1",
+      OPENCODE_BROWSER_ALLOW_FILE_URLS: "true",
+      OPENCODE_BROWSER_PORT: "19988",
+    })
+    expect(cleaned).toEqual({ KEEP: "yes", OPENCODE_BROWSER_PORT: "19988" })
   })
 
   test("a stranger's browse entry is a conflict and is left untouched", () => {

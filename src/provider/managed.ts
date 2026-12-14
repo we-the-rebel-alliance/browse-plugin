@@ -21,6 +21,7 @@ import {
 } from "./extension.js"
 import { relayVersion, stopManagedRelay } from "./relay.js"
 import { extensionDir, managedRoot, profileDir, relayPort, relayTokenPath, statePath } from "./paths.js"
+import { stripDangerousBrowserEnv } from "./server.js"
 
 type ManagedState = "stopped" | "starting" | "running" | "not_installed" | "failed"
 
@@ -300,7 +301,7 @@ export class ManagedBrowser {
       .filter(Boolean)
     const origins = mergeExtensionOrigins([...(this.options.extensionOrigins ?? []), ...(envOrigins ?? [])], derivedOrigin)
     const env = {
-      ...process.env,
+      ...stripDangerousBrowserEnv(process.env),
       OPENCODE_BROWSER_AUTO_UPDATE: "off",
       ...(origins === undefined ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: origins.join(",") }),
     }
