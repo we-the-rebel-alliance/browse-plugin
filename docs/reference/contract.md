@@ -41,7 +41,7 @@ The tarball's `dist/` is committed; CI fails when it is not the bundle the sourc
 |---|---|---|
 | `plugin-contract` | v0.6.0 | commit `b3af392c48abf670a85706b13230af0db119d63e` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
 | the browse MCP server | 0.4.0 | `manifest/browse.json`: URL, size and SHA-256 for each of the four targets, mirrored by `we-the-rebel-alliance/browse-binaries` v0.4.0 |
-| the browse extension | 0.1.0 | `manifest/extension.json`: `we-the-rebel-alliance/browser-extension` v0.1.0 (`extensionId` and each shipped file's size and SHA-256) |
+| the browse extension | 0.1.1 | `manifest/extension.json`: `we-the-rebel-alliance/browser-extension` v0.1.1 (`extensionId` and each shipped file's size and SHA-256) |
 | Chrome for Testing, for managed mode | 157.0.8103.38 | `manifest/chromium.json`: URL, size and SHA-256 for each of the four platforms |
 | OpenCode's public plugin API | 2.5.1 | `@opencode/plugin` 2.5.1 in `package.json`, with the host range `>=2.4.5 <2.6.0` in the manifest |
 
@@ -53,7 +53,7 @@ again at every use when `verifyBinary` is on.
 - a person's own OpenCode, which installs a release tag with
   `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v<version>`;
 - the managed host, at the release `deploy` pins: v0.0.5 in `envs/prod.yaml` and `envs/staging.yaml`, in the `plugins:`
-  block its snapshot is built from. That hosted pin moves to this repository's 0.0.8 line in its own change.
+  block its snapshot is built from. That hosted pin moves to this repository's 0.0.9 line in its own change.
 
 The `browse` MCP server, the relay and any managed Chromium run on the person's machine, and the extension runs in the
 browser the plugin drives.

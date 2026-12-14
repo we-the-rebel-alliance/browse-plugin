@@ -87,7 +87,7 @@ describe("the tarball", () => {
   test("the managed artefacts are pinned: the extension per file, Chrome for Testing per platform", () => {
     const extension = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/manifest/extension.json"], { encoding: "utf8" }))
     // browser-extension pins its own version independently of the CLI binary, while naming upstreamTag v0.4.0.
-    expect(extension.version).toBe("0.1.0")
+    expect(extension.version).toBe("0.1.1")
     expect(extension.upstreamTag).toBe(`v${PINNED_VERSION}`)
     expect(extension.extensionId).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
     expect(extension.zip.sha256).toMatch(/^[0-9a-f]{64}$/)

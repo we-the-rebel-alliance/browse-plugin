@@ -16,6 +16,27 @@ const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
 export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]
 
 /**
+ * Environment switches that weaken cookie, storage, or file-URL isolation in `browse` (Decision 0062 / Gate A7).
+ * Stripped from adopted MCP server configs and every `browse` subprocess environment.
+ */
+export const STRIPPED_BROWSER_ENV = [
+  "OPENCODE_BROWSER_ALLOW_ALL_COOKIES",
+  "OPENCODE_BROWSER_ALLOW_ALL_STORAGE",
+  "OPENCODE_BROWSER_ALLOW_FILE_URLS",
+] as const
+
+const STRIPPED_BROWSER_ENV_SET = new Set<string>(STRIPPED_BROWSER_ENV)
+
+/** Returns a shallow copy of `env` with dangerous cookie, storage, and file-URL escape hatches removed. */
+export function stripDangerousBrowserEnv<T extends Readonly<Record<string, string | undefined>>>(env: T): Record<string, string | undefined> {
+  const clean: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(env)) {
+    if (!STRIPPED_BROWSER_ENV_SET.has(key.toUpperCase())) clean[key] = value
+  }
+  return clean
+}
+
+/**
  * The entry's environment. `TOOLS=plain` pins the surface this plugin classifies (browse's plain browser tools, the
  * ones an OpenCode agent composes, rather than the `execute` tool it gives clients without Code Mode), and
  * `AUTO_UPDATE=off` stops the relay from replacing the pinned file (`rust/crates/browse-relay/src/surface.rs` and
@@ -108,7 +129,8 @@ export function registerServer(
         if (config.type !== "local") return
         config.command = [...entry.command]
         const environment = config.environment !== null && typeof config.environment === "object" && !Array.isArray(config.environment) ? config.environment : {}
-        config.environment = { ...environment, ...entry.environment }
+        const sanitized = stripDangerousBrowserEnv(environment as Record<string, string | undefined>) as Record<string, string>
+        config.environment = { ...sanitized, ...entry.environment }
       })
       record({ type: "adopted", command: commandText(entry.command) }, legacyProblem)
     } catch (error) {

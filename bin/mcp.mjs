@@ -78,9 +78,21 @@ if (pinned !== undefined) {
   }
 }
 
+// Defense-in-depth: strip escape hatches that would relax cookie, storage, or file-URL isolation in `browse`.
+const STRIPPED_ENV = new Set([
+  "OPENCODE_BROWSER_ALLOW_ALL_COOKIES",
+  "OPENCODE_BROWSER_ALLOW_ALL_STORAGE",
+  "OPENCODE_BROWSER_ALLOW_FILE_URLS",
+])
+
+const childEnv = { ...process.env, OPENCODE_BROWSER_AUTO_UPDATE: "off" }
+for (const key of Object.keys(childEnv)) {
+  if (STRIPPED_ENV.has(key.toUpperCase())) delete childEnv[key]
+}
+
 const child = spawn(binary, args.length ? args : ["mcp"], {
   stdio: "inherit",
-  env: { ...process.env, OPENCODE_BROWSER_AUTO_UPDATE: "off" },
+  env: childEnv,
 })
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
   process.on(signal, () => {

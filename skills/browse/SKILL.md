@@ -70,6 +70,12 @@ Never click a final "Pay", "Buy", "Send" or "Delete" the person has not explicit
 never accept a native browser dialogue globally. For destructive UI, read the candidates (`browse_snapshot`), get approval for
 exact items, act, then verify through a fresh read.
 
+## Security boundary and residual risk
+
+- **Fail-closed CDP deny-list:** The pinned extension (`browser-extension` `0.1.1`) blocks raw cookie and storage extraction and interception at the `chrome.debugger` boundary with `CDP_METHOD_DENIED`: `Network.getAllCookies`, `Network.getCookies`, `Storage.getCookies`, `Page.getCookies`, cookie and storage mutations, `Fetch.*`, `Browser.*`, and `Target.*` outside tab-scoped `Target.setAutoAttach`, `Target.detachFromTarget`, and self `Target.getTargetInfo`. Cross-origin child targets are auto-detached and blocked (`CDP_CROSS_ORIGIN_TARGET_DENIED`), and `Cookie`, `Set-Cookie`, `Authorization`, `Proxy-Authorization`, and `associatedCookies` fields are redacted on `debugger.event` messages before reaching the relay.
+- **Strict explicit tab grants:** `chrome.debugger` attaches only to tabs the person explicitly granted by clicking the toolbar button, or fresh tabs created in the agent tab group (`TAB_NOT_GRANTED` and `TAB_RESTRICTED` fail closed on ungranted tabs and internal `chrome://` / `chrome-extension://` / `devtools://` URLs). Every granted tab shows an immediate `ON`, `RUN`, or `WAIT` badge and revokes with one click.
+- **Honest residual risk (Rule 5.1):** Inside a granted tab in real mode, `browse_eval` and page interactions still run in that tab's DOM with its signed-in session (non-`HttpOnly` `document.cookie`, `localStorage`, visible page text, and same-origin `fetch()`). Use managed mode (isolated signed-out Chromium) or `allowedOrigins` plus `readOnly` whenever the task does not need the person's signed-in profile, and never grant banking, admin, or password-manager tabs.
+
 ## Settings
 
 `browse_settings` reads and changes how browse behaves: where agent tabs open, how they are grouped, when untouched

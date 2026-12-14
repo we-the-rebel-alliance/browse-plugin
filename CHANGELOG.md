@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.9 (2026-12-14)
+
+Decision `0062` (Gate A7) security hardening: fail-closed CDP deny-list via `browser-extension` `v0.1.1`, wrapper environment hardening, and residual-risk documentation (`#72`).
+
+- **Pinned `we-the-rebel-alliance/browser-extension` `v0.1.1` (`normal-browser-unpacked-0.1.1.tar.gz`, `extension.json`) into `managed-extension/` and `manifest/extension.json`:** enforces the fail-closed CDP deny-list (`CDP_METHOD_DENIED` on `Network.getAllCookies`, `Network.getCookies`, `Storage.getCookies`, `Page.getCookies`, cookie/storage mutations, `Fetch.*`, `Browser.*`, and disallowed `Target.*`), cross-origin child target isolation (`CDP_CROSS_ORIGIN_TARGET_DENIED`), `Cookie`/`Set-Cookie`/`Authorization`/`associatedCookies` redaction on `debugger.event`, strict explicit tab-grant enforcement (`TAB_NOT_GRANTED`, `TAB_RESTRICTED`), and an immediate visible `ON` badge upon attach.
+- **Defence-in-depth environment hardening (`bin/mcp.mjs`, `src/provider/server.ts`, `src/provider/managed.ts`, `src/provider/binary.ts`):** strips `OPENCODE_BROWSER_ALLOW_ALL_COOKIES`, `OPENCODE_BROWSER_ALLOW_ALL_STORAGE`, and `OPENCODE_BROWSER_ALLOW_FILE_URLS` from adopted server configs and every `browse` subprocess environment before spawning.
+- **Shipped bundle security tests (`test/unit/cdp-security.test.ts`, `test/unit/wrapper.test.ts`, `test/unit/server.test.ts`):** exercises the real `managed-extension/background.js` bundle end-to-end against stubbed Chrome/WebSocket APIs to prove fail-closed CDP denial, tab-grant isolation, cross-origin child target detachment, network event redaction, and wrapper env stripping.
+- **Security boundary and residual risk docs (`skills/browse/SKILL.md`, `docs/reference/security.md`):** documents the CDP deny-list, explicit tab grants, and honest residual risk inside granted tabs (`browse_eval`, non-`HttpOnly` `document.cookie`, `localStorage`, and same-origin `fetch()`).
+- The package moves to `0.0.9`.
+
 ## 0.0.8 (2026-12-14)
 
 OpenCode `2.5.1`, `plugin-contract` v0.6.0, `browser-extension` v0.1.0, `browse-binaries` v0.4.0, `/v1/screens` coordination, and Decision 0058 alignment.
