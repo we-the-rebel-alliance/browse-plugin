@@ -23,10 +23,10 @@ src/
     server.ts       the `browse` MCP server registration and adoption
     managed.ts      managed mode's Chromium, profile and pairing
     chromium.ts     the pinned Chrome for Testing download and verification
-    extension.ts    the unpacked extension copy and its pairing file
+    extension.ts    the unpacked extension copy, dynamic extension id derivation and pairing file
     relay.ts        the relay's identity, ownership and shutdown
-    device.ts       the device transport: allowlisted remote browser tool calls over the host's `chrome` bridge
-    device-tools.json  browse 0.4.0's plain tools, recorded from the fixture for the device transport
+    device.ts       the 13-tool safe remote allowlist contract for OpenCode 2.5.1 `/api/experimental/client-mcp`
+    device-tools.json  browse 0.4.0's plain tools, recorded from the fixture for the remote device contract
     screens.ts      the `/v1/screens` coordinator client: screen state, control lease, hand-off and its wait
     sensitive.ts    pure password/OTP/payment field detection and fail-closed capture guardrails
     computer.ts     screen coordination and the local tool wrapper around it
@@ -49,42 +49,19 @@ src/
 
 ## Two transports, one surface
 
-The browser tools reach the person's Chrome in one of two ways, chosen by what the host declares, never by detecting an
-app:
+The browser tools reach the person's Chrome in one of two ways, chosen by configuration:
 
-- **Local.** The default: the plugin registers the pinned `browse` MCP server, which drives a relay beside the engine,
-  and the tools are the server's own `browse_<tool>` tools.
-- **Device.** When the host publishes `globalThis[Symbol.for("metal.capabilities")]?.chrome === true` (or `"browser": "device"`
-  is configured), a desktop app on the person's own computer lends its Chrome. This engine's machine is not that
-  computer, so no local relay, binary or managed browser is started or offered. The plugin defaults `access` safely to
-  `ask-changes`, registers only the 13 safe remote tools (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`,
-  `select`, `hover`, `scroll`, `wait_for`, `screenshot`, `tabs`, `handoff`) under the same names and input schemas,
-  refuses high-risk tools remotely with `DEVICE_TOOL_REFUSED`, and sends each call as one `device.chrome` request
-  over the host's core plugin RPC. A `screenshot` that names a `path` is refused too: the file would be written on the
-  person's computer. The desktop holds the per-task allowance and witnesses the person's answer.
-
-The Chrome wire is the host's core plugin's own. The body is the tool and its input and nothing else: it names no
-device, and carries nothing of the conversation.
-
-```text
-kind "device.chrome", body { tool, input }
-  -> { state: "answered", deviceId?, answer }
-       answer: { ok: true, result } | { ok: false, code, message }
-       result: { kind: "text", text, size } | { kind: "picture" | "network", data, mime, size } | { kind: "done", bytes }
-  -> { state: "offline" | "timeout" | "slow_down" | "cancelled" | "refused", deviceId?, code?, message }
-```
-
-An `answered` call carries the device's own answer: its result becomes the tool's result, and its refusal becomes the
-tool's error in the device's own words. Every other state is a call the host ended without one, and is
-`DEVICE_UNAVAILABLE` with the host's own words. A state, an answer or a result this plugin does not know is refused,
-never guessed. The host gives the device sixty seconds to answer one call, and holds a `handoff` for ten minutes,
-because that one waits for a person. The plugin waits five seconds past each (65 and 605 seconds), so a slow call ends
-in the host's own `timeout` and never in the plugin's.
-
-A request to the host's core plugin for Chrome is filed once, under the id the host's own core plugin registers
-(`host.core`) and under no other. Only an answer the engine's seal vouches for with the boolean `true` is read. The
-engine keeps an RPC handler by its id alone, so the seal is the only proof that the core plugin answered: with no seal
-published nothing is asked and nothing is believed.
+- **Local.** The default (`"real"` or `"managed"`): the plugin registers the pinned `browse` MCP server, which drives a
+  relay beside the engine, and the tools are the server's own `browse_<tool>` tools. In `"managed"` mode, the plugin
+  derives the unpacked extension origin (`chrome-extension://<id>`) from `managed-extension/manifest.json`'s `key` and
+  passes `OPENCODE_BROWSER_EXTENSION_ORIGINS` so the `browse` `0.4.0` relay trusts the branded extension.
+- **Device.** When `"browser": "device"` is configured, a desktop app on the person's own computer lends its Chrome
+  directly over OpenCode 2.5.1's `/api/experimental/client-mcp` WebSocket transport (`name: "browse"`). This engine's
+  machine is not that computer, so no local relay, binary or managed browser is started or offered. The plugin defaults
+  `access` safely to `ask-changes`, enforces the 13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`,
+  `type`, `press`, `select`, `hover`, `scroll`, `wait_for`, `screenshot`, `tabs`, `handoff`) and rejects high-risk
+  tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`)
+  and `screenshot` calls with a local `path` using `DEVICE_TOOL_REFUSED`.
 
 ## Screen control and capture
 
@@ -143,9 +120,9 @@ machine.
 
 ## OpenCode APIs used
 
-Only the public `@opencode/plugin` 2.4.5 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`,
+Only the public `@opencode/plugin` 2.5.1 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`,
 `ctx.session`, `ctx.command`, `ctx.skill`, `ctx.mcp`, `ctx.rpc` and `ctx.permission`. The contract's `register` uses
-`ctx.permission` for the call gate, and the device transport's `ctx.rpc` files one request per Chrome call. The status
+`ctx.permission` for the call gate and `ctx.rpc` for `status` and `report`. The status
 view (`src/tui.ts`) uses `@opencode/plugin/tui`: its `dialog` API, the keymap layer and the data events it subscribes to
 while open.
 
@@ -162,8 +139,9 @@ while open.
 
 The contract's `register` wires the plugin's two methods through the agent tool, Code Mode and RPC id `browse`. In
 local mode the plain browser tools are the MCP server's own: OpenCode lists them under the `browse` namespace and checks
-`browse_<tool>` for each call. In device mode the plugin registers them under the same namespace and permission actions,
-so an agent's rules are the same either way. One of them, `status`, has the same effective name as the plugin's own
+`browse_<tool>` for each call. In device mode the desktop app attaches the 13 allowlisted tools over OpenCode's
+`/api/experimental/client-mcp` under the same namespace and permission actions, so an agent's rules are the same
+either way. One of them, `status`, has the same effective name as the plugin's own
 `status` method; the plugin's tool is the one registered, and `report` carries the details (docs/capabilities.md).
 Browse has no accounts, so there is one server, named `browse`, and no per-alias rule. The plugin's own methods are
 permitted as `browse.<method>`; the browser tools keep `browse_<tool>`.

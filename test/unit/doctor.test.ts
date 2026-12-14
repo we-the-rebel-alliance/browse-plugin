@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { renderDoctor } from "../../src/commands.js"
 
-const host = { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: true }
+const host = { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: true }
 const binary = { path: "/opt/browse", version: "0.4.0", source: "package" as const, verified: true, tested: true, supported: true, platform: "darwin-arm64" }
 const relay = { version: "0.4.0", buildId: "2026-12-05T04:04:40.000Z", managed: true }
 const live = {

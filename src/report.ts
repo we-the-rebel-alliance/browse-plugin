@@ -184,13 +184,13 @@ export function formatReport(status: Report) {
   const lines = [
     "Browse status",
     `- Connection: ${STATE_TEXT[status.state]}${details ? ` (${details})` : ""}`,
-    `- Mode: ${device ? "device (the desktop app lends your Chrome)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
+    `- Mode: ${device ? "device (remote browser over /api/experimental/client-mcp)" : status.mode === "managed" ? "managed browser" : "real browser (the Web Store extension)"}`,
     `- Access: ${ACCESS_TEXT(status)}`,
     `- Targets: ${targetsText(status)}`,
-    `- Browser: ${device ? "the person's Chrome, through the desktop app" : binaryText(status)}`,
+    `- Browser: ${device ? "a lent Chrome over /api/experimental/client-mcp" : binaryText(status)}`,
   ]
-  // In device mode the relay, the extension and recording all live on the person's computer, in the app that lends
-  // Chrome; this machine runs none of them, so the rows would only say so.
+  // In device mode the relay, the extension and recording all live on the person's computer, connected over
+  // /api/experimental/client-mcp; this machine runs none of them, so the rows would only say so.
   if (!device) {
     if (managed) lines.push(`- Managed: ${managed}`)
     lines.push(`- Relay: ${relayText(status)}`, `- Extension: ${extensionText(status)}`, `- Recording: ${formatRecording(status.recording)}`)

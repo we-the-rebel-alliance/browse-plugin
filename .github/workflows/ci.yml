@@ -39,6 +39,7 @@ jobs:
     with:
       runner: boxd-public
       install: true
+      opencode-version: "2.5.1"
 
   suite:
     name: suite
@@ -85,7 +86,7 @@ jobs:
       # Some self-hosted runners check out with core.fileMode off; the packaged wrapper must stay executable.
       - name: Restore the MCP wrapper's executable bit
         run: chmod +x bin/mcp.mjs
-      # The pack, skills and parity suites run the plugin in a real OpenCode 2.4.5 host, and need the binary `npm run
+      # The pack, skills and parity suites run the plugin in a real OpenCode 2.5.1 host, and need the binary `npm run
       # check` would have fetched.
       - run: npm run bin:ensure
       - run: npm run test:pack
@@ -143,11 +144,18 @@ jobs:
             exit 1
           fi
 
+  repo-check:
+    name: repo-check
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master
+    with:
+      runner: boxd-public
+      kind: plugin
+
   # The one check the branch rule requires (`ci`): it passes only when every job above passed.
   ci:
     name: ci
     if: always()
-    needs: [plugin, suite, brand, docs]
+    needs: [plugin, suite, brand, docs, repo-check]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

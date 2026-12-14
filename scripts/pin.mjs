@@ -1,30 +1,32 @@
-// Pins the browse binary this plugin ships. One run downloads the channel manifest, fetches each target's npm
-// tarball from Anomaly's release service, checks the tarball's size and SHA-256 against the manifest, extracts
-// package/bin/browse, checks the binary's own SHA-256 and byte size, and writes manifest/browse.json. The binaries
-// stay in .cache/bin (git-ignored); scripts/build-native.mjs turns them into the release files.
+// Pins the browse binary this plugin ships. One run reads the mirrored release on
+// we-the-rebel-alliance/browse-binaries (verified against its SHA256SUMS), downloads each target tarball, checks its
+// size and SHA-256, extracts package/bin/browse, checks the binary's own SHA-256 and byte size, and writes
+// manifest/browse.json. The binaries stay in .cache/bin (git-ignored); scripts/build-native.mjs turns them into the
+// release files.
 //
-//   node scripts/pin.mjs            pin the current version on the stable channel (refuses a change without --refresh)
-//   node scripts/pin.mjs --refresh  re-pin whatever the channel serves now, after a drift check
+//   node scripts/pin.mjs            pin the current version on the release mirror (refuses a change without --refresh)
+//   node scripts/pin.mjs --refresh  re-pin the latest mirror release, after a drift check
 //
 // Never runs the installer, never pairs an extension, never writes a config file.
+import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { basename, join } from "node:path"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { execFileSync } from "node:child_process"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const MANIFEST = join(root, "manifest", "browse.json")
 const CACHE = join(root, ".cache", "bin")
-const SERVICE = process.env.BROWSE_RELEASE_SERVICE ?? "https://anoma.ly/release"
+const BINARIES_REPO = process.env.BROWSE_BINARIES_REPO ?? "we-the-rebel-alliance/browse-binaries"
 const CHANNEL = process.env.BROWSE_CHANNEL ?? "stable"
+const REQUESTED_VERSION = process.env.BROWSE_VERSION
 
-/** The channel manifest's target names, and the platform key each becomes. */
+/** Each target key in the mirror, and the upstream target label recorded beside it. */
 const TARGETS = {
-  "macos-arm64": "darwin-arm64",
-  "macos-x64": "darwin-x64",
-  "linux-x64": "linux-x64-gnu",
-  "linux-arm64": "linux-arm64-gnu",
+  "darwin-arm64": "macos-arm64",
+  "darwin-x64": "macos-x64",
+  "linux-x64-gnu": "linux-x64",
+  "linux-arm64-gnu": "linux-arm64",
 }
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex")
@@ -36,34 +38,43 @@ async function fetchBytes(url) {
   return Buffer.from(await response.arrayBuffer())
 }
 
-/** The channel manifest: one current release per channel, each target with a URL, size and SHA-256. */
-async function readChannel() {
-  const url = `${SERVICE.replace(/\/+$/, "")}/browse/cli/${CHANNEL}.json`
-  const manifest = JSON.parse((await fetchBytes(url)).toString("utf8"))
-  if (manifest.app !== "browse" || manifest.artifact !== "cli" || manifest.channel !== CHANNEL) {
-    throw new Error(`${url} is not browse's ${CHANNEL} CLI manifest`)
+async function resolveTag() {
+  if (REQUESTED_VERSION) return REQUESTED_VERSION.startsWith("v") ? REQUESTED_VERSION : `v${REQUESTED_VERSION}`
+  const release = JSON.parse((await fetchBytes(`https://api.github.com/repos/${BINARIES_REPO}/releases/latest`)).toString("utf8"))
+  if (typeof release.tag_name !== "string" || !release.tag_name.startsWith("v")) {
+    throw new Error(`unexpected release tag from ${BINARIES_REPO}: ${String(release.tag_name)}`)
   }
-  return { manifest, url }
+  return release.tag_name
 }
 
-const origin = (service) => service.replace(/\/+$/, "").replace(/\/release$/, "")
+/** Reads SHA256SUMS from the browse-binaries release tag and returns a map of asset name -> expected sha256. */
+async function readSums(tag) {
+  const url = `https://github.com/${BINARIES_REPO}/releases/download/${tag}/SHA256SUMS`
+  const text = (await fetchBytes(url)).toString("utf8")
+  const sums = new Map()
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^([0-9a-f]{64})\s{2}(.+)$/.exec(line.trim())
+    if (match) sums.set(match[2], match[1])
+  }
+  return { sums, url }
+}
 
 async function pin({ refresh }) {
   const existing = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : undefined
-  const { manifest, url } = await readChannel()
-  const version = manifest.release.version
+  const tag = await resolveTag()
+  const version = tag.replace(/^v/, "")
   if (existing && existing.version !== version && !refresh) {
-    throw new Error(`browse ${version} is on the channel, but the plugin pins ${existing.version}; run with --refresh and check the tool drift first`)
+    throw new Error(`browse ${version} is published on ${BINARIES_REPO}, but the plugin pins ${existing.version}; run with --refresh and check the tool drift first`)
   }
-  const base = origin(SERVICE)
+  const { sums, url } = await readSums(tag)
   const targets = {}
-  for (const [target, platform] of Object.entries(TARGETS)) {
-    const asset = manifest.release.targets[target]
-    if (!asset) throw new Error(`the ${CHANNEL} manifest has no ${target} build`)
-    const tgzUrl = asset.url.startsWith("/") ? `${base}${asset.url}` : asset.url
+  for (const [platform, target] of Object.entries(TARGETS)) {
+    const asset = `browse-${platform}-${version}.tgz`
+    const expectedSha = sums.get(asset)
+    if (!expectedSha) throw new Error(`${url} has no checksum for ${asset}`)
+    const tgzUrl = `https://github.com/${BINARIES_REPO}/releases/download/${tag}/${asset}`
     const tgz = await fetchBytes(tgzUrl)
-    if (tgz.length !== asset.size) throw new Error(`${target}: expected ${asset.size} bytes, got ${tgz.length}`)
-    if (sha256(tgz) !== asset.sha256) throw new Error(`${target}: the tarball does not match the manifest's SHA-256`)
+    if (sha256(tgz) !== expectedSha) throw new Error(`${platform}: the tarball does not match SHA256SUMS`)
     const dir = join(CACHE, platform)
     mkdirSync(dir, { recursive: true })
     const file = join(dir, "browse")
@@ -76,10 +87,10 @@ async function pin({ refresh }) {
     const binary = read(file)
     targets[platform] = {
       target,
-      asset: basename(tgzUrl),
+      asset,
       url: tgzUrl,
-      tgzSha256: asset.sha256,
-      tgzBytes: asset.size,
+      tgzSha256: expectedSha,
+      tgzBytes: tgz.length,
       sha256: sha256(binary),
       bytes: binary.length,
     }

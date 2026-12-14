@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- OpenCode `>=2.4.1 <2.5.0`, tested on `2.4.5`.
+- OpenCode `>=2.4.5 <2.6.0`, tested on `2.5.1`.
 - macOS arm64 or x64, or Linux x64 or arm64, for the pinned binary.
 - The browse extension, paired once, for real mode. Managed mode pairs its own copy.
 

@@ -46,22 +46,18 @@ describe("the tarball", () => {
     const notice = execFileSync("tar", ["-xzOf", tarball, "package/NOTICE"], { encoding: "utf8" })
     expect(notice).toContain("managed-extension/")
     expect(notice).toContain("vendor/LICENSE.browse")
-    expect(notice).toContain("not the ZIP byte for byte")
+    expect(notice).toContain("we-the-rebel-alliance/browser-extension")
     expect(notice).toContain("public manifest key")
-    expect(notice).toContain("solid-js 1.9.18")
+    expect(notice).toContain("solid-js 1.9.21")
     expect(notice).toContain("Copyright (c) 2016-2025 Ryan Carniato")
-    expect(notice).toContain("b064d985178468b75a3a3312504ec0b79ede4f94")
-    expect(notice).toContain("solid-sonner 0.3.1")
-    expect(notice).toContain("Copyright (c) 2022 Robert Soriano")
+    expect(notice).toContain("9f66c2429fec2f9b2b7ccc6186b816934db5d6de")
+    expect(notice).toContain("@kobalte/core 0.13.13")
+    expect(notice).toContain("Copyright (c) 2024 jer3m01")
     expect(notice).toContain("yaml 2.9.1 (ISC), in dist/index.js")
     expect(notice).toContain("Copyright Eemeli Aro <eemeli@gmail.com>")
     expect(notice).toContain("Permission to use, copy, modify, and/or distribute this software")
-    expect(notice).toContain("does not assert a React Sonner version")
-    expect(notice).not.toContain("not complete for that component")
-    expect(notice).not.toContain("Required upstream material")
-    expect(notice).not.toContain("No other third-party code is bundled.")
     expect(notice).not.toContain("@we-the-rebel-alliance/source-contract")
-    // The manifest key is public, but the NOTICE describes its addition without printing it.
+    // The manifest key is public, but the NOTICE describes it without printing it.
     expect(notice).not.toMatch(/MIIB[A-Za-z0-9+/]{20,}/)
     const licence = execFileSync("tar", ["-xzOf", tarball, "package/vendor/LICENSE.browse"], { encoding: "utf8" })
     expect(licence).toContain("Copyright (c) 2025 opencode")
@@ -90,8 +86,10 @@ describe("the tarball", () => {
 
   test("the managed artefacts are pinned: the extension per file, Chrome for Testing per platform", () => {
     const extension = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/manifest/extension.json"], { encoding: "utf8" }))
-    // The extension moves with the CLI binary: the two pins name the same release.
-    expect(extension.version).toBe(PINNED_VERSION)
+    // browser-extension pins its own version independently of the CLI binary, while naming upstreamTag v0.4.0.
+    expect(extension.version).toBe("0.1.0")
+    expect(extension.upstreamTag).toBe(`v${PINNED_VERSION}`)
+    expect(extension.extensionId).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
     expect(extension.zip.sha256).toMatch(/^[0-9a-f]{64}$/)
     expect(extension.files.length).toBeGreaterThan(10)
     for (const file of extension.files) expect(file.sha256).toMatch(/^[0-9a-f]{64}$/)

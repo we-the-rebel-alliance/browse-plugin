@@ -1,1 +1,0 @@
-location.replace(`onboarding.html${location.search}${location.hash}`);

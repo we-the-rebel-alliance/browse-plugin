@@ -58,7 +58,7 @@ None.
 - `report` is the diagnostic report the status view and `/browse-status` show: the pinned binary, the relay, the
   extension, the managed browser, recording readiness, and the one next step.
 - **`browse_status` is the plugin's `status`.** The browse server also lists a tool named `status`, and OpenCode
-  2.4.5 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own
+  2.5.1 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own
   `status` tool is not separately callable. `report` carries the relay, extension and connected-browser details the
   server's `status` answer used to provide, so nothing is lost: an agent reads `status` for the contract answer and
   `report` for the details. The server's `status` stays declared here because the server lists it and its class and
@@ -69,13 +69,13 @@ None.
   plugin declares and classifies each one so access rules and consumers know how risky it is, and keeps the server
   registered through `ctx.mcp.transform`; it does not proxy them. OpenCode runs them under their own `browse_<tool>`
   permission action. The server registers with `OPENCODE_BROWSER_TOOLS=plain`, so these are the tools it lists.
-- **Device mode is the one exception.** When the host declares `chrome` (or `"browser": "device"` is set), a desktop app
-  on the person's own computer lends their Chrome, and no server runs beside the engine. The plugin then registers only
-  the 13 safe remote tools (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
-  `wait_for`, `screenshot`, `tabs`, `handoff`) under their `browse_<tool>` permission actions, defaults `access` safely
-  to `ask-changes`, refuses high-risk tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`, `recording`,
-  `pdf`, `emulate`, `demonstrate`) remotely, and sends each allowed call to the host as one `device.chrome` request. The
-  classes above are the same either way.
+- **Device mode is the remote lending transport.** When `"browser": "device"` is set, a desktop app on the person's
+  own computer lends their Chrome directly over OpenCode 2.5.1's `/api/experimental/client-mcp` (`name: "browse"`),
+  and no local server or relay runs beside the engine. The remote client exposes only the 13-tool safe remote allowlist
+  (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`, `wait_for`, `screenshot`,
+  `tabs`, `handoff`) under their `browse_<tool>` permission actions, `access` defaults safely to `ask-changes`, and
+  high-risk tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`,
+  `demonstrate`) are refused remotely (`DEVICE_TOOL_REFUSED`). The classes above are the same either way.
 - `eval` is admin because it runs arbitrary JavaScript as the person in their signed-in page. `tabs` is delete because
   it closes agent tabs. The reads are `status`, `snapshot`, `wait_for` and `console`; the captures (`screenshot`,
   `screenshot_diff`, `network`, `recording`) are exports because their output leaves the browser.

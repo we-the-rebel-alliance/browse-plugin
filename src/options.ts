@@ -5,8 +5,8 @@ type BrowserMode = "real" | "managed" | "device"
 
 /**
  * A surface a browser call can drive. `real` is the person's own browser through the extension, `managed` a separate
- * Chromium this plugin starts, `device` a lent Chrome reached through the host's device bridge, and `host` the host's
- * own desktop screen that a hosted coordinator leases (see `screenUrl`).
+ * Chromium this plugin starts, `device` a lent Chrome reached over OpenCode's `/api/experimental/client-mcp`, and
+ * `host` the host's own desktop screen that a hosted coordinator leases (see `screenUrl`).
  */
 type BrowserTarget = "host" | "real" | "managed" | "device"
 
@@ -16,7 +16,7 @@ const BROWSER_TARGETS: readonly BrowserTarget[] = ["host", "real", "managed", "d
 export interface Options {
   /** A browse binary to use instead of the pinned one. Reported unverified and untested. */
   readonly path?: string
-  /** `real` (the person's browser, with the extension), `managed` (a separate Chromium and profile), or `device` (a lent Chrome over the host's device bridge). */
+  /** `real` (the person's browser, with the extension), `managed` (a separate Chromium and profile), or `device` (a remote desktop Chrome over `/api/experimental/client-mcp`). */
   readonly browser: BrowserMode
   /** A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. */
   readonly chromiumPath?: string
@@ -57,11 +57,6 @@ export interface Options {
 
 /** A parsed options object, or the one problem with it. A bad option never throws the plugin away. */
 export type ParseResult = { readonly ok: true; readonly options: Options } | { readonly ok: false; readonly problem: string }
-
-/** Extra context for parsing options, such as whether the host declared the `chrome` device capability. */
-interface ParseContext {
-  readonly deviceDeclared?: boolean
-}
 
 const EXAMPLE = `"plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin", "options": { "access": "all" } }]`
 const ACCEPTED = [
@@ -125,11 +120,8 @@ function urlProblem(name: string, value: unknown): string | undefined {
 }
 
 /** Validates the plugin options from opencode.json. Every option is optional; `device` mode defaults safely to `ask-changes`. */
-export function parseOptions(raw: unknown, context: ParseContext = {}): ParseResult {
-  const deviceDeclared = context.deviceDeclared === true
-  const defaultBrowser: BrowserMode = deviceDeclared ? "device" : "real"
-  const defaultAccess: AccessLevel = deviceDeclared ? "ask-changes" : "all"
-  const defaults: Options = { browser: defaultBrowser, headless: false, verifyBinary: true, allowUntestedHost: false, access: defaultAccess, humanInput: false }
+export function parseOptions(raw: unknown): ParseResult {
+  const defaults: Options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false }
   try {
     if (raw === undefined || raw === null) return { ok: true, options: defaults }
     if (typeof raw !== "object" || Array.isArray(raw)) throw invalid(`The plugin options must be an object, found ${describe(raw)}`)
@@ -139,7 +131,7 @@ export function parseOptions(raw: unknown, context: ParseContext = {}): ParseRes
         throw invalid(`Unknown option "${key}". Accepted options: ${ACCEPTED.map((name) => `"${name}"`).join(", ")}`)
       }
     }
-    const { path, browser = defaultBrowser, chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false, humanInput = false } = input
+    const { path, browser = "real", chromiumPath, headless = false, verifyBinary = true, allowUntestedHost = false, humanInput = false } = input
     if (path !== undefined && (typeof path !== "string" || path.trim() === "")) {
       throw invalid(`The option "path" must be a file path, found ${describe(path)}`)
     }
@@ -173,7 +165,7 @@ export function parseOptions(raw: unknown, context: ParseContext = {}): ParseRes
     const origins = input.extensionOrigins === undefined ? undefined : originsOf(input.extensionOrigins)
     if (origins !== undefined && !origins.ok) throw invalid(origins.problem)
 
-    const effectiveDevice = deviceDeclared || browser === "device"
+    const effectiveDevice = browser === "device"
     const access = input.access === undefined ? (effectiveDevice ? "ask-changes" : "all") : input.access
     if (typeof access !== "string" || !(ACCESS_LEVELS as readonly string[]).includes(access)) {
       throw invalid(`The option "access" must be ${ACCESS_LEVELS.map((value) => `"${value}"`).join(", ")}, found ${describe(access)}`)
@@ -182,7 +174,7 @@ export function parseOptions(raw: unknown, context: ParseContext = {}): ParseRes
       ok: true,
       options: {
         ...(typeof path === "string" ? { path: path.trim() } : {}),
-        browser: effectiveDevice ? "device" : browser,
+        browser,
         ...(typeof chromiumPath === "string" ? { chromiumPath: chromiumPath.trim() } : {}),
         headless,
         verifyBinary,

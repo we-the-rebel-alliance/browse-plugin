@@ -7,7 +7,6 @@ import { registerDoctorCommand, registerInstallCommands, registerStatusCommand, 
 import { createHandlers } from "./handlers/index.js"
 import { manifest, packageVersion } from "./manifest.js"
 import { parseOptions } from "./options.js"
-import { chromeDeclared } from "./provider/device.js"
 import { createProvider } from "./provider/index.js"
 import { readSkills, registerSkills } from "./skills.js"
 
@@ -20,7 +19,7 @@ export default Plugin.define({
     // Check every skill before anything registers, so a malformed file fails setup with one clear error.
     const skills = readSkills()
 
-    const parsed = parseOptions(ctx.options, { deviceDeclared: chromeDeclared() })
+    const parsed = parseOptions(ctx.options)
     const provider = await createProvider(ctx, manifest, parsed)
     try {
       const handlers = createHandlers({ manifest, version: packageVersion, hostVersion: ctx.app.version, report: provider.report })
@@ -36,8 +35,8 @@ export default Plugin.define({
 
       const skillRegistration = await registerSkills(ctx, skills)
       await registerStatusCommand(ctx, manifest, provider)
-      // A host that lends the person's Chrome runs no local relay and no managed browser, so the commands that would
-      // install, diagnose or stop one are not offered. Status still reads the plugin's device answer.
+      // Device mode lends Chrome over OpenCode's /api/experimental/client-mcp with no local relay or managed browser,
+      // so the local install, doctor and stop-relay commands are not offered.
       if (!provider.deviceMode) {
         await registerDoctorCommand(ctx, provider)
         if (provider.options !== undefined) await registerInstallCommands(ctx, provider)

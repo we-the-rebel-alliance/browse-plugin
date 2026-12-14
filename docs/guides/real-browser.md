@@ -22,21 +22,19 @@ Ask the agent to open a page. The first call starts the relay. If the extension 
 
 ## When a desktop app lends the browser
 
-On a host that runs the agent away from the person's computer, a desktop app on that computer can lend its Chrome to the
-agent. The host then declares the `chrome` capability to every plugin in the engine (or `"browser": "device"` is set),
-and this plugin uses its device transport: no relay runs beside the engine, nothing is downloaded there, `access`
-defaults safely to `ask-changes`, only the 13 safe remote tools (`navigate`, `snapshot`, `click`, `fill`, `type`,
-`press`, `select`, `hover`, `scroll`, `wait_for`, `screenshot`, `tabs`, `handoff`) are registered, and each allowed call
-is sent to the host as one request that the desktop answers. High-risk tools (`execute`, `eval`, `upload`, `network`,
-`settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`) are refused remotely, as is a `screenshot` that
-names a `path` (the file would be saved on the person's computer), and the local commands
-(`/browse-doctor`, `/browse-install`, `/browse-install-browser`, `/browse-stop-relay`) are not offered: there is
-nothing local to install, diagnose or stop.
+On a host that runs the agent away from the person's computer, a desktop app on that computer can lend its Chrome over
+OpenCode 2.5.1's `/api/experimental/client-mcp` (`name: "browse"`). Set `"browser": "device"` in this plugin's options:
+no local relay runs beside the engine, nothing is downloaded there, `access` defaults safely to `ask-changes`, only the
+13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
+`wait_for`, `screenshot`, `tabs`, `handoff`) is permitted remotely, and the local commands (`/browse-doctor`,
+`/browse-install`, `/browse-install-browser`, `/browse-stop-relay`) are not offered: there is nothing local to install,
+diagnose or stop. High-risk tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`, `recording`, `pdf`,
+`emulate`, `demonstrate`) and a `screenshot` naming a local `path` are refused (`DEVICE_TOOL_REFUSED`).
 
-`status` says the plugin is in device mode. A refusal from the desktop, such as Not now or Stop, comes back as the tool's
-error with the desktop's own words; hand it to the person and do not retry around it.
+`/browse-status` says the plugin is in device mode and reports whether a remote `/api/experimental/client-mcp` client is
+connected. A refusal from the desktop comes back as the tool's error; hand it to the person and do not retry around it.
 
-Without the declaration nothing changes: this page is the whole setup.
+Without `"browser": "device"` nothing changes: real mode is the default.
 
 ## Limits
 

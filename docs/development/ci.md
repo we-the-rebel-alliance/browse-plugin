@@ -7,10 +7,11 @@ reviewed: `reusable-plugin-ci.yml` at `9845d9676dc7424f09171cec82ebefa97e77b88a`
 
 ## The `ci` workflow
 
-`.github/workflows/ci.yml` runs on a pull request, on a push to `master`, in a merge queue and by hand. It has five
+`.github/workflows/ci.yml` runs on a pull request, on a push to `master`, in a merge queue and by hand. It has six
 jobs:
 
-- `plugin` calls `reusable-plugin-ci.yml` with `runner: boxd-public` and `install: true`. The called workflow runs the
+- `plugin` calls `reusable-plugin-ci.yml` with `runner: boxd-public`, `install: true` and `opencode-version: "2.5.1"`.
+  The called workflow runs the
   `check` job (lint, typecheck, the committed `dist/`, the unit suite on Node, `plugin-kit check` and the generated
   docs check), the `docs` job (`mkdocs build --strict`), `actionlint`, the OpenCode install smoke test, and its own
   aggregate. A called workflow's checks report as `<caller> / <callee>`, so they appear as `plugin / check`,
@@ -24,9 +25,11 @@ jobs:
   organisation's own brand rule.
 - `docs` builds the site with the pinned `docs/requirements.txt` and `mkdocs build --strict`, then proves the built site
   carries its self-hosted OpenMono and Inter faces and asks no font host (decision 0040).
-- `ci` is the one check the branch rule requires. It runs always, needs `plugin`, `suite`, `brand` and `docs`, and fails
-  unless each one succeeded. It is never the name of a calling job, because a called workflow would report `ci / ci`
-  and the ruleset requires exactly `ci`.
+- `repo-check` calls `reusable-repository-check.yml@master` (`runner: boxd-public`, `kind: plugin`) to enforce the
+  organisation's repository standards (`repo-check --local`).
+- `ci` is the one check the branch rule requires. It runs always, needs `plugin`, `suite`, `brand`, `docs` and
+  `repo-check`, and fails unless each one succeeded. It is never the name of a calling job, because a called workflow
+  would report `ci / ci` and the ruleset requires exactly `ci`.
 
 The concurrency group is `ci-${{ github.workflow }}-${{ github.ref }}`, and a run on any ref but `master` cancels the
 one before it.

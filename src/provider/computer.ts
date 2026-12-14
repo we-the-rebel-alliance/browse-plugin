@@ -6,13 +6,14 @@
 // person holds the screen, or when the screen state cannot be read. `handoff` goes to the coordinator's own route and
 // settles on its wait.
 //
-// In standalone stock OpenCode there is neither a coordinator nor a device bridge, so every call here is a graceful
-// no-op: no request is made and no local tool is wrapped. The sensitive-field check still applies wherever a tracker
-// saw password, one-time-code or payment fields, or a recording this plugin saw start is running.
+// In standalone stock OpenCode there is no coordinator, so every screen request here is a graceful no-op: no request is
+// made and no local tool is wrapped. The sensitive-field check still applies wherever a tracker saw password,
+// one-time-code or payment fields, or a recording this plugin saw start is running.
 //
 // The field check is a best effort over the snapshot's role and name, which carry no `type` or `autocomplete`, so the
 // label patterns in `sensitive.ts` are what matches in practice. The hand-off rules do not depend on the page.
 import { browseError } from "../constants.js"
+import { assertDeviceToolCall } from "./device.js"
 import { openHandoffOf, type ScreenClient, type ScreenHolder, type ScreenHandoffOutcome, type ScreenState } from "./screens.js"
 import {
   assertCaptureAllowed,
@@ -44,7 +45,7 @@ interface ScreenContext {
   readonly screens?: ScreenClient | undefined
 }
 
-/** Minimal tool-transform context for wrapping local MCP browser tools when a coordinator is configured. */
+/** Minimal tool-transform context for wrapping local or client-mcp browser tools when a coordinator is configured. */
 export interface ScreenGuardContext extends ScreenContext {
   readonly tool: {
     transform(callback: (editor: unknown) => void): Promise<{ dispose(): Promise<void> }>
@@ -152,6 +153,8 @@ interface GuardToolOptions<TResult> {
   readonly call: ToolCallContext
   readonly tracker: SensitiveTracker
   readonly run: () => Promise<TResult>
+  /** When true, enforces the 13-tool safe remote allowlist and no-local-path contract before running. */
+  readonly deviceMode?: boolean
   /**
    * When the tool is `handoff` and a coordinator is configured, the hand-off goes to the coordinator and `run` is not
    * called. `run` is where the server's tool asserts its permission, so `authorize` must assert that permission in its
@@ -167,7 +170,10 @@ interface GuardToolOptions<TResult> {
  * Graceful no-op for screen control when no coordinator is configured; still enforces sensitive capture checks.
  */
 export async function guardToolCall<TResult>(options: GuardToolOptions<TResult>): Promise<TResult> {
-  const { context, toolName, input, call, tracker, run, screen, pageText } = options
+  const { context, toolName, input, call, tracker, run, screen, pageText, deviceMode } = options
+  if (deviceMode === true) {
+    assertDeviceToolCall(toolName, isRecord(input) ? input : {})
+  }
   const tabKey = tabKeyOf(input)
   const hasScreens = screenDeclared(context)
   const isCapture = isCaptureCall(toolName, input)
@@ -278,14 +284,14 @@ async function claimLease(context: ScreenContext, call: ToolCallContext, screen:
 const SKIP_WRAP = new Set(["status", "report"])
 
 /**
- * Wraps local MCP browser tools in `namespace` with screen control and capture guardrails.
+ * Wraps browser tools in `namespace` with screen control and capture guardrails.
  * Called ONLY when a coordinator is configured; a standalone host registers nothing and runs unmodified.
  */
 export async function installScreenGuard(
   context: ScreenGuardContext,
   namespace: string,
   tracker: SensitiveTracker,
-  options: { readonly screen?: string } = {},
+  options: { readonly screen?: string; readonly deviceMode?: boolean } = {},
 ): Promise<{ dispose(): Promise<void> }> {
   if (!screenDeclared(context)) {
     return { dispose: async () => undefined }
@@ -306,6 +312,7 @@ export async function installScreenGuard(
             input,
             call,
             tracker,
+            ...(options.deviceMode === undefined ? {} : { deviceMode: options.deviceMode }),
             delegateHandoff: {
               authorize: () =>
                 context.permission.assert({

@@ -1,16 +1,24 @@
-// Managed mode: a separate Chromium with its own profile, browse's extension loaded unpacked, paired with our relay
+// Managed mode: a separate Chromium with its own profile, the pinned extension loaded unpacked, paired with our relay
 // through browse's own pairing protocol. The user's own browser is never touched.
 //
 // Pairing: `browse pair` mints a one-time code at the relay and waits; the code is written to the extension copy's
-// `relay-pairing.json`, which browse's unpacked build reads and exchanges for its own key. That is exactly the
-// mechanism browse's installer uses for an unpacked build. This plugin never mints, guesses or bypasses a code.
+// `relay-pairing.json`, which the unpacked build reads and exchanges for its own key. That is exactly the mechanism
+// browse's installer uses for an unpacked build. This plugin never mints, guesses or bypasses a code.
 import { spawn, execFile } from "node:child_process"
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { browseError } from "../constants.js"
 import { shortReason } from "../redact.js"
 import { installChromium, managedPlatform, readPin, resolveChromium, type ChromiumInfo } from "./chromium.js"
-import { clearPairingCode, prepareExtension, readExtensionPin, writePairingCode, type ExtensionPin } from "./extension.js"
+import {
+  clearPairingCode,
+  mergeExtensionOrigins,
+  prepareExtension,
+  readExtensionPin,
+  unpackedExtensionOrigin,
+  writePairingCode,
+  type ExtensionPin,
+} from "./extension.js"
 import { relayVersion, stopManagedRelay } from "./relay.js"
 import { extensionDir, managedRoot, profileDir, relayPort, relayTokenPath, statePath } from "./paths.js"
 
@@ -35,6 +43,8 @@ interface ManagedOptions {
   readonly packageRoot: string
   /** The pinned browse binary; managed mode runs its `pair` and `status`. */
   readonly binary: string
+  /** Additional extension origins configured by options, merged with the bundled extension's derived origin. */
+  readonly extensionOrigins?: readonly string[]
   /** Re-verifies the pinned binary at every spawn; throws BINARY_UNVERIFIED when it changed. */
   readonly verify?: () => unknown
   readonly platform?: ReturnType<typeof managedPlatform>
@@ -206,7 +216,7 @@ export class ManagedBrowser {
     }
     if (pairing === undefined) return
     try {
-      writePairingCode(extension, pairing.code)
+      writePairingCode(extension, pairing.code, relayPort())
     } catch (error) {
       pairing.stop()
       this.fail(error)
@@ -280,7 +290,20 @@ export class ManagedBrowser {
       this.fail(error)
       return undefined
     }
-    const env = { ...process.env, OPENCODE_BROWSER_AUTO_UPDATE: "off" }
+    const derivedOrigin = unpackedExtensionOrigin(this.options.packageRoot)
+    if (derivedOrigin === undefined) {
+      this.fail(browseError("EXTENSION_UNVERIFIED", "The bundled browse extension has no public key in manifest.json.", "Reinstall the plugin."))
+      return undefined
+    }
+    const envOrigins = process.env.OPENCODE_BROWSER_EXTENSION_ORIGINS?.split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+    const origins = mergeExtensionOrigins([...(this.options.extensionOrigins ?? []), ...(envOrigins ?? [])], derivedOrigin)
+    const env = {
+      ...process.env,
+      OPENCODE_BROWSER_AUTO_UPDATE: "off",
+      ...(origins === undefined ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: origins.join(",") }),
+    }
     const child = spawn(this.options.binary, ["pair", "--wait-seconds", "120"], { env, stdio: ["ignore", "pipe", "pipe"] })
     this.pairChild = child
     child.once("exit", () => {

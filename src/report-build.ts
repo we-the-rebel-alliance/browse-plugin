@@ -70,7 +70,10 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
       : "failed"
     : undefined
   const hostOutside = facts.host.version === null || !hostInRange(facts.host.version)
-  const deviceFailed = facts.mode === "device" && (facts.problems ?? []).some((problem) => problem.startsWith("DEVICE_UNAVAILABLE") || problem.startsWith("OPTIONS_INVALID"))
+  const deviceFailed =
+    facts.mode === "device" &&
+    ((facts.problems ?? []).some((problem) => problem.startsWith("OPTIONS_INVALID") || problem.startsWith("DEVICE_TOOL_REFUSED")) ||
+      facts.server?.status === "failed")
   const state: State = conflict
     ? "conflict"
     : hostOutside && facts.server === undefined
@@ -78,7 +81,9 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
       : facts.mode === "device"
         ? deviceFailed
           ? "failed"
-          : "connected"
+          : facts.server !== undefined
+            ? STATE_OF[facts.server.status]
+            : "not_configured"
         : binaryState ?? (facts.server ? STATE_OF[facts.server.status] : "not_configured")
   const listed = facts.tools ?? []
   const known = new Set(classifiedNames(manifest))
@@ -132,6 +137,9 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
   }
   if (status.state === "host_untested") return `Use OpenCode ${testedText(manifest)}, or set the plugin option "allowUntestedHost": true to run anyway.`
   if (status.state === "not_configured") {
+    if (status.mode === "device") {
+      return "Connect a desktop browser over OpenCode's /api/experimental/client-mcp, or set \"browser\" to \"real\" or \"managed\"."
+    }
     return status.problems.find((problem) => problem.startsWith("BINARY_MISSING") || problem.startsWith("UNSUPPORTED_PLATFORM"))?.split(" Next step: ")[1] ?? "Run /browse-install, then restart OpenCode."
   }
   if (status.state === "failed") return status.problems[0]?.split(" Next step: ")[1] ?? "Run /browse-doctor and fix the first failed check."
