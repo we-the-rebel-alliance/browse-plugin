@@ -3,19 +3,19 @@
 // `register` in ../index.ts.
 import type { Plugin } from "@opencode/plugin"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { errorText, isPluginCode } from "../constants.js"
+import { errorText, isPluginCode, SERVER_NAME } from "../constants.js"
 import type { Options, ParseResult } from "../options.js"
 import { packageRoot } from "../package.js"
-import { reasonOf } from "../redact.js"
 import { hostOf, type HostCheck, type Report } from "../report.js"
 import { buildReport, readReport } from "../report-build.js"
 import { probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe } from "./binary.js"
-import { guardToolCall, installScreenGuard, type ScreenGuardContext } from "./computer.js"
-import { createSensitiveTracker } from "./sensitive.js"
-import { chromeDeclared, registerDeviceTools, type DeviceContext, type DeviceTransport } from "./device.js"
+import { installScreenGuard, type ScreenGuardContext } from "./computer.js"
+import { deviceToolDefinitions } from "./device.js"
+import { mergeExtensionOrigins, unpackedExtensionOrigin } from "./extension.js"
 import { ManagedBrowser } from "./managed.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
 import { ScreenClient, screenConfigOf } from "./screens.js"
+import { createSensitiveTracker } from "./sensitive.js"
 import { registerServer, serverCommand, serverEnvironment, type ServerSource } from "./server.js"
 
 /** A small cache so a status read and a doctor run close together do not shell out twice. */
@@ -49,10 +49,8 @@ export interface BrowseProvider {
   readonly host: HostCheck
   readonly binary: BinaryInfo | undefined
   readonly managed: ManagedBrowser | undefined
-  /** The host declared that a desktop lends the person's Chrome: no local relay or managed browser is used. */
+  /** Device mode (`browser: "device"`): remote Chrome lent over OpenCode's `/api/experimental/client-mcp`. */
   readonly deviceMode: boolean
-  /** The device transport's tools, when the capability was declared and they registered. */
-  readonly device: DeviceTransport | undefined
   /** The screen coordinator this host published, when it did; a report names it and no request is made without it. */
   readonly screens: ScreenClient | undefined
   readonly recording: RecordingReadiness | undefined
@@ -71,8 +69,7 @@ export interface BrowseProvider {
 export async function createProvider(ctx: Plugin.Context, manifest: Manifest, parsed: ParseResult): Promise<BrowseProvider> {
   const host = hostOf(manifest, ctx.app.version)
   const options = parsed.ok ? parsed.options : undefined
-  const hostChrome = chromeDeclared()
-  const deviceMode = hostChrome || options?.browser === "device"
+  const deviceMode = options?.browser === "device"
   // The host's screen coordinator, when its configuration names one. Standalone OpenCode names none, so the guard
   // wraps nothing and the hand-off stays the server's own tool.
   const screenConfig = screenConfigOf({ ...(options?.screenUrl === undefined ? {} : { screenUrl: options.screenUrl }), ...(options?.screenId === undefined ? {} : { screenId: options.screenId }) })
@@ -96,58 +93,39 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     return binary
   }
 
-  // The host's declaration (or explicit `browser: "device"`) comes first: when a desktop lends the person's Chrome,
-  // this engine's machine is not where their browser is, so the local relay, the binary and managed mode are neither
-  // started nor offered. Only the safe remote tool allowlist registers, and `access` defaults safely to `ask-changes`.
+  // Device mode (`browser: "device"`): a remote desktop browser lends Chrome over OpenCode 2.5.1's
+  // `/api/experimental/client-mcp` (`name: "browse"`). No local relay, binary or managed browser is started, and
+  // `access` defaults safely to `ask-changes`.
   const sensitiveTracker = createSensitiveTracker()
   if (deviceMode) {
-    let device: DeviceTransport | undefined
-    // A bad option registers nothing, as it does locally (DR-4): status and report still answer with the problem.
-    if (options !== undefined) {
-      if (!hostChrome) {
-        problems.set(
-          "device",
-          errorText(
-            "DEVICE_UNAVAILABLE",
-            "Device mode was requested, but this host does not declare the chrome device capability.",
-            'Connect a desktop device lending Chrome to this host, or set "browser" to "real" or "managed".',
-          ),
-        )
-      } else {
-        try {
-          device = await registerDeviceTools(
-            ctx as unknown as DeviceContext,
-            { name: manifest.plugin.name, description: manifest.plugin.summary },
-            {
-              tracker: sensitiveTracker,
-              guard: ({ toolName, input, call, run }) =>
-                guardToolCall({
-                  context: { screens },
-                  toolName,
-                  input,
-                  call,
-                  tracker: sensitiveTracker,
-                  run,
-                }),
-            },
-          )
-        } catch (error) {
-          const reason = reasonOf(error)
-          problems.set("device", errorText("DEVICE_UNAVAILABLE", `The browser tools could not be registered for the desktop's Chrome (${reason}).`, "Restart OpenCode, then run /browse-status."))
-        }
-      }
+    let screenGuard: { dispose(): Promise<void> } | undefined
+    if (options !== undefined && screens !== undefined) {
+      screenGuard = await installScreenGuard({ ...(ctx as unknown as Omit<ScreenGuardContext, "screens">), screens }, manifest.plugin.name, sensitiveTracker, { deviceMode: true })
     }
+    const allowedDevice = new Set(["status", "report", ...deviceToolDefinitions().map((tool) => tool.name)])
     const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
-      // The same count the local report takes: every tool in the namespace, the plugin's own included.
-      const listed = (await ctx.tool.list()).filter((tool) => tool.options?.namespace === manifest.plugin.name).map((tool) => tool.name)
+      const [servers, tools] = await Promise.all([ctx.mcp.list(), ctx.tool.list()])
+      const server = servers.data.find((entry) => entry.name === SERVER_NAME)
+      const listed = tools.filter((tool) => tool.options?.namespace === manifest.plugin.name).map((tool) => tool.name)
+      const disallowed = listed.filter((name) => !allowedDevice.has(name))
+      const disallowedProblems = disallowed.map((name) =>
+        errorText(
+          "DEVICE_TOOL_REFUSED",
+          `Tool "${name}" is not permitted in device mode on a remote browser.`,
+          "Disconnect or update the remote client-mcp server so it exposes only the 13-tool safe remote allowlist.",
+        ),
+      )
+      const screensFact = screens === undefined ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } }
       return buildReport(manifest, {
         host,
         level,
         mode: "device",
+        ...(server ? { server: server.status } : {}),
         binary: { path: null, version: null, source: null, verified: false, tested: false, supported: false },
         tools: listed,
         ...(options?.defaultTarget === undefined ? {} : { options: { defaultTarget: options.defaultTarget } }),
-        problems: [...problems.values(), ...extraProblems],
+        ...screensFact,
+        problems: [...problems.values(), ...disallowedProblems, ...extraProblems],
         unguardedAgents,
       })
     }
@@ -156,15 +134,14 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       host,
       binary: undefined,
       managed: undefined,
-      deviceMode,
-      device,
+      deviceMode: true,
       screens,
       recording: undefined,
       report: reportOf,
       live: async () => ({}),
       problems: () => [...problems.values()],
       dispose: async () => {
-        await device?.dispose()
+        await screenGuard?.dispose()
       },
     }
   }
@@ -186,9 +163,14 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       problems.set("binary", binaryProblem)
     }
 
+    // Managed mode passes `OPENCODE_BROWSER_EXTENSION_ORIGINS` with the bundled extension's derived origin so the
+    // browse 0.4.0 relay trusts our branded unpacked extension.
+    const managedOrigins = options.browser === "managed" ? mergeExtensionOrigins(options.extensionOrigins, unpackedExtensionOrigin(packageRoot)) : options.extensionOrigins
+    const serverOptions = managedOrigins === undefined ? options : { ...options, extensionOrigins: managedOrigins }
+
     await registerServer(
       ctx.mcp,
-      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(options) },
+      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(serverOptions) },
       (next, problem) => {
         source = next
         report("server")(problem)
@@ -202,6 +184,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
         binary: binary.path,
         headless: options.headless,
         ...(options.chromiumPath ? { chromiumPath: options.chromiumPath } : {}),
+        ...(managedOrigins ? { extensionOrigins: managedOrigins } : {}),
         verify: () => verifyBinary(),
       })
       void managed.start()
@@ -265,7 +248,6 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     binary,
     managed,
     deviceMode: false,
-    device: undefined,
     screens,
     recording,
     report: reportOf,

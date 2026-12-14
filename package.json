@@ -50,9 +50,9 @@
         }
       ],
       "host": {
-        "opencode": ">=2.4.1 <2.5.0",
+        "opencode": ">=2.4.5 <2.6.0",
         "tested": [
-          "2.4.5"
+          "2.5.1"
         ]
       }
     },
@@ -88,7 +88,7 @@
             "device"
           ],
           "default": "real",
-          "description": "\"real\" drives the browser the person is signed in to; \"managed\" runs a separate Chromium with its own profile; \"device\" routes safe remote calls to a lent Chrome over the host's device bridge."
+          "description": "\"real\" drives the browser the person is signed in to; \"managed\" runs a separate Chromium with its own profile; \"device\" uses a remote desktop browser lent over OpenCode's /api/experimental/client-mcp."
         },
         "chromiumPath": {
           "type": "string",
@@ -319,12 +319,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@opencode/client": "2.4.5",
-    "@opencode/plugin": "2.4.5",
-    "@opencode/sdk": "2.4.5",
+    "@opencode/client": "2.5.1",
+    "@opencode/plugin": "2.5.1",
+    "@opencode/sdk": "2.5.1",
     "@types/bun": "1.4.4",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.5.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
     "esbuild": "0.28.2",
     "solid-js": "1.9.17",
     "typescript": "5.9.3",

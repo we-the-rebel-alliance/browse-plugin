@@ -4,26 +4,23 @@ This package is MIT licensed; see LICENSE.
 
 ## browse
 
-The plugin runs the **browse** binary, built and published by Anomaly (https://github.com/anomalyco/browse), MIT,
-Copyright (c) 2025 opencode. The npm package does not contain it: each release carries the pinned binary (gzipped) with
-its own `LICENSE.browse`, and `manifest/browse.json` records the release, the target, the binary's SHA-256 and its size,
-with the upstream tarball's URL, SHA-256 and size.
+The plugin runs the **browse** binary, built and published by Anomaly (https://github.com/anomalyco/browse) at `v0.4.0`
+and mirrored byte for byte by `we-the-rebel-alliance/browse-binaries` (`v0.4.0`), MIT, Copyright (c) 2025 opencode. The
+npm package does not contain it: each release carries the pinned binary (gzipped) with its own `LICENSE.browse`, and
+`manifest/browse.json` records the release, the target, the binary's SHA-256 and its size, with the mirrored tarball's
+URL, SHA-256 and size.
 
-The package ships the pinned browse extension in `managed-extension/`, the vendor's built output for the managed
-browser, under the same MIT licence; its full licence text is `vendor/LICENSE.browse`. For a browser of the person's
-own, the extension is installed from the Chrome Web Store, under its own listing and terms.
+The package ships the pinned browser extension in `managed-extension/`, unpacked from the verified `v0.1.0` release of
+**we-the-rebel-alliance/browser-extension** (https://github.com/we-the-rebel-alliance/browser-extension), which adapts
+**anomalyco/browse** (`v0.4.0`, commit `9f66c2429fec2f9b2b7ccc6186b816934db5d6de`, Copyright (c) 2025 opencode;
+modifications Copyright (c) 2026 we-the-rebel-alliance) under the MIT licence (`vendor/LICENSE.browse`). The unpacked
+tree ships directly from `normal-browser-unpacked-0.1.0.tar.gz` with its public manifest key intact so Chrome derives
+its pinned extension id; the key is public and is not reproduced here. `manifest/extension.json` records the release
+ZIP's SHA-256, `extensionId` and every shipped file's SHA-256.
 
-The shipped extension tree is the pinned stable ZIP unpacked, not the ZIP byte for byte: the local public manifest key
-is added to `managed-extension/manifest.json` so Chrome derives the extension id the relay expects. The key is public,
-not a secret, and is not reproduced here. `manifest/extension.json` records the upstream ZIP's SHA-256 and every shipped
-file's SHA-256. The pinned extension is 0.4.0, the same release as the CLI.
+## solid-js 1.9.21
 
-## solid-js 1.9.18
-
-The managed extension's scripts bundle the Solid runtime, marked `solid-proxy` and `solid-track` in
-`managed-extension/assets/relay-form-CCrpWenR.js`. The upstream `v0.4.0` lock at commit
-`b064d985178468b75a3a3312504ec0b79ede4f94` resolves `solid-js` 1.9.18. MIT, Copyright (c) 2016-2025 Ryan Carniato.
-Its licence:
+The managed extension's scripts bundle the Solid runtime, MIT, Copyright (c) 2016-2025 Ryan Carniato. Its licence:
 
 ```
 MIT License
@@ -49,19 +46,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## solid-sonner 0.3.1
+## @kobalte/core 0.13.13
 
-The managed extension's settings page contains Sonner-derived toast markup and CSS (`data-sonner-toast`,
-`data-sonner-toaster`, `data-sonner-theme`, `.sonner-*`) in `managed-extension/assets/settings-CCdrK-Eh.js`. That local
-fingerprint plus the upstream `v0.4.0` lock at commit `b064d985178468b75a3a3312504ec0b79ede4f94`, which resolves
-`solid-sonner` 0.3.1, identifies the component. The published `solid-sonner` README describes a Solid implementation of the React Sonner API
-and does not pin a React package; this NOTICE does not assert a React Sonner version. MIT, Copyright (c) 2022 Robert
-Soriano <https://github.com/wobsoriano>. Its licence:
+The managed extension's UI components bundle `@kobalte/core`, MIT, Copyright (c) 2024 jer3m01 `<jer3m01@jer3m01.com>`.
+Its licence:
 
 ```
 MIT License
 
-Copyright (c) 2022 Robert Soriano <https://github.com/wobsoriano>
+Copyright (c) 2024 jer3m01 <jer3m01@jer3m01.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -82,13 +75,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Scope
-
-The local bundle fingerprints and the upstream `v0.4.0` lock identify the Solid and solid-sonner components above.
-This NOTICE does not claim to enumerate every module in the vendor build. The same lock names `@opencode/ui` 2.4.3;
-this checkout does not prove which of its modules are bundled, so it is not attributed separately here.
-
-## @we-the-rebel-alliance/plugin-contract 0.5.0 (MIT), in dist/index.js
+## @we-the-rebel-alliance/plugin-contract 0.6.0 (MIT), in dist/index.js
 
 `dist/index.js` bundles **@we-the-rebel-alliance/plugin-contract**
 (https://github.com/we-the-rebel-alliance/plugin-contract), the register, manifest and access rules every method goes

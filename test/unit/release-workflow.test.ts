@@ -143,19 +143,25 @@ describe("the release workflow", () => {
     expect(runs(workflow.jobs?.native)).not.toMatch(/sha256(sum|256SUMS)/)
   })
 
-  test("pins every organisation reusable workflow by a reviewed commit", () => {
+  test("pins every organisation reusable workflow by a reviewed commit (and reusable-repository-check at master)", () => {
     const pins: Record<string, string> = {}
     for (const file of ["ci.yml", "docs.yml", "release.yml"]) {
       const text = read(`.github/workflows/${file}`)
       for (const match of text.matchAll(/uses:\s*we-the-rebel-alliance\/\.github\/\.github\/workflows\/([^\s@]+)@(\S+)/g)) {
-        expect({ file, pin: match[2] }).toMatchObject({ file, pin: expect.stringMatching(/^[0-9a-f]{40}$/) })
-        pins[`${file} ${match[1]}`] = match[2]!
+        const ref = match[2]!
+        if (match[1] === "reusable-repository-check.yml") {
+          expect({ file, workflow: match[1], ref }).toEqual({ file, workflow: match[1], ref: "master" })
+        } else {
+          expect({ file, pin: ref }).toMatchObject({ file, pin: expect.stringMatching(/^[0-9a-f]{40}$/) })
+        }
+        pins[`${file} ${match[1]}`] = ref
       }
     }
     // The release workflow names the `.github` commit that carries `extra-artifact`, the one it reviewed; the plugin CI
-    // workflow keeps the commit it reviewed.
+    // workflow keeps the commit it reviewed, and reusable-repository-check pins @master per Decision 0058.
     expect(pins["release.yml reusable-plugin-release.yml"]).toBe(RELEASE_PIN)
-    expect(new Set(Object.values(pins).filter((pin) => pin !== RELEASE_PIN))).toEqual(new Set(["9845d9676dc7424f09171cec82ebefa97e77b88a"]))
+    expect(pins["ci.yml reusable-repository-check.yml"]).toBe("master")
+    expect(new Set(Object.values(pins).filter((pin) => pin !== RELEASE_PIN && pin !== "master"))).toEqual(new Set(["9845d9676dc7424f09171cec82ebefa97e77b88a"]))
   })
 })
 

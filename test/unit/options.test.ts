@@ -44,19 +44,6 @@ describe("the plugin's own options", () => {
     expect(optionsOf({ browser: "device", access: "all" })).toMatchObject({ browser: "device", access: "all" })
   })
 
-  test("defaults browser to device and access to ask-changes when the host declares chrome", () => {
-    const parsed = parseOptions({}, { deviceDeclared: true })
-    expect(parsed).toEqual({
-      ok: true,
-      options: { browser: "device", headless: false, verifyBinary: true, allowUntestedHost: false, access: "ask-changes", humanInput: false },
-    })
-    const explicit = parseOptions({ access: "all" }, { deviceDeclared: true })
-    expect(explicit).toEqual({
-      ok: true,
-      options: { browser: "device", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false },
-    })
-  })
-
   test("reads the brand and relay options, each optional and branding-neutral", () => {
     const options = optionsOf({
       storeId: "acme-browser",

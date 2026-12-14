@@ -28,16 +28,15 @@ manifest until the plugin's next release; it follows the agent's own rules.
 The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
 plugin never patches it behind the person's back.
 
-When the host declares `chrome` (or `"browser": "device"` is set), the plugin's device transport registers only the
-safe remote tool allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
-`wait_for`, `screenshot`, `tabs`, `handoff`) under their `browse_<tool>` actions, and defaults `access` to
-`ask-changes` unless the person explicitly configured another level. High-risk tools (`execute`, `eval`, `upload`,
-`network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`) are refused remotely. The desktop app
-holds the per-task allowance and shows the person the ask: a refusal from the desktop is the tool's error.
+When `"browser": "device"` is set, a desktop app lends Chrome over OpenCode 2.5.1's `/api/experimental/client-mcp` under
+the 13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
+`wait_for`, `screenshot`, `tabs`, `handoff`) and their `browse_<tool>` actions, and `access` defaults to `ask-changes`
+unless another level is configured. High-risk tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`,
+`recording`, `pdf`, `emulate`, `demonstrate`) are refused remotely (`DEVICE_TOOL_REFUSED`).
 
-When the host declares `computer`, it answers `handoff` in the server's place. The plugin asserts `browse_handoff`
-itself before it files the hand-off, so the level decides it as it decides every other tool: `read-only` denies it and
-`ask-changes` asks.
+When a `/v1/screens` coordinator is configured (`screenUrl` or `METAL_SCREEN_URL`), `handoff` routes through the
+coordinator in the server's place. The wrapper asserts `browse_handoff` itself before filing the hand-off, so `read-only`
+denies it and `ask-changes` asks.
 
 ## One tab at a time
 

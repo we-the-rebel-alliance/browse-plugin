@@ -1,9 +1,40 @@
 # Browse
 
-[![ci](https://github.com/we-the-rebel-alliance/browse-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/we-the-rebel-alliance/browse-plugin/actions/workflows/ci.yml)
-[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/browse-plugin/)
-[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/browse-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/browse-plugin/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+<!-- header:start -->
+<!-- header:meta {"title":"Browse Plugin","tagline_1":"Give an agent your browser, under your rules.","tagline_2":"Pinned browse 0.4 relay, branded extension and /v1/screens leases.","strip":"26 browser tools \u00b7 Managed & real modes \u00b7 /v1/screens leases \u00b7 OpenCode 2.5.1","licence":"MIT","lang":"TypeScript","has_release":true} -->
+
+<div align="center">
+
+[![ci](https://github.com/we-the-rebel-alliance/browse-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/browse-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg)](https://we-the-rebel-alliance.github.io/browse-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/browse-plugin?include_prereleases&label=release&logo=github)](https://github.com/we-the-rebel-alliance/browse-plugin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-TypeScript-orange.svg)](#development)
+
+</div>
+
+```text
+ ____                               ____  _             _
+| __ ) _ __ _____      _____  ___  |  _ \| |_   _  __ _(_)_ __
+|  _ \| '__/ _ \ \ /\ / / __|/ _ \ | |_) | | | | |/ _` | | '_ \
+| |_) | | | (_) \ V  V /\__ \  __/ |  __/| | |_| | (_| | | | | |
+|____/|_|  \___/ \_/\_/ |___/\___| |_|   |_|\__,_|\__, |_|_| |_|
+                                                  |___/
+
+   Give an agent your browser, under your rules.
+   Pinned browse 0.4 relay, branded extension and /v1/screens leases.
+```
+
+<div align="center">
+
+**Give an agent your browser, under your rules. Pinned browse 0.4 relay, branded extension and /v1/screens leases.**
+26 browser tools · Managed & real modes · /v1/screens leases · OpenCode 2.5.1
+
+[Docs](https://we-the-rebel-alliance.github.io/browse-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/browse-plugin/security/policy)
+
+</div>
+
+<!-- header:end -->
 
 Browse gives an OpenCode agent the person's own Chromium browser through the browse extension: their tabs, logins and
 2FA. The plugin pins the `browse` MCP server, verifies its binary, and can run a separate Chromium with its own profile
@@ -33,11 +64,12 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.5.0), `conformance.json` (plugin-contract v0.5.0), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.6.0), `conformance.json` (plugin-contract v0.6.0), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.5.0 at commit `998140ec`; the browse MCP server 0.4.0, the browse extension 0.4.0
-  and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API
-  2.4.5.
+- **Consumes:** plugin-contract v0.6.0 at commit `b3af392c`; the browse MCP server 0.4.0 (mirrored by
+  `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.0 (from
+  `we-the-rebel-alliance/browser-extension` v0.1.0) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
+  size and SHA-256; and OpenCode's public plugin API 2.5.1 (`>=2.4.5 <2.6.0`).
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
   in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.8 line.
 
@@ -89,7 +121,7 @@ Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (
 
 ## Development
 
-Node 24, and Bun for the host suites: 1.4.4, the Bun inside stock OpenCode 2.4.5, or newer. CI uses the runner's own
+Node 24, and Bun for the host suites: 1.4.4, the Bun inside stock OpenCode 2.5.1, or newer. CI uses the runner's own
 Bun, 1.4.5 or newer.
 
 ```sh
@@ -100,7 +132,7 @@ npm run test:host
 
 `npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
 suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
-the plugin in a real OpenCode 2.4.5 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
+the plugin in a real OpenCode 2.5.1 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
 a source change.
 
 Build the documentation site the way CI does:
@@ -198,7 +230,7 @@ None.
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
@@ -228,10 +260,8 @@ None.
 | `CHROMIUM_UNVERIFIED` | the Chrome for Testing download does not match its pin; reinstall it |
 | `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
 | `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |
-| `DEVICE_UNAVAILABLE` | a call to the person's Chrome did not reach the desktop app, the host ended it without the desktop's answer (offline, timed out, held, cancelled or refused), its answer could not be read, or the host published no engine seal to check it against; check the app is open and lends its Chrome |
-| `DEVICE_TOOL_REFUSED` | a browser tool is outside the safe remote tool allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
+| `DEVICE_TOOL_REFUSED` | a browser tool is outside the 13-tool safe remote allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
 | `CAPTURE_REFUSED` | a capture tool (`screenshot`, `screenshot_diff`, starting a `recording`, or `pdf`) was refused because a hand-off is in flight or ended without an answer, the page was seen to hold password, one-time-code or payment fields, or screen state could not be verified; or a hand-off was refused because a recording is still running |
-| `COMPUTER_UNAVAILABLE` | while `computer` is declared, the host published no engine seal, its computer control bridge did not answer or refused, its reply was unsealed or named no known control holder or hand-off outcome, or a wait ended while a person still holds the screen; check that the host screen proxy is running |
 | `SCREEN_UNAVAILABLE` | the host's `/v1/screens` coordinator did not answer, answered a screen state this plugin cannot read, or refused the request; check that the coordinator is running and `screenUrl` (or `METAL_SCREEN_URL`) points at it |
 | `CONTROL_HELD_BY_PERSON` | a person holds the screen's control lease, so the agent did not take control, or a wait ended while they still held it; wait for them to hand back, or call `handoff` |
 | `SENSITIVE_HANDOFF_ACTIVE` | a sensitive hand-off is open on the screen, so the agent did not take control; wait for the person to finish the sensitive step |

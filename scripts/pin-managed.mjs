@@ -1,15 +1,15 @@
 // Pins the two artefacts managed mode needs:
-//   managed-extension/      browse's built extension, unpacked from the release service's stable zip (MIT)
-//   manifest/extension.json the zip's SHA-256 and size, and every shipped file's SHA-256 and size
+//   managed-extension/      the built extension unpacked from we-the-rebel-alliance/browser-extension Releases (MIT)
+//   manifest/extension.json the release's pin file: zip SHA-256 and size, extensionId, and every shipped file's SHA-256 and size
 //   manifest/chromium.json  a Chrome for Testing version, and for each platform the download URL, size and SHA-256 we
 //                           measured ourselves (CfT publishes no hashes)
 //
-//   node scripts/pin-managed.mjs             pin the current stable extension and the latest CfT stable
+//   node scripts/pin-managed.mjs             pin the current extension release and the latest CfT stable
 //   node scripts/pin-managed.mjs --refresh   re-pin both, after review
 //
-// Downloads are streamed to a hash, never kept. Nothing is installed or launched.
-import { createHash } from "node:crypto"
+// Downloads are checked by byte length and SHA-256 before writing. Nothing is installed or launched.
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -17,8 +17,9 @@ import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("..", import.meta.url))
 const ARTIFACTS = join(root, "manifest")
 const EXTENSION_DIR = join(root, "managed-extension")
-const SERVICE = process.env.BROWSE_RELEASE_SERVICE ?? "https://anoma.ly/release"
-const CHANNEL = process.env.BROWSE_CHANNEL ?? "stable"
+const EXTENSION_REPO = process.env.BROWSER_EXTENSION_REPO ?? "we-the-rebel-alliance/browser-extension"
+const EXTENSION_BRAND = process.env.BROWSER_EXTENSION_BRAND ?? "normal"
+const EXTENSION_TAG = process.env.BROWSER_EXTENSION_TAG
 const CFT_API = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
 
 /** CfT platform names, and the plugin platform keys they serve. */
@@ -29,15 +30,21 @@ const CFT_PLATFORMS = {
   "linux-arm64": "linux-arm64-gnu",
 }
 
-/** browse's public unpacked-extension key (public/manifest.json); Chrome derives the pinned id from it. */
-const EXTENSION_KEY =
-  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjWdgsBDUPCHO2u5bq3/Us1sLm+kiehLZBL0HIu3stwivGW+bgCDsD8KAEMFJcY04u3iudffTeEGdEe8pQfL7BSNRvyslszmvJrsoP7bVUKXrnRTw3CUsRjnwbqMoMElwegiCFUXPnqQ9ZeA2NGEhmWMyDXqqZxOo0z2q66GTgz9McbXOBK2QXYBPjUWxud814wSrE1lIQ2G58nQVeZenI3/PXZ4f1SACn6SdkiCR44NZwz89I1ISxftongLDED/1dlnivqJBzAtN1s2i+jWplLtOmLJJkh1LQ2jP3gWvYY1zT2RHJIw874SSrrhFt4Hguvo/L0Ge7ixvGp5tDAP2wwIDAQAB"
-
 const sha256 = (data) => createHash("sha256").update(data).digest("hex")
 const fetchBytes = async (url) => {
   const response = await fetch(url, { redirect: "follow", headers: { "user-agent": "browse-plugin-pin/0.0.0" } })
   if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`)
   return Buffer.from(await response.arrayBuffer())
+}
+
+/** Derives Chrome's 32-character extension ID from the base64 DER public key in manifest.json. */
+function extensionIdOf(key) {
+  const digest = createHash("sha256").update(Buffer.from(key, "base64")).digest()
+  let id = ""
+  for (let index = 0; index < 16; index++) {
+    id += String.fromCharCode(97 + (digest[index] >> 4)) + String.fromCharCode(97 + (digest[index] & 15))
+  }
+  return id
 }
 
 /** Downloads a 150 MB zip to a temporary file once, measures it, and removes it. */
@@ -53,67 +60,82 @@ function measured(url) {
   }
 }
 
-async function pinExtension() {
-  const manifestUrl = `${SERVICE.replace(/\/+$/, "")}/browse/extension/${CHANNEL}.json`
-  const manifest = JSON.parse((await fetchBytes(manifestUrl)).toString("utf8"))
-  const asset = manifest.release.targets.chromium
-  if (!asset) throw new Error(`${manifestUrl} has no chromium target`)
-  const origin = SERVICE.replace(/\/+$/, "").replace(/\/release$/, "")
-  const url = asset.url.startsWith("/") ? `${origin}${asset.url}` : asset.url
-  const zip = await fetchBytes(url)
-  if (zip.length !== asset.size) throw new Error(`extension: expected ${asset.size} bytes, got ${zip.length}`)
-  if (sha256(zip) !== asset.sha256) throw new Error("extension: the zip does not match the manifest's SHA-256")
+async function resolveExtensionTag() {
+  if (EXTENSION_TAG) return EXTENSION_TAG.startsWith("v") ? EXTENSION_TAG : `v${EXTENSION_TAG}`
+  const release = JSON.parse((await fetchBytes(`https://api.github.com/repos/${EXTENSION_REPO}/releases/latest`)).toString("utf8"))
+  if (typeof release.tag_name !== "string" || !release.tag_name.startsWith("v")) {
+    throw new Error(`unexpected release tag from ${EXTENSION_REPO}: ${String(release.tag_name)}`)
+  }
+  return release.tag_name
+}
 
+async function pinExtension() {
+  const tag = await resolveExtensionTag()
+  const baseUrl = `https://github.com/${EXTENSION_REPO}/releases/download/${tag}`
+  const release = JSON.parse((await fetchBytes(`${baseUrl}/release.json`)).toString("utf8"))
+  const brand = release.brands?.[EXTENSION_BRAND]
+  if (!brand?.unpackedTarball?.url || !brand?.pin?.url) {
+    throw new Error(`${EXTENSION_REPO}@${tag} release.json has no brand "${EXTENSION_BRAND}" unpacked tarball or pin`)
+  }
+
+  const [tarball, pinBytes] = await Promise.all([fetchBytes(brand.unpackedTarball.url), fetchBytes(brand.pin.url)])
+  if (tarball.length !== brand.unpackedTarball.bytes) {
+    throw new Error(`extension tarball: expected ${brand.unpackedTarball.bytes} bytes, got ${tarball.length}`)
+  }
+  if (sha256(tarball) !== brand.unpackedTarball.sha256) {
+    throw new Error("extension tarball: does not match release.json SHA-256")
+  }
+  if (pinBytes.length !== brand.pin.bytes) {
+    throw new Error(`extension pin: expected ${brand.pin.bytes} bytes, got ${pinBytes.length}`)
+  }
+  if (sha256(pinBytes) !== brand.pin.sha256) {
+    throw new Error("extension pin: does not match release.json SHA-256")
+  }
+
+  const pin = JSON.parse(pinBytes.toString("utf8"))
   rmSync(EXTENSION_DIR, { recursive: true, force: true })
   mkdirSync(EXTENSION_DIR, { recursive: true })
-  const zipPath = join(ARTIFACTS, "extension.zip")
-  writeFileSync(zipPath, zip)
+  const tarballPath = join(ARTIFACTS, `extension-${process.pid}.tar.gz`)
+  writeFileSync(tarballPath, tarball)
   try {
-    execFileSync("unzip", ["-q", "-o", zipPath, "-d", EXTENSION_DIR])
+    execFileSync("tar", ["-xzf", tarballPath, "-C", EXTENSION_DIR])
   } finally {
-    rmSync(zipPath, { force: true })
+    rmSync(tarballPath, { force: true })
   }
-  // The store zip's manifest carries no `key`, so Chrome would derive an id from the folder path and the relay would
-  // refuse its WebSocket origin. browse's public unpacked build carries this key; adding it gives the pinned id
-  // `afeafocngkodbmaipcngoamamfmekgfo`, which the relay accepts.
-  const manifestPath = join(EXTENSION_DIR, "manifest.json")
-  const manifestJson = JSON.parse(readFileSync(manifestPath, "utf8"))
+
+  const manifestJson = JSON.parse(readFileSync(join(EXTENSION_DIR, "manifest.json"), "utf8"))
   if (typeof manifestJson.key !== "string" || manifestJson.key === "") {
-    manifestJson.key = EXTENSION_KEY
-    writeFileSync(manifestPath, `${JSON.stringify(manifestJson, null, 2)}\n`)
+    throw new Error("extension: unpacked manifest.json has no public key")
   }
-  const version = manifestJson.version
-  if (version !== manifest.release.version) throw new Error(`extension: manifest says ${version}, the channel says ${manifest.release.version}`)
-  const files = []
+  const derivedId = extensionIdOf(manifestJson.key)
+  if (derivedId !== brand.unpackedExtensionId || (pin.extensionId && derivedId !== pin.extensionId)) {
+    throw new Error(`extension: derived id ${derivedId} does not match pinned id ${brand.unpackedExtensionId}`)
+  }
+
+  const seen = new Map()
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) walk(path)
       else if (entry.isFile()) {
         const data = readFileSync(path)
-        files.push({ path: relative(EXTENSION_DIR, path).split(sep).join("/"), sha256: sha256(data), bytes: data.length })
+        seen.set(relative(EXTENSION_DIR, path).split(sep).join("/"), { sha256: sha256(data), bytes: data.length })
       }
     }
   }
   walk(EXTENSION_DIR)
-  files.sort((a, b) => (a.path < b.path ? -1 : 1))
-  const totalBytes = files.reduce((sum, file) => sum + file.bytes, 0)
-  const pin = {
-    app: "browse",
-    artifact: "extension",
-    version,
-    channel: CHANNEL,
-    manifest: manifestUrl,
-    upstream: "https://github.com/anomalyco/browse",
-    licence: "MIT",
-    copyright: "Copyright (c) 2025 opencode",
-    zip: { url, sha256: asset.sha256, bytes: asset.size },
-    totalBytes,
-    files,
-    pinnedAt: new Date().toISOString(),
+  if (seen.size !== pin.files.length) {
+    throw new Error(`extension: unpacked ${seen.size} files, pin names ${pin.files.length}`)
   }
-  writeFileSync(join(ARTIFACTS, "extension.json"), `${JSON.stringify(pin, null, 2)}\n`)
-  console.log(`extension ${version}: ${files.length} files, ${totalBytes} bytes, zip sha256 ${asset.sha256}`)
+  for (const file of pin.files) {
+    const actual = seen.get(file.path)
+    if (!actual || actual.bytes !== file.bytes || actual.sha256 !== file.sha256) {
+      throw new Error(`extension: ${file.path} does not match ${brand.pin.name}`)
+    }
+  }
+
+  writeFileSync(join(ARTIFACTS, "extension.json"), `${pinBytes.toString("utf8").trimEnd()}\n`)
+  console.log(`extension ${pin.version} (${EXTENSION_BRAND}, id ${derivedId}): ${pin.files.length} files, ${pin.totalBytes} bytes, tarball sha256 ${brand.unpackedTarball.sha256}`)
   return pin
 }
 

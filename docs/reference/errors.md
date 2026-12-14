@@ -23,7 +23,7 @@ plugin-contract; browse adds its own for the binary, relay, extension and manage
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
@@ -52,10 +52,8 @@ plugin-contract; browse adds its own for the binary, relay, extension and manage
 | `CHROMIUM_UNVERIFIED` | the Chrome for Testing download does not match its pin; reinstall it |
 | `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
 | `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |
-| `DEVICE_UNAVAILABLE` | a call to the person's Chrome did not reach the desktop app, the host ended it without the desktop's answer (offline, timed out, held, cancelled or refused), its answer could not be read, or the host published no engine seal to check it against; check the app is open and lends its Chrome |
-| `DEVICE_TOOL_REFUSED` | a browser tool is outside the safe remote tool allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
+| `DEVICE_TOOL_REFUSED` | a browser tool is outside the 13-tool safe remote allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
 | `CAPTURE_REFUSED` | a capture tool (`screenshot`, `screenshot_diff`, starting a `recording`, or `pdf`) was refused because a hand-off is in flight or ended without an answer, the page was seen to hold password, one-time-code or payment fields, or screen state could not be verified; or a hand-off was refused because a recording is still running |
-| `COMPUTER_UNAVAILABLE` | while `computer` is declared, the host published no engine seal, its computer control bridge did not answer or refused, its reply was unsealed or named no known control holder or hand-off outcome, or a wait ended while a person still holds the screen; check that the host screen proxy is running |
 | `SCREEN_UNAVAILABLE` | the host's `/v1/screens` coordinator did not answer, answered a screen state this plugin cannot read, or refused the request; check that the coordinator is running and `screenUrl` (or `METAL_SCREEN_URL`) points at it |
 | `CONTROL_HELD_BY_PERSON` | a person holds the screen's control lease, so the agent did not take control, or a wait ended while they still held it; wait for them to hand back, or call `handoff` |
 | `SENSITIVE_HANDOFF_ACTIVE` | a sensitive hand-off is open on the screen, so the agent did not take control; wait for the person to finish the sensitive step |

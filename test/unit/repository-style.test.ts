@@ -161,7 +161,9 @@ describe("the repository style", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's expression, not JavaScript's.
     expect(workflow.concurrency).toEqual({ group: "ci-${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": "${{ github.ref != 'refs/heads/master' }}" })
     expect(workflow.jobs?.ci?.if).toBe("always()")
-    expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite", "brand", "docs"]))
+    expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite", "brand", "docs", "repo-check"]))
+    expect(workflow.jobs?.["repo-check"]?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
+    expect(workflow.jobs?.["repo-check"]?.with).toMatchObject({ runner: "boxd-public", kind: "plugin" })
     expect(runs(workflow.jobs?.brand)).toContain("node scripts/brand-guard.mjs")
     expect(workflow.jobs?.docs?.steps?.some((step) => (step.run ?? "").includes("mkdocs build --strict"))).toBe(true)
     expect(workflow.jobs?.docs).toMatchObject({ "runs-on": "boxd-public" })

@@ -1,12 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { createHash } from "node:crypto"
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { PINNED_VERSION } from "../../src/constants.js"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { executableIn, installRoot, installedChromium, managedPlatform, parseChromiumVersion, readPin, resolveChromium } from "../../src/provider/chromium.js"
-import { clearPairingCode, extensionIdOf, prepareExtension, readExtensionPin, UNPACKED_EXTENSION_ID, verifyExtension, writePairingCode } from "../../src/provider/extension.js"
+import {
+  clearPairingCode,
+  extensionIdOf,
+  mergeExtensionOrigins,
+  prepareExtension,
+  readExtensionPin,
+  unpackedExtensionId,
+  unpackedExtensionOrigin,
+  verifyExtension,
+  writePairingCode,
+} from "../../src/provider/extension.js"
 import { extensionDir } from "../../src/provider/paths.js"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
@@ -79,20 +88,26 @@ describe("the Chromium pin", () => {
 describe("the pinned extension", () => {
   const pin = readExtensionPin(join(root, "manifest"))
 
-  test("is the pinned release, and every shipped file matches its digest", () => {
-    // The extension moves with the CLI binary, so the two pins name the same release.
-    expect(pin.version).toBe(PINNED_VERSION)
+  test("is the pinned browser-extension release, and every shipped file matches its digest", () => {
+    expect(pin.version).toBe("0.1.0")
+    expect(pin.upstreamTag).toBe("v0.4.0")
+    expect(pin.extensionId).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
     expect(pin.files.length).toBeGreaterThan(10)
     expect(verifyExtension(join(root, "managed-extension"), pin)).toBeUndefined()
-    // The shipped copy's own manifest names the release the pin does, so the browser loads the extension this plugin
-    // reports. It is read here rather than through a helper, because nothing in the plugin reads it at run time.
     const shipped = JSON.parse(readFileSync(join(root, "managed-extension", "manifest.json"), "utf8")) as { version?: string }
-    expect(shipped.version).toBe(PINNED_VERSION)
+    expect(shipped.version).toBe(pin.version)
   })
 
-  test("carries the key the relay accepts, so its origin matches", () => {
-    const manifest = JSON.parse(readFileSync(join(root, "managed-extension", "manifest.json"), "utf8"))
-    expect(extensionIdOf(manifest.key)).toBe(UNPACKED_EXTENSION_ID)
+  test("derives the unpacked extension id and origin from manifest.json's key", () => {
+    const manifest = JSON.parse(readFileSync(join(root, "managed-extension", "manifest.json"), "utf8")) as { key: string }
+    const derived = extensionIdOf(manifest.key)
+    expect(derived).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
+    expect(unpackedExtensionId(root)).toBe(derived)
+    expect(unpackedExtensionOrigin(root)).toBe(`chrome-extension://${derived}`)
+    expect(mergeExtensionOrigins(["chrome-extension://abcdefghijklmnopabcdefghijklmnop"], unpackedExtensionOrigin(root))).toEqual([
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+      `chrome-extension://${derived}`,
+    ])
   })
 
   test("a changed file is refused", () => {
@@ -108,13 +123,20 @@ describe("the pinned extension", () => {
     try {
       const directory = prepareExtension(root, pin)
       expect(existsSync(join(directory, "manifest.json"))).toBe(true)
-      const background = readFileSync(join(directory, "background.js"), "utf8")
-      expect(background).toContain("23456")
-      expect(background).not.toBe(readFileSync(join(root, "managed-extension", "background.js"), "utf8"))
+      const assets = readdirSync(join(directory, "assets"))
+      const protocolFile = assets.find((name) => name.startsWith("protocol-") && name.endsWith(".js"))!
+      const brandFile = assets.find((name) => name.startsWith("brand-") && name.endsWith(".js"))!
+      const protocolText = readFileSync(join(directory, "assets", protocolFile), "utf8")
+      const brandText = readFileSync(join(directory, "assets", brandFile), "utf8")
+      expect(protocolText).toContain("23456")
+      expect(brandText).toContain("defaultPort:23456")
+      expect(brandText).not.toBe(readFileSync(join(root, "managed-extension", "assets", brandFile), "utf8"))
       writePairingCode(directory, "ABCD-EFGH")
       const file = join(directory, "relay-pairing.json")
       expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ code: "ABCD-EFGH" })
       expect(readFileSync(file, "utf8")).not.toContain("\n\n")
+      writePairingCode(directory, "ABCD-EFGH", 23456)
+      expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ code: "ABCD-EFGH", port: 23456 })
       clearPairingCode(directory)
       expect(existsSync(file)).toBe(false)
       expect(directory).toBe(extensionDir())

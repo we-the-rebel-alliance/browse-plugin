@@ -1,9 +1,6 @@
-# Kept so a local actionlint run accepts the workflows: the org's four runner labels are not GitHub's. The reusable
-# actionlint workflow writes its own list, so CI does not read this file.
 self-hosted-runner:
   labels:
+    - boxd
     - boxd-public
     - boxd-windows
     - boxd-deploy
-    - macos-26
-    - macos-26-intel

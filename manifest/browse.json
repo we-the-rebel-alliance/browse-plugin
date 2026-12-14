@@ -2,7 +2,7 @@
   "app": "browse",
   "version": "0.4.0",
   "channel": "stable",
-  "manifest": "https://anoma.ly/release/browse/cli/stable.json",
+  "manifest": "https://github.com/we-the-rebel-alliance/browse-binaries/releases/download/v0.4.0/SHA256SUMS",
   "upstream": "https://github.com/anomalyco/browse",
   "licence": "MIT",
   "copyright": "Copyright (c) 2025 opencode",
@@ -10,8 +10,8 @@
   "targets": {
     "darwin-arm64": {
       "target": "macos-arm64",
-      "asset": "opencode-browse-darwin-arm64-0.4.0.tgz",
-      "url": "https://anoma.ly/release/browse/files/71cc9be37583f0a628759bdc119f7534e10e010671b47449dfbe4ac00b14cd20/opencode-browse-darwin-arm64-0.4.0.tgz",
+      "asset": "browse-darwin-arm64-0.4.0.tgz",
+      "url": "https://github.com/we-the-rebel-alliance/browse-binaries/releases/download/v0.4.0/browse-darwin-arm64-0.4.0.tgz",
       "tgzSha256": "71cc9be37583f0a628759bdc119f7534e10e010671b47449dfbe4ac00b14cd20",
       "tgzBytes": 3502544,
       "sha256": "4cde5769010248ae6be380f10c98782f671f97291cad217a4405d932ab495c7e",
@@ -19,8 +19,8 @@
     },
     "darwin-x64": {
       "target": "macos-x64",
-      "asset": "opencode-browse-darwin-x64-0.4.0.tgz",
-      "url": "https://anoma.ly/release/browse/files/ebb86f81b1064b0082ffa65a4606ddcf86b6e9e2e52a883ba2bb2dd235b98732/opencode-browse-darwin-x64-0.4.0.tgz",
+      "asset": "browse-darwin-x64-0.4.0.tgz",
+      "url": "https://github.com/we-the-rebel-alliance/browse-binaries/releases/download/v0.4.0/browse-darwin-x64-0.4.0.tgz",
       "tgzSha256": "ebb86f81b1064b0082ffa65a4606ddcf86b6e9e2e52a883ba2bb2dd235b98732",
       "tgzBytes": 3760222,
       "sha256": "f6cec19aa722e28a64f0cb60f06d8b50d3e79830955b37d299554aa82cd286ce",
@@ -28,8 +28,8 @@
     },
     "linux-x64-gnu": {
       "target": "linux-x64",
-      "asset": "opencode-browse-linux-x64-0.4.0.tgz",
-      "url": "https://anoma.ly/release/browse/files/7f9b4266a85428114c9a405f7c53eab159f2c5930c816fbfdbbf5a8f9d521986/opencode-browse-linux-x64-0.4.0.tgz",
+      "asset": "browse-linux-x64-gnu-0.4.0.tgz",
+      "url": "https://github.com/we-the-rebel-alliance/browse-binaries/releases/download/v0.4.0/browse-linux-x64-gnu-0.4.0.tgz",
       "tgzSha256": "7f9b4266a85428114c9a405f7c53eab159f2c5930c816fbfdbbf5a8f9d521986",
       "tgzBytes": 4110054,
       "sha256": "999917561bed6c7e30a59d8a0eccd0c3e1f91812afe7f840909bc877ffd01a7b",
@@ -37,8 +37,8 @@
     },
     "linux-arm64-gnu": {
       "target": "linux-arm64",
-      "asset": "opencode-browse-linux-arm64-0.4.0.tgz",
-      "url": "https://anoma.ly/release/browse/files/095652f9325b69011441b0d61b330462ba75ef48ca343742234636fddc386192/opencode-browse-linux-arm64-0.4.0.tgz",
+      "asset": "browse-linux-arm64-gnu-0.4.0.tgz",
+      "url": "https://github.com/we-the-rebel-alliance/browse-binaries/releases/download/v0.4.0/browse-linux-arm64-gnu-0.4.0.tgz",
       "tgzSha256": "095652f9325b69011441b0d61b330462ba75ef48ca343742234636fddc386192",
       "tgzBytes": 3910729,
       "sha256": "98e253d54e7c3dc12ecb9eb3c3549dcac3f4912bf540ef85088794dbb480b4a6",

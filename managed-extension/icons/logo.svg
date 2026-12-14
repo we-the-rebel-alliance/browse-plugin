@@ -1,7 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512"><svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="512" height="512" fill="#131010"></rect>
-<path d="M320 224V352H192V224H320Z" fill="#5A5858"></path>
-<path fill-rule="evenodd" clip-rule="evenodd" d="M384 416H128V96H384V416ZM320 160H192V352H320V160Z" fill="white"></path>
-</svg><style>@media (prefers-color-scheme: light) { :root { filter: none; } }
-@media (prefers-color-scheme: dark) { :root { filter: none; } }
-</style></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="normal-orb" cx="36%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#f5ebff"/>
+      <stop offset="28%" stop-color="#c08cff"/>
+      <stop offset="62%" stop-color="#7b61ff"/>
+      <stop offset="88%" stop-color="#4a2aa8"/>
+      <stop offset="100%" stop-color="#240e58"/>
+    </radialGradient>
+    <radialGradient id="normal-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="65%" stop-color="#8b5cf6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#06060a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#06060a"/>
+  <circle cx="64" cy="64" r="52" fill="url(#normal-halo)"/>
+  <circle cx="64" cy="64" r="40" fill="url(#normal-orb)"/>
+  <ellipse cx="50" cy="48" rx="9" ry="6" transform="rotate(-24 50 48)" fill="#ffffff" fill-opacity="0.45"/>
+</svg>

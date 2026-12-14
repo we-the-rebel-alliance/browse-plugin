@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "OpenCode Browse",
-  "description": "Lets your coding agent use your real browser: open and drive tabs, take screenshots, and hand logins back to you.",
-  "version": "0.4.0",
+  "name": "Normal Browser",
+  "description": "Lets your AI agent use your real browser: open and drive tabs, take screenshots, and hand logins back to you.",
+  "version": "0.1.0",
   "minimum_chrome_version": "125",
   "icons": {
     "16": "icons/icon-16.png",
@@ -11,7 +11,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "OpenCode Browse · Click to let agents use this tab",
+    "default_title": "Normal Browser · Click to let agents use this tab",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -39,5 +39,6 @@
   "host_permissions": [
     "<all_urls>"
   ],
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjWdgsBDUPCHO2u5bq3/Us1sLm+kiehLZBL0HIu3stwivGW+bgCDsD8KAEMFJcY04u3iudffTeEGdEe8pQfL7BSNRvyslszmvJrsoP7bVUKXrnRTw3CUsRjnwbqMoMElwegiCFUXPnqQ9ZeA2NGEhmWMyDXqqZxOo0z2q66GTgz9McbXOBK2QXYBPjUWxud814wSrE1lIQ2G58nQVeZenI3/PXZ4f1SACn6SdkiCR44NZwz89I1ISxftongLDED/1dlnivqJBzAtN1s2i+jWplLtOmLJJkh1LQ2jP3gWvYY1zT2RHJIw874SSrrhFt4Hguvo/L0Ge7ixvGp5tDAP2wwIDAQAB"
+  "short_name": "Normal",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8SBpKPNr/p1DwG0sN8jt+HjXQg6QKlYy98cQpYVxBeQKn1/5A8EBK31cBAzgK62rAyqtGilNOvBektWd4DUKH2c/8/kCWA+j5K79XsfGKmhDsEqrWL+fVQvpjg79ZFkZwTKT8DiB0pSpoBYWVtJJPHA7wPIPklwlGbhUTkEOXQOakCZ6p8f4faZJOnEGZjVvtWr2LSyYeOhavT5Jlx+uvtb5Xik2I8S8vXo86SbsoXXpXHNMk/O/J/3ytQs+4mJccQi0sYSS7ltPfFLdQn95rbECbHbAElQdd91vdXykOJKowpBFn5KFxa9c7EfruIh3LP8eldAgkdbrArSDTwmpXQIDAQAB"
 }

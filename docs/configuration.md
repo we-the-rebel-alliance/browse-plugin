@@ -9,7 +9,7 @@ that work.
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much browse's tools may do without asking: everything, ask before changes, or reads only. |
 | `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the supported range. |
 | `path` | string | none | A browse binary to run instead of the pinned release. It is reported unverified and untested. |
-| `browser` | `real` \| `managed` \| `device` | `"real"` | "real" drives the browser the person is signed in to; "managed" runs a separate Chromium with its own profile; "device" routes safe remote calls to a lent Chrome over the host's device bridge. |
+| `browser` | `real` \| `managed` \| `device` | `"real"` | "real" drives the browser the person is signed in to; "managed" runs a separate Chromium with its own profile; "device" uses a remote desktop browser lent over OpenCode's /api/experimental/client-mcp. |
 | `chromiumPath` | string | none | A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. |
 | `headless` | boolean | `false` | Run the managed browser headless. Headed by default, so the person can watch. |
 | `verifyBinary` | boolean | `true` | Check the pinned binary's SHA-256 before running it. |
@@ -57,12 +57,12 @@ Managed mode, headed, with a Chromium you built yourself:
 - **`path`** runs a browse binary you name instead of the pinned release. It is reported unverified and untested; only
   the pinned release is checked against a digest.
 - **`browser`** chooses `"real"` (the person's browser, through the extension), `"managed"` (a separate Chromium the
-  plugin starts and stops), or `"device"` (a lent Chrome reached through the host's device bridge, limited to the safe
-  remote tool allowlist).
+  plugin starts and stops), or `"device"` (a lent Chrome over OpenCode's `/api/experimental/client-mcp`, limited to the
+  13-tool safe remote allowlist).
 - **`chromiumPath`** uses your own Chromium build for managed mode; the pinned Chrome for Testing is used otherwise.
 - **`headless`** hides the managed browser's window. Headed is the default so the person can watch.
 - **`verifyBinary`** checks the pinned binary's SHA-256 at startup and at every use. Leave it on.
-- **`allowUntestedHost`** starts on an OpenCode release outside `>=2.4.1 <2.5.0`. Status says the host is untested.
+- **`allowUntestedHost`** starts on an OpenCode release outside `>=2.4.5 <2.6.0`. Status says the host is untested.
   Leave it off.
 - **`storeId`, `extensionOrigins`** let an operator run the extension under their own browser store, instead of the
   vendor's listing. `storeId` is the store's id for the extension; each origin is `chrome-extension://` and the 32
