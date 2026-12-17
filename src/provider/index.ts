@@ -31,16 +31,21 @@ function cachedLive(bin: string | undefined, timeoutMs: number) {
 }
 
 /**
- * Who holds the coordinator's screen, for a report's row. A coordinator that cannot answer leaves the holder null: the
- * report says where the screen is without claiming who has it, and never fails because a host is between restarts.
+ * Resolves the coordinator's screen id and reads who holds it, for a report's row. A coordinator that cannot answer
+ * leaves the holder null: the report says where the screen is without claiming who has it, and never fails because a
+ * host is between restarts.
  */
-async function screenHolder(client: ScreenClient): Promise<string | null> {
+async function screenFact(client: ScreenClient): Promise<{ readonly url: string; readonly screenId: string; readonly holder: string | null }> {
+  const signal = AbortSignal.timeout(2_000)
+  let holder: string | null = null
   try {
-    const summary = await client.read(undefined, AbortSignal.timeout(2_000))
-    return summary.holder
+    await client.resolveScreenId(signal)
+    const summary = await client.read(undefined, signal)
+    holder = summary.holder
   } catch {
-    return null
+    holder = null
   }
+  return { url: client.url, screenId: client.screenId, holder }
 }
 
 /** What setup builds once: the provider calls, the live reads and the problems status reports. */
@@ -115,7 +120,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
           "Disconnect or update the remote client-mcp server so it exposes only the 13-tool safe remote allowlist.",
         ),
       )
-      const screensFact = screens === undefined ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } }
+      const screensFact = screens === undefined ? {} : { screens: await screenFact(screens) }
       return buildReport(manifest, {
         host,
         level,
@@ -209,7 +214,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     const all = [...problems.values(), ...extraProblems]
     const localMode: "real" | "managed" = options?.browser === "managed" ? "managed" : "real"
     const optionsFact = options?.defaultTarget === undefined ? {} : { options: { defaultTarget: options.defaultTarget } }
-    const screensFact = screens === undefined ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } }
+    const screensFact = screens === undefined ? {} : { screens: await screenFact(screens) }
     if (binary === undefined) {
       return buildReport(manifest, {
         host,

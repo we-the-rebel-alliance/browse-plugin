@@ -3,6 +3,20 @@
 Real mode is the default. Browse drives the browser the person already uses, through the browse extension: their tabs,
 their logins and their extensions. The person can watch or take over at any time.
 
+## Choosing the right layer
+
+On a workspace that exposes an in-app preview pane, a live browser plugin, and OS desktop control, pick the narrowest
+layer for the task:
+
+1. **Host app in-app pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`):** shows, focuses, or resizes Artifacts
+   and live preview tabs side by side inside the host app's workspace. It is not for external web DOM automation.
+2. **Live browser automation (`browse` / `browse_*` tools):** structured DOM and Playwright-style automation in live
+   Chromium, either in `managed` mode (an isolated, signed-out Chromium on the host), `real` mode (the person's browser
+   through the paired extension), or `device` mode (the person's real Chrome lent by the desktop app over OpenCode
+   `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist).
+3. **OS desktop automation (`computer` / `computer_*` tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
+   keyboard/mouse automation when the task sits outside the browser DOM (native apps, OS dialogues, canvas workflows).
+
 ## Pair once
 
 The extension pairs with the pinned binary over the local relay. Run `browse pair` in a terminal, then enter the code on

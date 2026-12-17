@@ -41,6 +41,25 @@ describe("the skills", () => {
     for (const gone of ["browse_execute", "browse_session_", "browse_secrets_", "browse_flight_recorder", "browse_tabs_cleanup"]) expect({ gone, named: skill.includes(gone) }).toEqual({ gone, named: false })
   })
 
+  test("the main skill teaches the 3-layer tool-routing split and screen coordination", () => {
+    const skill = read("skills/browse/SKILL.md")
+    expect(skill).toContain("## Choosing the right layer")
+    for (const token of [
+      "app_pane_get",
+      "app_pane_set",
+      "app_browser_tabs",
+      "client-mcp",
+      "13-tool safe remote allowlist",
+      "computer_*",
+      "METAL_BROWSER_SCREEN_ID",
+      "GET /v1/screens",
+      'kind: "cdp"',
+      "METAL_SCREEN_ID",
+    ]) {
+      expect({ token, present: skill.includes(token) }).toEqual({ token, present: true })
+    }
+  })
+
   test("the capture skill names the capture tools it teaches", () => {
     const skill = read("skills/browse-capture/SKILL.md")
     for (const tool of ["browse_recording", "browse_network", "browse_console", "browse_screenshot", "browse_screenshot_diff"]) expect({ tool, named: skill.includes(tool) }).toEqual({ tool, named: true })

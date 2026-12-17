@@ -153,7 +153,7 @@
         "screenId": {
           "type": "string",
           "minLength": 1,
-          "description": "The host coordinator's screen id for this computer's desktop screen. Omitted, \"default\"."
+          "description": "The host coordinator's screen id for this browser screen (METAL_BROWSER_SCREEN_ID when omitted; otherwise auto-discovers a cdp screen via GET /v1/screens, falling back to METAL_SCREEN_ID or \"default\")."
         }
       }
     },
@@ -324,7 +324,7 @@
     "@opencode/sdk": "2.5.1",
     "@types/bun": "1.4.4",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.0",
     "esbuild": "0.28.2",
     "solid-js": "1.9.17",
     "typescript": "5.9.3",

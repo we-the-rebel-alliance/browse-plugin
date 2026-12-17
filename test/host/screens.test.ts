@@ -140,6 +140,69 @@ describe("a host with a /v1/screens coordinator", () => {
       await screens.close()
     }
   })
+
+  test("discovers cdp over default (x11), reports cdp, avoids agent lease contention, and respects cross-screen sensitive handoffs", async () => {
+    const x11: Screen = { holder: "agent", handoff: null, handoffPath: [] }
+    const cdp: Screen = { holder: "none", handoff: null, handoffPath: [] }
+    const requests: string[] = []
+    const summaryOf = (id: string, kind: "x11" | "cdp", s: Screen) => ({
+      id,
+      kind,
+      size: { width: 1280, height: 800 },
+      available: true,
+      control: { holder: s.holder },
+      handoff: s.handoff === null ? null : { ...s.handoff, at: "2026-12-17T12:00:00Z" },
+    })
+    const send = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url)
+        requests.push(`${request.method} ${url.pathname}${url.search}`)
+        if (request.method === "GET" && url.pathname === "/v1/screens") {
+          return send({ screens: [summaryOf("default", "x11", x11), summaryOf("cdp", "cdp", cdp)] })
+        }
+        const match = /^\/v1\/screens\/(default|cdp)(?:\/(lease|wait))?$/.exec(url.pathname)
+        if (match !== null) {
+          const id = match[1] as "default" | "cdp"
+          const s = id === "default" ? x11 : cdp
+          const kind = id === "default" ? "x11" : "cdp"
+          if (request.method === "GET" && match[2] === undefined) return send(summaryOf(id, kind, s))
+          if (request.method === "GET" && match[2] === "wait") return send(summaryOf(id, kind, s))
+          if (request.method === "POST" && match[2] === "lease") {
+            const body = (await request.json()) as { action: string; holder: string }
+            if (body.action === "claim" && body.holder === "agent") s.holder = "agent"
+            if (body.action === "release" && s.holder === "agent") s.holder = "none"
+            return send({ action: body.action, holder: s.holder })
+          }
+        }
+        return new Response("not found", { status: 404 })
+      },
+    })
+    const url = `http://127.0.0.1:${server.port}`
+    const host = await startHost({ options: { verifyBinary: false, screenUrl: url } })
+    try {
+      const report = await host.call("report", {})
+      expect(report.ok).toBe(true)
+      if (report.ok) expect(report.output).toMatchObject({ screens: { url, screenId: "cdp", holder: "none" } })
+
+      const sid = await session(host)
+      const clicked = await attempt(host, sid, "build", "click", "once", { tab: 1, ref: "e1" })
+      expect(clicked.ok).toBe(true)
+      expect(requests).toContain("POST /v1/screens/cdp/lease")
+      expect(requests).not.toContain("POST /v1/screens/default/lease")
+      expect(x11.holder).toBe("agent")
+
+      // Cross-screen sensitive handoff on "default" (x11) fails screenshot closed on "cdp".
+      x11.handoff = { id: "hf_cross", reason: "Enter 2FA", sensitive: true, status: "requested" }
+      const refused = await attempt(host, sid, "build", "screenshot", "once", { tab: 1 })
+      expect(refused.ok).toBe(false)
+      if (!refused.ok) expect(refused.error).toContain("CAPTURE_REFUSED")
+    } finally {
+      await host.close()
+      server.stop(true)
+    }
+  })
 })
 
 describe("a standalone host", () => {

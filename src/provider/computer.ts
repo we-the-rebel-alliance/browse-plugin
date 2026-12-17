@@ -14,7 +14,7 @@
 // label patterns in `sensitive.ts` are what matches in practice. The hand-off rules do not depend on the page.
 import { browseError } from "../constants.js"
 import { assertDeviceToolCall } from "./device.js"
-import { openHandoffOf, type ScreenClient, type ScreenHolder, type ScreenHandoffOutcome, type ScreenState } from "./screens.js"
+import { openHandoffOf, type ScreenClient, type ScreenHolder, type ScreenHandoffOutcome, type ScreenState, type ScreenSummary } from "./screens.js"
 import {
   assertCaptureAllowed,
   assertHandoffAllowed,
@@ -98,6 +98,7 @@ export async function readScreenState(
   const signal = options.signal ?? new AbortController().signal
   const summary = await context.screens.read(options.screen, signal)
   return {
+    id: summary.id,
     holder: summary.holder,
     ...(summary.size === undefined ? {} : { size: summary.size }),
     handoff: openHandoffOf(summary),
@@ -221,35 +222,91 @@ export async function guardToolCall<TResult>(options: GuardToolOptions<TResult>)
     }
   }
 
+  let resolvedScreen = screen
   if (hasScreens) {
-    const read = () => readScreenState(context, { ...(screen === undefined ? {} : { screen }), signal: call.signal })
-    let state: ScreenState | undefined
+    interface ObservedScreen {
+      readonly id: string
+      readonly holder: ScreenHolder
+      readonly handoff: { readonly id?: string; readonly reason?: string; readonly sensitive: boolean } | null
+    }
+
+    const inspect = async (): Promise<{
+      readonly targetId: string
+      readonly target: ScreenState
+      readonly all: readonly ObservedScreen[]
+    }> => {
+      const listed: readonly ScreenSummary[] | undefined = await context.screens.list(call.signal)
+      const targetId = screen ?? context.screens.resolveFrom(listed)
+      const target = await readScreenState(context, { screen: targetId, signal: call.signal })
+      if (target === undefined) {
+        throw browseError("SCREEN_UNAVAILABLE", "The screen coordinator did not return a screen state.", "Check that the host's screen coordinator is running and retry.")
+      }
+      const actualId = target.id ?? targetId
+      const peers: readonly ObservedScreen[] = (listed ?? [])
+        .filter((entry) => entry.id !== actualId)
+        .map((entry) => ({ id: entry.id, holder: entry.holder, handoff: openHandoffOf(entry) }))
+      return {
+        targetId: actualId,
+        target,
+        all: [{ id: actualId, holder: target.holder, handoff: target.handoff }, ...peers],
+      }
+    }
+
+    const assertSnapshotCapture = (snapshot: { readonly target: ScreenState; readonly all: readonly ObservedScreen[] }) => {
+      const sensitiveBlocker = snapshot.all.find((entry) => entry.handoff?.sensitive === true)
+      const personBlocker = snapshot.all.find((entry) => entry.holder === "person")
+      const effectiveHandoff = sensitiveBlocker !== undefined ? sensitiveBlocker.handoff : snapshot.target.handoff
+      assertCaptureAllowed({
+        ...check,
+        state: captureState({
+          holder: snapshot.target.holder,
+          handoff: effectiveHandoff,
+          sensitiveFields: snapshot.target.sensitiveFields,
+        }),
+        holder: personBlocker?.holder ?? snapshot.target.holder,
+      })
+    }
+
+    let snapshot: Awaited<ReturnType<typeof inspect>>
     try {
-      state = await read()
+      snapshot = await inspect()
     } catch (error) {
       if (isCapture) assertCaptureAllowed({ ...check, stateUnavailable: true })
       throw error
     }
+    resolvedScreen = snapshot.targetId
 
-    if (isCapture) assertCaptureAllowed({ ...check, state: state === undefined ? undefined : captureState(state), ...(state?.holder === undefined ? {} : { holder: state.holder }) })
+    if (isCapture) assertSnapshotCapture(snapshot)
 
-    // A person holding the screen, or a hand-off that is open, parks the tool until the coordinator says the person
-    // handed back: the person always pre-empts an agent.
-    if (state !== undefined && (state.holder === "person" || state.handoff?.sensitive === true)) {
+    // A person holding any screen on the host, or an active sensitive hand-off on any screen, parks the tool until
+    // the coordinator says the person handed back: the person always pre-empts an agent. A peer screen held by an
+    // agent (for example, `computer-plugin` holding `default` while browse holds `cdp`) does not block and causes
+    // zero lease contention.
+    const waited = new Set<string>()
+    let blocker = snapshot.all.find((entry) => entry.holder === "person") ?? snapshot.all.find((entry) => entry.handoff?.sensitive === true)
+    while (blocker !== undefined && !waited.has(blocker.id)) {
+      waited.add(blocker.id)
       await waitForScreenControl(context, {
-        ...(screen === undefined ? {} : { screen }),
+        screen: blocker.id,
         signal: call.signal,
       })
-      if (isCapture) {
-        // Re-verify screen state after regaining control: fail closed if state cannot be read or is still sensitive.
-        let postState: ScreenState | undefined
-        try {
-          postState = await read()
-        } catch {
-          assertCaptureAllowed({ ...check, stateUnavailable: true })
-        }
-        assertCaptureAllowed({ ...check, state: postState === undefined ? undefined : captureState(postState), ...(postState?.holder === undefined ? {} : { holder: postState.holder }) })
+      try {
+        snapshot = await inspect()
+      } catch (error) {
+        if (isCapture) assertCaptureAllowed({ ...check, stateUnavailable: true })
+        throw error
       }
+      if (isCapture) assertSnapshotCapture(snapshot)
+      blocker = snapshot.all.find((entry) => entry.holder === "person") ?? snapshot.all.find((entry) => entry.handoff?.sensitive === true)
+    }
+
+    const finalPerson = snapshot.all.find((entry) => entry.holder === "person")
+    if (finalPerson !== undefined) {
+      throw browseError("CONTROL_HELD_BY_PERSON", "A person still holds control of the screen.", "Wait for the person to hand control back, then retry.")
+    }
+    const finalSensitive = snapshot.all.find((entry) => entry.handoff?.sensitive === true)
+    if (finalSensitive !== undefined) {
+      throw browseError("SENSITIVE_HANDOFF_ACTIVE", "A sensitive hand-off is active on the screen, so the agent did not take control.", "Wait for the person to finish the sensitive step and hand back, then retry.")
     }
   }
 
@@ -257,7 +314,7 @@ export async function guardToolCall<TResult>(options: GuardToolOptions<TResult>)
   // claim always pre-empts it. A capture takes no lease: its own rules above decide, and a lease it lost between the
   // state read and the capture would refuse with the wrong code. The lease is released at once, so a person can take
   // over between calls.
-  const lease = hasScreens && !isCapture ? await claimLease(context, call, screen) : undefined
+  const lease = hasScreens && !isCapture ? await claimLease(context, call, resolvedScreen) : undefined
   let result: TResult
   try {
     result = await run()

@@ -20,7 +20,7 @@ that work.
 | `humanInput` | boolean | `false` | Let the relay move the pointer and type like a person. Off by default: an agent that pretends to be one is a stealth default this plugin refuses. |
 | `defaultTarget` | `host` \| `real` \| `managed` \| `device` | none | The browser target a new tab binds to. Omitted, the target the mode implies. |
 | `screenUrl` | string | none | A host screen coordinator's /v1/screens base URL, such as http://127.0.0.1:8787; METAL_SCREEN_URL when omitted. Without one, nothing is coordinated and the plugin stands alone. |
-| `screenId` | string | none | The host coordinator's screen id for this computer's desktop screen. Omitted, "default". |
+| `screenId` | string | none | The host coordinator's screen id for this browser screen (METAL_BROWSER_SCREEN_ID when omitted; otherwise auto-discovers a cdp screen via GET /v1/screens, falling back to METAL_SCREEN_ID or "default"). |
 <!-- /generated:configuration -->
 
 ## Examples
@@ -78,10 +78,14 @@ Managed mode, headed, with a Chromium you built yourself:
 - **`defaultTarget`** is the target a new tab binds to when the install can drive more than one: `host` (a hosted screen
   coordinator's screen), `real`, `managed` or `device`. `status` and `report` list the targets available and the one a
   new tab binds.
-- **`screenUrl`, `screenId`** point at a host screen coordinator's `/v1/screens` route (or `METAL_SCREEN_URL` and
-  `METAL_SCREEN_ID`), so an agent's browser work waits while a person holds the screen and hands a sensitive step to the
-  person through the coordinator. With a token, `METAL_SCREEN_TOKEN` carries it and is never logged. Without either, the
-  plugin stands alone: no request is made and the tools are the server's own.
+- **`screenUrl`, `screenId`** point at a host screen coordinator's `/v1/screens` route (`screenUrl` or
+  `METAL_SCREEN_URL`). Screen id resolution follows `options.screenId` > `METAL_BROWSER_SCREEN_ID` > automatic
+  `kind: "cdp"` discovery from `GET /v1/screens` (preferring `id: "cdp"`, then `id: "browser"`, then the first
+  available `kind: "cdp"` screen, cached for 15 seconds) > `METAL_SCREEN_ID` > `"default"`. When a coordinator is
+  active, a peer X11 screen held by `holder: "agent"` causes zero lease contention with the browser's `cdp` screen,
+  while `holder: "person"` or an active sensitive hand-off on any screen refuses captures (`CAPTURE_REFUSED`) and blocks
+  writes until control returns. With a token, `METAL_SCREEN_TOKEN` carries it and is never logged. Without a
+  coordinator URL, the plugin stands alone: no request is made and the tools are the server's own.
 
 An unknown option, a wrong type or an unreadable value is refused with `OPTIONS_INVALID`, and the diagnostic report
 says which option it was; the plugin stays loaded so you can read the report and fix it. The one exception is `access`: an invalid level

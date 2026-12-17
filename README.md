@@ -56,6 +56,21 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension and
   the one next step.
 
+### Choosing the right layer
+
+- **Host app in-app pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`):** shows, focuses, or resizes Artifacts
+  and live preview tabs side by side inside the host app's workspace. Not for external web DOM automation.
+- **Live browser automation (`browse` / `browse_*` tools):** structured DOM and Playwright-style automation in live
+  Chromium: `managed` (isolated signed-out Chromium on the host), `real` (the person's browser through the paired
+  extension), or `device` (the person's real Chrome lent by the desktop app over OpenCode `client-mcp` under server name
+  `"browse"`, enforcing the 13-tool safe remote allowlist).
+- **OS desktop automation (`computer` / `computer_*` tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
+  keyboard/mouse automation outside the browser DOM (native apps, OS dialogues, canvas workflows).
+- **Screen coordination (`/v1/screens`):** resolves `options.screenId` > `METAL_BROWSER_SCREEN_ID` > automatic
+  `kind: "cdp"` screen discovery via `GET /v1/screens` > `METAL_SCREEN_ID` > `"default"`, avoiding lease contention
+  with peer X11 agent leases while still failing captures closed and blocking writes on any cross-screen `person`
+  takeover or `sensitive` hand-off.
+
 ## Contract
 
 - **For:** giving an OpenCode agent the person's own Chromium browser through the browse extension, with their tabs,
@@ -64,9 +79,9 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.6.0), `conformance.json` (plugin-contract v0.6.0), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.8.0), `conformance.json` (plugin-contract v0.8.0), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.6.0 at commit `b3af392c`; the browse MCP server 0.4.0 (mirrored by
+- **Consumes:** plugin-contract v0.8.0 at commit `97fdf34a`; the browse MCP server 0.4.0 (mirrored by
   `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.1 (from
   `we-the-rebel-alliance/browser-extension` v0.1.1) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
   size and SHA-256; and OpenCode's public plugin API 2.5.1 (`>=2.4.5 <2.6.0`).

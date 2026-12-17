@@ -181,15 +181,30 @@ describe("standalone graceful no-op", () => {
   })
 
   test("screenConfigOf reads the option, then METAL_SCREEN_URL, and refuses a non-http URL", () => {
-    expect(screenConfigOf({ screenUrl: "http://127.0.0.1:8787/" }, {})).toEqual({ url: "http://127.0.0.1:8787" })
-    expect(screenConfigOf({}, { METAL_SCREEN_URL: "https://metal.example/" })).toEqual({ url: "https://metal.example" })
-    expect(screenConfigOf({ screenUrl: "http://a.example" }, { METAL_SCREEN_URL: "https://b.example" })).toEqual({ url: "http://a.example" })
-    expect(screenConfigOf({ screenId: "desk-1" }, { METAL_SCREEN_URL: "http://a.example" })).toEqual({ url: "http://a.example", screenId: "desk-1" })
+    expect(screenConfigOf({ screenUrl: "http://127.0.0.1:8787/" }, {})).toEqual({ url: "http://127.0.0.1:8787", screenId: "default", explicitScreenId: false })
+    expect(screenConfigOf({}, { METAL_SCREEN_URL: "https://metal.example/" })).toEqual({ url: "https://metal.example", screenId: "default", explicitScreenId: false })
+    expect(screenConfigOf({ screenUrl: "http://a.example" }, { METAL_SCREEN_URL: "https://b.example" })).toEqual({ url: "http://a.example", screenId: "default", explicitScreenId: false })
+    expect(screenConfigOf({ screenId: "desk-1" }, { METAL_SCREEN_URL: "http://a.example" })).toEqual({ url: "http://a.example", screenId: "desk-1", explicitScreenId: true })
+    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://a.example", METAL_BROWSER_SCREEN_ID: "cdp-2", METAL_SCREEN_ID: "x11-1" })).toEqual({
+      url: "http://a.example",
+      screenId: "cdp-2",
+      explicitScreenId: true,
+    })
+    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://a.example", METAL_SCREEN_ID: "x11-1" })).toEqual({
+      url: "http://a.example",
+      screenId: "x11-1",
+      explicitScreenId: false,
+    })
     expect(screenConfigOf({}, { METAL_SCREEN_URL: "file:///etc/passwd" })).toBeUndefined()
     expect(screenConfigOf({}, { METAL_SCREEN_URL: "not a url" })).toBeUndefined()
     expect(screenConfigOf({}, {})).toBeUndefined()
     // The token travels in the config and never in a URL.
-    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://a.example", METAL_SCREEN_TOKEN: "t" })).toEqual({ url: "http://a.example", token: "t" })
+    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://a.example", METAL_SCREEN_TOKEN: "t" })).toEqual({
+      url: "http://a.example",
+      screenId: "default",
+      explicitScreenId: false,
+      token: "t",
+    })
   })
 })
 
@@ -605,5 +620,311 @@ describe("sensitive field and reason detection", () => {
     expect(() => assertCaptureAllowed({ toolName: "snapshot", state: { handoff: { sensitive: true }, sensitiveFields: [] } })).not.toThrow()
     expect(() => assertCaptureAllowed({ toolName: "screenshot", state: { handoff: { sensitive: true }, sensitiveFields: [] } })).toThrow(/^CAPTURE_REFUSED: /)
     expect(() => assertCaptureAllowed({ toolName: "screenshot", stateUnavailable: true })).toThrow(/^CAPTURE_REFUSED: /)
+  })
+})
+
+describe("multi-screen cdp discovery and cross-screen safety locks", () => {
+  interface MultiScreenState {
+    id: string
+    kind: "x11" | "cdp"
+    holder: "none" | "agent" | "person"
+    handoff: { id: string; reason: string; sensitive: boolean; status: string } | null
+  }
+
+  async function startMultiCoordinator(initial: MultiScreenState[]) {
+    const requests: LoggedRequest[] = []
+    const screens = new Map<string, MultiScreenState>(initial.map((entry) => [entry.id, { ...entry }]))
+    let waitHook: ((id: string, screens: Map<string, MultiScreenState>) => void) | undefined
+    let listOverride: (() => { status: number; body: string }) | undefined
+
+    const toSummary = (s: MultiScreenState) => ({
+      id: s.id,
+      kind: s.kind,
+      display: s.kind === "x11" ? ":100" : undefined,
+      size: { width: 1280, height: 800 },
+      available: true,
+      control: { holder: s.holder },
+      handoff: s.handoff === null ? null : { ...s.handoff, at: "2026-12-17T12:00:00Z" },
+    })
+
+    const httpServer = createServer((request: IncomingMessage, response: ServerResponse) => {
+      const url = new URL(request.url ?? "/", "http://127.0.0.1")
+      const chunks: Buffer[] = []
+      request.on("data", (chunk: Buffer) => chunks.push(chunk))
+      request.on("end", () => {
+        const body = chunks.length === 0 ? undefined : safeJson(Buffer.concat(chunks).toString("utf8"))
+        requests.push({ method: request.method ?? "", path: url.pathname, query: Object.fromEntries(url.searchParams), authorization: request.headers.authorization, body })
+
+        if (request.method === "GET" && url.pathname === "/v1/screens") {
+          if (listOverride !== undefined) {
+            const custom = listOverride()
+            response.writeHead(custom.status, { "content-type": "text/plain" })
+            response.end(custom.body)
+            return
+          }
+          return send(response, 200, { screens: [...screens.values()].map(toSummary) })
+        }
+
+        const match = /^\/v1\/screens\/([^/]+)(?:\/(lease|wait))?$/.exec(url.pathname)
+        if (match !== null) {
+          const id = decodeURIComponent(match[1]!)
+          const screen = screens.get(id)
+          if (screen === undefined) return send(response, 404, { error: { code: "not_found", message: `unknown screen ${id}` } })
+          const route = match[2]
+          if (request.method === "GET" && route === undefined) {
+            return send(response, 200, toSummary(screen))
+          }
+          if (request.method === "GET" && route === "wait") {
+            waitHook?.(id, screens)
+            return send(response, 200, toSummary(screens.get(id)!))
+          }
+          if (request.method === "POST" && route === "lease") {
+            const payload = (body ?? {}) as Record<string, unknown>
+            if (payload.action === "claim" && payload.holder === "agent") {
+              if (screen.holder === "person") return send(response, 409, { error: { code: "control_held_by_person", message: "person holds control" } })
+              if (screen.handoff?.sensitive === true && screen.handoff.status === "requested") {
+                return send(response, 409, { error: { code: "sensitive_handoff_active", message: "sensitive handoff active" } })
+              }
+              screen.holder = "agent"
+            }
+            if (payload.action === "release" && screen.holder === "agent") screen.holder = "none"
+            return send(response, 200, { action: payload.action, holder: screen.holder })
+          }
+        }
+        return send(response, 404, { error: { code: "not_found", message: url.pathname } })
+      })
+    })
+
+    await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", () => resolve()))
+    const { port } = httpServer.address() as { port: number }
+    return {
+      url: `http://127.0.0.1:${port}`,
+      screens,
+      requests,
+      onWait(fn: ((id: string, screens: Map<string, MultiScreenState>) => void) | undefined) {
+        waitHook = fn
+      },
+      setListOverride(fn: (() => { status: number; body: string }) | undefined) {
+        listOverride = fn
+      },
+      close: () => new Promise<void>((resolve) => httpServer.close(() => resolve())),
+    }
+  }
+
+  test("zero lease contention when computer-plugin holds agent lease on default (x11) while browse claims cdp", async () => {
+    const multi = await startMultiCoordinator([
+      { id: "default", kind: "x11", holder: "agent", handoff: null },
+      { id: "cdp", kind: "cdp", holder: "none", handoff: null },
+    ])
+    try {
+      const cfg = screenConfigOf({}, { METAL_SCREEN_URL: multi.url })!
+      const screenClient = new ScreenClient(cfg)
+      let ran = 0
+      const result = await guardToolCall({
+        context: { screens: screenClient },
+        toolName: "click",
+        input: { tab: 1, ref: "e1" },
+        call: call(),
+        tracker: createSensitiveTracker(),
+        run: async () => {
+          ran += 1
+          return { output: "clicked", content: "clicked" }
+        },
+      })
+      expect(result).toEqual({ output: "clicked", content: "clicked" })
+      expect(ran).toBe(1)
+      expect(screenClient.screenId).toBe("cdp")
+      // Never waited on or claimed "default"; only claimed and released "cdp".
+      expect(multi.requests.some((req) => req.path.startsWith("/v1/screens/default/wait"))).toBe(false)
+      expect(multi.requests.some((req) => req.path.startsWith("/v1/screens/default/lease"))).toBe(false)
+      expect(
+        multi.requests
+          .filter((req) => req.path === "/v1/screens/cdp/lease")
+          .map((req) => (req.body as { action: string }).action),
+      ).toEqual(["claim", "release"])
+      // computer-plugin's agent lease on "default" remains undisturbed, and "cdp" returned to "none".
+      expect(multi.screens.get("default")?.holder).toBe("agent")
+      expect(multi.screens.get("cdp")?.holder).toBe("none")
+
+      // Screenshots also run with zero contention when only peer agent leases are held.
+      const shot = await guardToolCall({
+        context: { screens: screenClient },
+        toolName: "screenshot",
+        input: { tab: 1 },
+        call: call(),
+        tracker: createSensitiveTracker(),
+        run: async () => ({ output: "png", content: "png" }),
+      })
+      expect(shot).toEqual({ output: "png", content: "png" })
+    } finally {
+      await multi.close()
+    }
+  })
+
+  test("cross-screen sensitive handoff on default (x11) fails captures closed and blocks writes even when bound to cdp", async () => {
+    const multi = await startMultiCoordinator([
+      {
+        id: "default",
+        kind: "x11",
+        holder: "none",
+        handoff: { id: "hf_x11", reason: "Enter 2FA", sensitive: true, status: "requested" },
+      },
+      { id: "cdp", kind: "cdp", holder: "none", handoff: null },
+    ])
+    try {
+      const cfg = screenConfigOf({}, { METAL_SCREEN_URL: multi.url })!
+      const screenClient = new ScreenClient(cfg)
+      let ran = 0
+
+      // Capture MUST fail closed immediately with CAPTURE_REFUSED.
+      await expect(
+        guardToolCall({
+          context: { screens: screenClient },
+          toolName: "screenshot",
+          input: { tab: 1 },
+          call: call(),
+          tracker: createSensitiveTracker(),
+          run: async () => {
+            ran += 1
+            return { output: "png", content: "png" }
+          },
+        }),
+      ).rejects.toMatchObject({ code: "CAPTURE_REFUSED" })
+      expect(ran).toBe(0)
+      expect(screenClient.screenId).toBe("cdp")
+
+      // Write MUST wait on the blocking "default" screen and fail closed with SENSITIVE_HANDOFF_ACTIVE if still open.
+      await expect(
+        guardToolCall({
+          context: { screens: screenClient },
+          toolName: "click",
+          input: { tab: 1, ref: "e1" },
+          call: call(),
+          tracker: createSensitiveTracker(),
+          run: async () => {
+            ran += 1
+            return { output: "clicked", content: "clicked" }
+          },
+        }),
+      ).rejects.toMatchObject({ code: "SENSITIVE_HANDOFF_ACTIVE" })
+      expect(ran).toBe(0)
+      expect(multi.requests.some((req) => req.path === "/v1/screens/default/wait")).toBe(true)
+      expect(multi.requests.some((req) => req.path === "/v1/screens/cdp/lease")).toBe(false)
+
+      // Once the sensitive handoff on "default" completes during wait, the write proceeds on "cdp".
+      multi.onWait((id, screens) => {
+        if (id === "default") {
+          const entry = screens.get("default")!
+          entry.handoff = { id: "hf_x11", reason: "Enter 2FA", sensitive: true, status: "completed" }
+        }
+      })
+      const ok = await guardToolCall({
+        context: { screens: screenClient },
+        toolName: "click",
+        input: { tab: 1, ref: "e1" },
+        call: call(),
+        tracker: createSensitiveTracker(),
+        run: async () => {
+          ran += 1
+          return { output: "clicked", content: "clicked" }
+        },
+      })
+      expect(ok).toEqual({ output: "clicked", content: "clicked" })
+      expect(ran).toBe(1)
+      expect(multi.requests.some((req) => req.path === "/v1/screens/cdp/lease")).toBe(true)
+    } finally {
+      await multi.close()
+    }
+  })
+
+  test("cross-screen person takeover on default (x11) fails captures closed and waits on default before claiming cdp", async () => {
+    const multi = await startMultiCoordinator([
+      { id: "default", kind: "x11", holder: "person", handoff: null },
+      { id: "cdp", kind: "cdp", holder: "none", handoff: null },
+    ])
+    try {
+      const cfg = screenConfigOf({}, { METAL_SCREEN_URL: multi.url })!
+      const screenClient = new ScreenClient(cfg)
+      let ran = 0
+
+      // Capture MUST fail closed immediately with CAPTURE_REFUSED.
+      await expect(
+        guardToolCall({
+          context: { screens: screenClient },
+          toolName: "screenshot",
+          input: { tab: 1 },
+          call: call(),
+          tracker: createSensitiveTracker(),
+          run: async () => {
+            ran += 1
+            return { output: "png", content: "png" }
+          },
+        }),
+      ).rejects.toMatchObject({ code: "CAPTURE_REFUSED" })
+      expect(ran).toBe(0)
+
+      // If "default" stays held by "person" when wait returns, write fails with CONTROL_HELD_BY_PERSON and claims nothing.
+      await expect(
+        guardToolCall({
+          context: { screens: screenClient },
+          toolName: "click",
+          input: { tab: 1, ref: "e1" },
+          call: call(),
+          tracker: createSensitiveTracker(),
+          run: async () => {
+            ran += 1
+            return { output: "clicked", content: "clicked" }
+          },
+        }),
+      ).rejects.toMatchObject({ code: "CONTROL_HELD_BY_PERSON" })
+      expect(ran).toBe(0)
+      expect(multi.requests.some((req) => req.path === "/v1/screens/default/wait")).toBe(true)
+      expect(multi.requests.some((req) => req.path === "/v1/screens/cdp/lease")).toBe(false)
+
+      // When the person returns control on "default" during wait, browse re-verifies and proceeds to claim "cdp".
+      multi.onWait((id, screens) => {
+        if (id === "default") screens.get("default")!.holder = "none"
+      })
+      const ok = await guardToolCall({
+        context: { screens: screenClient },
+        toolName: "click",
+        input: { tab: 1, ref: "e1" },
+        call: call(),
+        tracker: createSensitiveTracker(),
+        run: async () => {
+          ran += 1
+          return { output: "clicked", content: "clicked" }
+        },
+      })
+      expect(ok).toEqual({ output: "clicked", content: "clicked" })
+      expect(ran).toBe(1)
+      expect(
+        multi.requests
+          .filter((req) => req.path === "/v1/screens/cdp/lease")
+          .map((req) => (req.body as { action: string }).action),
+      ).toEqual(["claim", "release"])
+    } finally {
+      await multi.close()
+    }
+  })
+
+  test("malformed non-JSON GET /v1/screens response causes captures to fail closed with CAPTURE_REFUSED", async () => {
+    const multi = await startMultiCoordinator([{ id: "cdp", kind: "cdp", holder: "none", handoff: null }])
+    try {
+      multi.setListOverride(() => ({ status: 200, body: "<html>not-json</html>" }))
+      const screenClient = new ScreenClient(screenConfigOf({}, { METAL_SCREEN_URL: multi.url })!)
+      await expect(
+        guardToolCall({
+          context: { screens: screenClient },
+          toolName: "screenshot",
+          input: { tab: 1 },
+          call: call(),
+          tracker: createSensitiveTracker(),
+          run: async () => ({ output: "png", content: "png" }),
+        }),
+      ).rejects.toMatchObject({ code: "CAPTURE_REFUSED" })
+    } finally {
+      await multi.close()
+    }
   })
 })

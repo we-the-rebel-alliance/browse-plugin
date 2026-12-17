@@ -1,6 +1,6 @@
 // Regression coverage for Metal `/v1/screens` 0.1.0 wire compatibility: `details.code` takes precedence over
 // outer `conflict` codes, default screen ID aligns to `"default"`, and snake_case hand-off fields parse cleanly.
-import { describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { guardToolCall } from "../../src/provider/computer.js"
 import { ScreenClient, openHandoffOf, parseScreenSummary, screenConfigOf } from "../../src/provider/screens.js"
 import { createSensitiveTracker } from "../../src/provider/sensitive.js"
@@ -73,6 +73,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
     await client.handoff({ sessionId: "ses_1", reason: "Sign in", sensitive: true, signal: new AbortController().signal })
 
     expect(seen).toEqual([
+      { method: "GET", path: "/v1/screens" },
       { method: "GET", path: "/v1/screens/default" },
       { method: "POST", path: "/v1/screens/default/lease" },
       { method: "POST", path: "/v1/screens/default/lease" },
@@ -86,6 +87,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
   test("rejects Metal 0.1.0 flat 409 sensitive_handoff_active with SENSITIVE_HANDOFF_ACTIVE, not SCREEN_UNAVAILABLE", async () => {
     const client = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () =>
         json(409, {
           code: "conflict",
@@ -110,6 +112,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
   test("rejects Metal 0.1.0 flat 409 control_held_by_person with CONTROL_HELD_BY_PERSON, not SCREEN_UNAVAILABLE", async () => {
     const client = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () =>
         json(409, {
           code: "conflict",
@@ -134,6 +137,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
   test("rejects nested error.details.code and top-level body.details.code 409 conflicts fail-closed", async () => {
     const nestedErrorDetails = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () =>
         json(409, {
           error: {
@@ -150,6 +154,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
 
     const topLevelDetailsWithNestedError = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () =>
         json(409, {
           error: {
@@ -168,6 +173,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
   test("falls back to error.code or body.code when details.code is absent or empty", async () => {
     const legacy = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () => json(409, { error: { code: "control_held_by_person", message: "person holds control" } })),
     })
     const legacyErr = await captureError(legacy.claim(undefined, "ses_1", new AbortController().signal))
@@ -175,6 +181,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
 
     const flatWithEmptyDetails = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () => json(409, { code: "sensitive_handoff_active", message: "active", details: { code: "" } })),
     })
     const flatErr = await captureError(flatWithEmptyDetails.claim(undefined, "ses_1", new AbortController().signal))
@@ -184,6 +191,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
   test("release() ignores Metal 0.1.0 flat 409 control_held_by_person gracefully", async () => {
     const client = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () =>
         json(409, {
           code: "conflict",
@@ -196,6 +204,7 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
 
     const otherConflict = new ScreenClient({
       url: "http://127.0.0.1:8787",
+      screenId: "default",
       fetchImpl: mockFetch(async () =>
         json(409, {
           code: "conflict",
@@ -284,6 +293,180 @@ describe("Metal /v1/screens error parsing and default screen id", () => {
   })
 
   test("screenConfigOf parses Metal default coordinator URL on port 8787", () => {
-    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://127.0.0.1:8787/" })).toEqual({ url: "http://127.0.0.1:8787" })
+    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://127.0.0.1:8787/" })).toEqual({
+      url: "http://127.0.0.1:8787",
+      screenId: "default",
+      explicitScreenId: false,
+    })
+  })
+})
+
+describe("distinct browser screenId resolution and GET /v1/screens discovery", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test("screenConfigOf honours precedence options.screenId > METAL_BROWSER_SCREEN_ID > METAL_SCREEN_ID > default", () => {
+    expect(
+      screenConfigOf(
+        { screenId: "opt-cdp" },
+        { METAL_SCREEN_URL: "http://127.0.0.1:8787", METAL_BROWSER_SCREEN_ID: "env-cdp", METAL_SCREEN_ID: "env-x11" },
+      ),
+    ).toEqual({
+      url: "http://127.0.0.1:8787",
+      screenId: "opt-cdp",
+      explicitScreenId: true,
+    })
+
+    expect(
+      screenConfigOf(
+        {},
+        { METAL_SCREEN_URL: "http://127.0.0.1:8787", METAL_BROWSER_SCREEN_ID: " env-cdp ", METAL_SCREEN_ID: "env-x11" },
+      ),
+    ).toEqual({
+      url: "http://127.0.0.1:8787",
+      screenId: "env-cdp",
+      explicitScreenId: true,
+    })
+
+    expect(
+      screenConfigOf(
+        { screenId: "  " },
+        { METAL_SCREEN_URL: "http://127.0.0.1:8787", METAL_BROWSER_SCREEN_ID: "", METAL_SCREEN_ID: " env-x11 " },
+      ),
+    ).toEqual({
+      url: "http://127.0.0.1:8787",
+      screenId: "env-x11",
+      explicitScreenId: false,
+    })
+
+    expect(screenConfigOf({}, { METAL_SCREEN_URL: "http://127.0.0.1:8787" })).toEqual({
+      url: "http://127.0.0.1:8787",
+      screenId: "default",
+      explicitScreenId: false,
+    })
+  })
+
+  test("list parses { screens } and bare array, returns undefined on 404/405/501, and throws SCREEN_UNAVAILABLE on error or bad payload", async () => {
+    const wrapped = new ScreenClient({
+      url: "http://127.0.0.1:8787",
+      fetchImpl: mockFetch(async () =>
+        json(200, {
+          screens: [
+            { id: "default", kind: "x11", available: true, control: { holder: "none" }, handoff: null },
+            { id: "cdp", kind: "cdp", available: true, control: { holder: "agent" }, handoff: null },
+          ],
+        }),
+      ),
+    })
+    const listedWrapped = await wrapped.list(new AbortController().signal)
+    expect(listedWrapped?.map((s) => `${s.id}:${s.kind}`)).toEqual(["default:x11", "cdp:cdp"])
+
+    const bare = new ScreenClient({
+      url: "http://127.0.0.1:8787",
+      fetchImpl: mockFetch(async () => json(200, [{ id: "browser", kind: "cdp", control: { holder: "none" }, handoff: null }])),
+    })
+    const listedBare = await bare.list(new AbortController().signal)
+    expect(listedBare?.map((s) => `${s.id}:${s.kind}`)).toEqual(["browser:cdp"])
+
+    for (const status of [404, 405, 501]) {
+      const missing = new ScreenClient({
+        url: "http://127.0.0.1:8787",
+        fetchImpl: mockFetch(async () => json(status, { code: "not_found", message: "unsupported" })),
+      })
+      await expect(missing.list(new AbortController().signal)).resolves.toBeUndefined()
+    }
+
+    const serverError = new ScreenClient({
+      url: "http://127.0.0.1:8787",
+      fetchImpl: mockFetch(async () => json(500, { code: "internal", message: "boom" })),
+    })
+    await expect(serverError.list(new AbortController().signal)).rejects.toMatchObject({ code: "SCREEN_UNAVAILABLE" })
+
+    const nonJson = new ScreenClient({
+      url: "http://127.0.0.1:8787",
+      fetchImpl: mockFetch(async () => new Response("<html>bad gateway</html>", { status: 200, headers: { "content-type": "text/html" } })),
+    })
+    await expect(nonJson.list(new AbortController().signal)).rejects.toMatchObject({ code: "SCREEN_UNAVAILABLE" })
+
+    const transportError = new ScreenClient({
+      url: "http://127.0.0.1:8787",
+      fetchImpl: mockFetch(async () => {
+        throw new Error("ECONNREFUSED")
+      }),
+    })
+    await expect(transportError.list(new AbortController().signal)).rejects.toMatchObject({ code: "SCREEN_UNAVAILABLE" })
+  })
+
+  test("auto-discovery prefers cdp > browser > first available kind=cdp, caches for 15 s, and skips when explicit", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-17T12:00:00Z"))
+
+    const screenSets = [
+      [
+        { id: "default", kind: "x11", available: true, control: { holder: "agent" }, handoff: null },
+        { id: "browser", kind: "cdp", available: true, control: { holder: "none" }, handoff: null },
+        { id: "cdp", kind: "cdp", available: true, control: { holder: "none" }, handoff: null },
+      ],
+      [
+        { id: "default", kind: "x11", available: true, control: { holder: "none" }, handoff: null },
+        { id: "cdp", kind: "cdp", available: false, control: { holder: "none" }, handoff: null },
+        { id: "browser", kind: "cdp", available: true, control: { holder: "none" }, handoff: null },
+      ],
+      [
+        { id: "default", kind: "x11", available: true, control: { holder: "none" }, handoff: null },
+        { id: "chrome-2", kind: "cdp", available: true, control: { holder: "none" }, handoff: null },
+      ],
+      [{ id: "default", kind: "x11", available: true, control: { holder: "none" }, handoff: null }],
+    ]
+    let calls = 0
+    const config = screenConfigOf({}, { METAL_SCREEN_URL: "http://127.0.0.1:8787", METAL_SCREEN_ID: "x11-fallback" })!
+    const client = new ScreenClient({
+      ...config,
+      fetchImpl: mockFetch(async () => json(200, { screens: screenSets[Math.min(calls++, screenSets.length - 1)] })),
+    })
+
+    // First call picks id === "cdp" over "browser" and "default".
+    expect(client.screenId).toBe("x11-fallback")
+    await expect(client.resolveScreenId(new AbortController().signal)).resolves.toBe("cdp")
+    expect(client.screenId).toBe("cdp")
+    expect(calls).toBe(1)
+
+    // Within 15 s TTL, cached id is returned with zero new GET /v1/screens calls.
+    vi.advanceTimersByTime(10_000)
+    await expect(client.resolveScreenId(new AbortController().signal)).resolves.toBe("cdp")
+    expect(calls).toBe(1)
+
+    // After 15 s TTL expires, re-discovers "browser" because "cdp" is unavailable.
+    vi.advanceTimersByTime(6_000)
+    await expect(client.resolveScreenId(new AbortController().signal)).resolves.toBe("browser")
+    expect(client.screenId).toBe("browser")
+    expect(calls).toBe(2)
+
+    // After another 15 s, falls back to first available kind === "cdp" ("chrome-2").
+    vi.advanceTimersByTime(16_000)
+    await expect(client.resolveScreenId(new AbortController().signal)).resolves.toBe("chrome-2")
+    expect(client.screenId).toBe("chrome-2")
+    expect(calls).toBe(3)
+
+    // When no kind === "cdp" exists, falls back cleanly to METAL_SCREEN_ID ("x11-fallback").
+    vi.advanceTimersByTime(16_000)
+    await expect(client.resolveScreenId(new AbortController().signal)).resolves.toBe("x11-fallback")
+    expect(client.screenId).toBe("x11-fallback")
+    expect(calls).toBe(4)
+
+    // Explicit screenId (via METAL_BROWSER_SCREEN_ID) never calls GET /v1/screens.
+    let explicitCalls = 0
+    const explicitCfg = screenConfigOf({}, { METAL_SCREEN_URL: "http://127.0.0.1:8787", METAL_BROWSER_SCREEN_ID: "pinned-cdp" })!
+    const explicitClient = new ScreenClient({
+      ...explicitCfg,
+      fetchImpl: mockFetch(async () => {
+        explicitCalls += 1
+        return json(200, { screens: [] })
+      }),
+    })
+    await expect(explicitClient.resolveScreenId(new AbortController().signal)).resolves.toBe("pinned-cdp")
+    expect(explicitClient.screenId).toBe("pinned-cdp")
+    expect(explicitCalls).toBe(0)
   })
 })

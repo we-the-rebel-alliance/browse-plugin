@@ -6,6 +6,8 @@
 //
 // The contract, one route per operation, as the screen coordinator states it:
 //
+//   GET  /v1/screens                          -> { screens: ScreenSummary[] } | ScreenSummary[]
+//        lists advertised screens (`kind: "x11" | "cdp"`); 404/405/501 falls back cleanly to single-screen mode
 //   GET  /v1/screens/{id}                     -> ScreenSummary
 //        { id, kind: "x11" | "cdp", display, size: { width, height }, available,
 //          control: { holder: "none" | "agent" | "person", principal?, since? },
@@ -30,6 +32,8 @@ import type { SensitiveFieldKind } from "./sensitive.js"
 const STATE_TIMEOUT_MS = 10_000
 /** How long a hand-off may take: a person signing in takes minutes, not seconds. */
 const HANDOFF_TIMEOUT_MS = 610_000
+/** How long an auto-discovered browser screen id stays cached before re-checking `GET /v1/screens`. */
+const RESOLVE_TTL_MS = 15_000
 
 /** Who holds the screen's control lease. */
 export type ScreenHolder = "none" | "agent" | "person"
@@ -43,8 +47,8 @@ interface ScreenHandoff {
   readonly status: string
 }
 
-/** One screen as `/v1/screens/{id}` answers it, in the fields this plugin reads. */
-interface ScreenSummary {
+/** One screen as `/v1/screens/{id}` or `/v1/screens` answers it, in the fields this plugin reads. */
+export interface ScreenSummary {
   readonly id: string
   readonly kind: "x11" | "cdp" | null
   readonly size?: { readonly width: number; readonly height: number }
@@ -60,8 +64,10 @@ export type ScreenHandoffOutcome = "completed" | "declined" | "cancelled"
 interface ScreenConfig {
   /** The coordinator's base URL, such as `http://127.0.0.1:8787`. No trailing slash. */
   readonly url: string
-  /** The coordinator's screen id for this host's desktop screen, defaulting to `default`. */
+  /** The coordinator's screen id for this host's browser screen (or fallback before discovery), defaulting to `default`. */
   readonly screenId?: string
+  /** True when `options.screenId` or `METAL_BROWSER_SCREEN_ID` explicitly pinned the screen id, disabling discovery. */
+  readonly explicitScreenId?: boolean
   /** The bearer token, when the coordinator wants one. Never logged. */
   readonly token?: string
   /** The network seam. Tests pass a fake; the default is the global fetch. */
@@ -75,9 +81,21 @@ const VALID_HOLDERS = new Set<ScreenHolder>(["none", "agent", "person"])
 /** The screen id a call names: its own, the configured one, or `default` when neither names one. */
 const DEFAULT_SCREEN_ID = "default"
 
+const nonEmpty = (value: string | undefined): string | undefined => {
+  if (value === undefined) return undefined
+  const trimmed = value.trim()
+  return trimmed === "" ? undefined : trimmed
+}
+
 /**
  * The coordinator this host publishes, or undefined. `options.screenUrl` wins over `METAL_SCREEN_URL`; a value that is
  * not an http or https URL is ignored, so a malformed environment never points a request at a file or a socket.
+ *
+ * Screen id precedence:
+ * 1. Explicit `options.screenId` (`explicitScreenId: true`)
+ * 2. `env.METAL_BROWSER_SCREEN_ID` (`explicitScreenId: true`)
+ * 3. Otherwise (`explicitScreenId: false`), fallback `env.METAL_SCREEN_ID ?? "default"`, while `ScreenClient` discovers
+ *    an available `kind: "cdp"` screen via `GET /v1/screens` on first use.
  */
 export function screenConfigOf(options: { readonly screenUrl?: string; readonly screenId?: string } = {}, env: Readonly<Record<string, string | undefined>> = process.env): ScreenConfig | undefined {
   const raw = options.screenUrl ?? env.METAL_SCREEN_URL
@@ -90,10 +108,13 @@ export function screenConfigOf(options: { readonly screenUrl?: string; readonly 
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return undefined
   const base = `${url.origin}${url.pathname}`.replace(/\/+$/, "")
-  const screenId = options.screenId ?? env.METAL_SCREEN_ID
+  const explicitId = nonEmpty(options.screenId) ?? nonEmpty(env.METAL_BROWSER_SCREEN_ID)
+  const screenId = explicitId ?? nonEmpty(env.METAL_SCREEN_ID) ?? DEFAULT_SCREEN_ID
+  const explicitScreenId = explicitId !== undefined
   return {
     url: base,
-    ...(screenId === undefined || screenId.trim() === "" ? {} : { screenId: screenId.trim() }),
+    screenId,
+    explicitScreenId,
     ...(env.METAL_SCREEN_TOKEN === undefined || env.METAL_SCREEN_TOKEN === "" ? {} : { token: env.METAL_SCREEN_TOKEN }),
   }
 }
@@ -205,6 +226,7 @@ export function parseScreenSummary(raw: unknown, fallbackId = DEFAULT_SCREEN_ID)
 
 /** The screen summary a tool call resolves to, in the shape `computer.ts` already guards against. */
 export interface ScreenState {
+  readonly id?: string
   readonly holder: ScreenHolder
   readonly size?: { readonly width: number; readonly height: number }
   readonly handoff: { readonly id?: string; readonly reason?: string; readonly sensitive: boolean } | null
@@ -225,17 +247,32 @@ export const openHandoffOf = (summary: ScreenSummary): ScreenState["handoff"] =>
         sensitive: summary.handoff.sensitive,
       }
 
+/** Chooses the browser's `kind: "cdp"` screen from `/v1/screens`, preferring `cdp`, then `browser`, then first available. */
+function selectBrowserScreen(screens: readonly ScreenSummary[]): string | undefined {
+  const cdp = screens.filter((screen) => screen.kind === "cdp" && screen.available)
+  if (cdp.length === 0) return undefined
+  return cdp.find((screen) => screen.id === "cdp")?.id ?? cdp.find((screen) => screen.id === "browser")?.id ?? cdp[0]?.id
+}
+
 /** The client one plugin instance shares: the same base URL, id and token for every call of a turn. */
 export class ScreenClient {
   private readonly config: ScreenConfig
+  private readonly explicit: boolean
+  private readonly fallbackScreenId: string
+  private currentScreenId: string
+  private resolvedAt: number | undefined
 
   constructor(config: ScreenConfig) {
     this.config = config
+    const configured = nonEmpty(config.screenId)
+    this.fallbackScreenId = configured ?? DEFAULT_SCREEN_ID
+    this.explicit = config.explicitScreenId ?? configured !== undefined
+    this.currentScreenId = this.fallbackScreenId
   }
 
-  /** The screen id every call defaults to. */
+  /** The screen id every call defaults to (configured or most recently discovered). */
   get screenId(): string {
-    return this.config.screenId ?? DEFAULT_SCREEN_ID
+    return this.currentScreenId
   }
 
   /** Where the coordinator is, for a status row. Never carries the token. */
@@ -247,9 +284,58 @@ export class ScreenClient {
     return `/v1/screens/${encodeURIComponent(id)}${route}`
   }
 
+  /**
+   * `GET /v1/screens`: lists all screens advertised by the coordinator (`{ screens: [...] }` or a bare array).
+   * Returns `undefined` on 404/405/501 so minimal single-screen coordinators remain compatible; throws
+   * `SCREEN_UNAVAILABLE` on network failure, server error, or malformed non-JSON payloads so captures fail closed.
+   */
+  async list(signal: AbortSignal): Promise<readonly ScreenSummary[] | undefined> {
+    const result = await request(this.config, "/v1/screens", { method: "GET" }, signal, STATE_TIMEOUT_MS)
+    if (refused(result)) {
+      if (result.refusal.status === 404 || result.refusal.status === 405 || result.refusal.status === 501) return undefined
+      throw screenError(
+        "SCREEN_UNAVAILABLE",
+        `The coordinator refused the screen list (${result.refusal.code}: ${result.refusal.message}).`,
+        "Check the host's screen coordinator and token, then retry.",
+      )
+    }
+    const body: unknown = await result.json().catch(() => undefined)
+    const raw = Array.isArray(body) ? body : isRecord(body) && Array.isArray(body.screens) ? body.screens : undefined
+    if (raw === undefined) {
+      throw screenError(
+        "SCREEN_UNAVAILABLE",
+        "The coordinator answered the screen list in a shape this plugin does not know.",
+        "Update the plugin, or check the host's screen coordinator.",
+      )
+    }
+    return raw.map((item) => parseScreenSummary(item))
+  }
+
+  /** Updates the resolved screen id from a previously fetched `/v1/screens` list when not explicitly pinned. */
+  resolveFrom(screens: readonly ScreenSummary[] | undefined): string {
+    if (this.explicit) return this.currentScreenId
+    const selected = screens === undefined ? undefined : selectBrowserScreen(screens)
+    this.currentScreenId = selected ?? this.fallbackScreenId
+    this.resolvedAt = Date.now()
+    return this.currentScreenId
+  }
+
+  /**
+   * Resolves and caches the browser's screen id (15 s TTL) unless explicitly pinned via `options.screenId` or
+   * `METAL_BROWSER_SCREEN_ID`.
+   */
+  async resolveScreenId(signal: AbortSignal): Promise<string> {
+    if (this.explicit) return this.currentScreenId
+    if (this.resolvedAt !== undefined && Date.now() - this.resolvedAt < RESOLVE_TTL_MS) {
+      return this.currentScreenId
+    }
+    const screens = await this.list(signal)
+    return this.resolveFrom(screens)
+  }
+
   /** `GET /v1/screens/{id}`: the screen's control and hand-off state. */
   async read(screenId: string | undefined, signal: AbortSignal): Promise<ScreenSummary> {
-    const id = screenId ?? this.screenId
+    const id = screenId ?? (await this.resolveScreenId(signal))
     const result = await request(this.config, this.path(id), { method: "GET" }, signal, STATE_TIMEOUT_MS)
     if (refused(result)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the screen state (${result.refusal.code}: ${result.refusal.message}).`, "Check the screen id and the coordinator's token, then retry.")
     return parseScreenSummary(await result.json().catch(() => undefined), id)
@@ -261,7 +347,7 @@ export class ScreenClient {
    * fail-closed code so an agent can say why it stopped.
    */
   async claim(screenId: string | undefined, sessionId: string, signal: AbortSignal, ttlSeconds?: number): Promise<void> {
-    const id = screenId ?? this.screenId
+    const id = screenId ?? (await this.resolveScreenId(signal))
     const body = { action: "claim", holder: "agent", sessionId, ...(ttlSeconds === undefined ? {} : { ttlSeconds }) }
     const result = await request(this.config, this.path(id, "/lease"), { method: "POST", body: JSON.stringify(body) }, signal, STATE_TIMEOUT_MS)
     if (!refused(result)) return
@@ -276,7 +362,7 @@ export class ScreenClient {
 
   /** `POST /v1/screens/{id}/lease` with `release`, so the person's pre-emption is not held open by this agent. */
   async release(screenId: string | undefined, sessionId: string, signal: AbortSignal): Promise<void> {
-    const id = screenId ?? this.screenId
+    const id = screenId ?? (await this.resolveScreenId(signal))
     const body = { action: "release", holder: "agent", sessionId }
     const result = await request(this.config, this.path(id, "/lease"), { method: "POST", body: JSON.stringify(body) }, signal, STATE_TIMEOUT_MS)
     if (!refused(result)) return
@@ -290,7 +376,7 @@ export class ScreenClient {
    * answers the summary the wait ended on; a summary that still names the person is not the end of the wait.
    */
   async waitForControl(screenId: string | undefined, signal: AbortSignal, timeoutMs = STATE_TIMEOUT_MS): Promise<ScreenSummary> {
-    const id = screenId ?? this.screenId
+    const id = screenId ?? (await this.resolveScreenId(signal))
     const query = `?mode=control&timeoutMs=${Math.max(0, Math.trunc(timeoutMs))}`
     const result = await request(this.config, this.path(id, `/wait${query}`), { method: "GET" }, signal, timeoutMs + 5_000)
     if (refused(result)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the wait for control (${result.refusal.code}: ${result.refusal.message}).`, "Retry once; if it persists, check the host's screen coordinator.")
@@ -308,7 +394,7 @@ export class ScreenClient {
   async handoff(
     input: { readonly screenId?: string; readonly sessionId: string; readonly reason: string; readonly sensitive: boolean; readonly signal: AbortSignal; readonly timeoutMs?: number },
   ): Promise<{ readonly outcome: ScreenHandoffOutcome; readonly handoffId?: string }> {
-    const id = input.screenId ?? this.screenId
+    const id = input.screenId ?? (await this.resolveScreenId(input.signal))
     const timeoutMs = input.timeoutMs ?? HANDOFF_TIMEOUT_MS
     const body = { action: "request", sessionId: input.sessionId, reason: input.reason, sensitive: input.sensitive }
     const asked = await request(this.config, this.path(id, "/handoff"), { method: "POST", body: JSON.stringify(body) }, input.signal, STATE_TIMEOUT_MS)
