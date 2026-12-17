@@ -75,7 +75,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @we-the-rebel-alliance/plugin-contract 0.6.0 (MIT), in dist/index.js
+## @we-the-rebel-alliance/plugin-contract 0.8.0 (MIT), in dist/index.js
 
 `dist/index.js` bundles **@we-the-rebel-alliance/plugin-contract**
 (https://github.com/we-the-rebel-alliance/plugin-contract), the register, manifest and access rules every method goes
@@ -84,7 +84,7 @@ through, MIT. Its licence:
 ```
 MIT License
 
-Copyright (c) 2026 Joe Broadhead
+Copyright (c) 2026 we-the-rebel-alliance
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

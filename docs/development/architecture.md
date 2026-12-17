@@ -66,10 +66,17 @@ The browser tools reach the person's Chrome in one of two ways, chosen by config
 ## Screen control and capture
 
 A hosted install publishes a screen coordinator: the `/v1/screens` HTTP contract that lists the host's screens, holds a
-single-holder control lease, records a sensitive hand-off and waits on it. The plugin activates it from `screenUrl` (or
-`METAL_SCREEN_URL`) and nothing else, so a standalone install has none, makes no request and wraps no tool.
+single-holder control lease per screen, records a sensitive hand-off and waits on it. The plugin activates it from
+`screenUrl` (or `METAL_SCREEN_URL`) and nothing else, so a standalone install has none, makes no request and wraps no
+tool.
+
+When `options.screenId` and `METAL_BROWSER_SCREEN_ID` are unset, `ScreenClient` queries `GET /v1/screens` on first use
+(15-second TTL) and binds to an available `kind: "cdp"` screen (preferring `id: "cdp"`, then `id: "browser"`, then the
+first available `kind: "cdp"` screen), falling back cleanly to `METAL_SCREEN_ID` or `"default"` when `/v1/screens`
+answers `404`/`405`/`501` or advertises no `kind: "cdp"` screen.
 
 ```text
+GET  /v1/screens                           -> { screens: ScreenSummary[] } | ScreenSummary[]
 GET  /v1/screens/{id}                      -> { id, kind: "x11" | "cdp", size?, available,
                                                 control: { holder: "none" | "agent" | "person" },
                                                 handoff: { id, reason, sensitive, status, at } | null }
@@ -82,17 +89,22 @@ GET  /v1/screens/{id}/wait?mode=control|handoff&handoffId=…&timeoutMs=…  -> 
 
 A caller sends `Authorization: Bearer <METAL_SCREEN_TOKEN>` when the coordinator's token is set, and the token never
 reaches a log, a message or a report. A summary whose holder is not one of the three is refused, and so is one a
-coordinator answers in an unknown shape: a screen state that cannot be read never reads as a free screen.
+coordinator answers in an unknown shape; network errors or malformed `GET /v1/screens` responses throw
+`SCREEN_UNAVAILABLE` so captures still fail closed (`CAPTURE_REFUSED`).
 
-With a coordinator configured, the local tools are wrapped (`provider/computer.ts`): a call waits while a person holds
-the screen, `handoff` goes to the coordinator's own route and settles on its wait, and a person's claim always pre-empts
-an agent's. Each call that is not a capture takes the agent's lease around it and releases it at once, so the
-coordinator holds one screen for one caller and a person can take over between calls; a capture takes no lease, because
-its own fail-closed rules decide and a lease lost between the state read and the capture would refuse with the wrong
-code. A lost lease is the coordinator's own `409`, and each becomes its own code: `CONTROL_HELD_BY_PERSON` or
-`SENSITIVE_HANDOFF_ACTIVE`. The server's own tool is where the host asserts a tool's permission, and a hand-off the coordinator answers
-never reaches it, so the wrapper asserts `browse_handoff` itself, before anything is filed: `read-only` still denies a
-hand-off and `ask-changes` still asks.
+With a coordinator configured, the local and device tools are wrapped (`provider/computer.ts`): `guardToolCall` inspects
+both the resolved target screen and peer screens returned by `GET /v1/screens`. A peer screen with `holder: "agent"`
+(such as `computer-plugin` holding `"default"`) causes zero lease contention with `browse` on `"cdp"`. By contrast, if
+any screen on the host has `holder: "person"` or an active sensitive hand-off, captures fail closed (`CAPTURE_REFUSED`)
+immediately and writes wait on the blocking screen (or fail closed) before claiming the browser's lease. `handoff` goes
+to the coordinator's own route and settles on its wait, and a person's claim always pre-empts an agent's. Each call that
+is not a capture takes the agent's lease around it and releases it at once, so the coordinator holds one screen for one
+caller and a person can take over between calls; a capture takes no lease, because its own fail-closed rules decide and
+a lease lost between the state read and the capture would refuse with the wrong code. A lost lease is the coordinator's
+own `409`, and each becomes its own code: `CONTROL_HELD_BY_PERSON` or `SENSITIVE_HANDOFF_ACTIVE`. The server's own tool
+is where the host asserts a tool's permission, and a hand-off the coordinator answers never reaches it, so the wrapper
+asserts `browse_handoff` itself, before anything is filed: `read-only` still denies a hand-off and `ask-changes` still
+asks.
 
 Capture is paused with `CAPTURE_REFUSED` (`provider/sensitive.ts`), in the wrapper and in device mode alike:
 

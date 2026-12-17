@@ -51,7 +51,7 @@ export interface Options {
   readonly defaultTarget?: BrowserTarget
   /** A coordinator's `/v1/screens` base URL, such as `http://127.0.0.1:8787` (`METAL_SCREEN_URL` when omitted). */
   readonly screenUrl?: string
-  /** The coordinator's screen id for this host's desktop screen, defaulting to `default`. */
+  /** The coordinator's screen id for this host's browser screen (`METAL_BROWSER_SCREEN_ID` when omitted, otherwise auto-discovered `cdp` screen or `METAL_SCREEN_ID` / `default`). */
   readonly screenId?: string
 }
 

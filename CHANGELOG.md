@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Reconciles `/v1/screens` screen discovery and cross-screen safety locks with `computer-plugin`, updates agent tool-routing guidance across the three browser and desktop layers, and moves the contract pin to `plugin-contract` v0.8.0.
+
+- **Contract pin (`package.json`, `package-lock.json`, `NOTICE`, `docs/reference/contract.md`, `README.md`):** updates `@we-the-rebel-alliance/plugin-contract` to `plugin-contract` v0.8.0 at commit `97fdf34a7deb0aebacf364b94174312a9ed41eff` over `git+https://` and rebuilds `dist/index.js` and `dist/tui.js`.
+- **Distinct browser `screenId` resolution (`src/provider/screens.ts`, `src/provider/index.ts`, `src/options.ts`):** `screenConfigOf` honours `options.screenId` > `METAL_BROWSER_SCREEN_ID` (`explicitScreenId: true`) > fallback `METAL_SCREEN_ID ?? "default"` (`explicitScreenId: false`). `ScreenClient.list(signal)` queries `GET /v1/screens` (returning `undefined` on `404`/`405`/`501`, throwing `SCREEN_UNAVAILABLE` on network failure or malformed payloads), and `ScreenClient.resolveScreenId(signal)` picks an available `kind: "cdp"` screen (`id: "cdp"`, then `id: "browser"`, then first available `kind: "cdp"`) with a 15-second TTL and clean fallback.
+- **Cross-screen locks with zero peer-agent contention (`src/provider/computer.ts`):** `guardToolCall` inspects both the target screen and peer screens from `GET /v1/screens`. Any screen with `holder: "person"` or an active sensitive hand-off fails captures closed (`CAPTURE_REFUSED`) and blocks or waits before writes, while a peer screen held by `holder: "agent"` (such as `computer-plugin` holding `default`) causes zero contention on `cdp`.
+- **Three-layer agent skill and docs (`skills/browse/SKILL.md`, `README.md`, `docs/guides/real-browser.md`, `docs/configuration.md`, `docs/development/architecture.md`):** clearly separates the host app's in-app browser pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`), live browser automation (`browse_*` and `"browse"` `client-mcp` 13-tool allowlist), and OS desktop automation (`computer_*`).
+
 ## 0.0.10 (2026-12-14)
 
 Fixes Metal `/v1/screens` 409 conflict code parsing, aligns the default screen id to `default`, and updates coordinator examples to port `8787`.

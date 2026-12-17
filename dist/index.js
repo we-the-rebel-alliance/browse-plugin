@@ -7369,7 +7369,7 @@ var require_dist = __commonJS({
 // src/index.ts
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-M3MLTHAK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NMTC6OIW.js
 import { randomBytes } from "node:crypto";
 var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
 var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
@@ -7419,7 +7419,7 @@ function traceHeaders(trace) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SCC75W7U.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XKBZ4F6P.js
 var MANIFEST_VERSION = 1;
 var OPENCODE_RANGE = ">=2.4.5 <2.6.0";
 var TESTED_OPENCODE = "2.5.1";
@@ -7436,6 +7436,19 @@ var METHOD_CLASSES = ["read", "write", "send", "share", "delete", "export", "adm
 var METHOD_ACCOUNTS = ["optional", "none"];
 var METHOD_EFFECTS = ["ask", "deny"];
 var ACCOUNT_MECHANISMS = ["integration", "mcp", "local"];
+var SOURCE_CATEGORIES = [
+  "email",
+  "chat",
+  "meeting",
+  "calendar",
+  "session",
+  "document",
+  "file",
+  "web",
+  "work",
+  "code",
+  "social"
+];
 var SOURCE_SIGNALS = ["bus", "mcp-events", "webhook"];
 var COST_CLASSES = ["free", "metered", "billed"];
 var ACTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
@@ -7450,7 +7463,7 @@ var OWNER_ORGS_LIMIT = 5;
 var THUMBNAIL_URL_MAX = 2048;
 var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4K3SASVI.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-IPBRF5BA.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -7567,7 +7580,7 @@ function secretKinds(text4) {
   return [...new Set(secretFindings(text4).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-R2IIDSOU.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-UZ5MXFNL.js
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -7586,11 +7599,14 @@ function accountName(plugin2, alias) {
   return alias === DEFAULT_ALIAS ? plugin2 : `${plugin2}-${alias}`;
 }
 var DEFAULT_RESOURCE_TOKEN_SYMBOL = "opencode.plugin.resourceToken";
-var LEGACY_IDENTITY_ACCESSOR_SYMBOL = "metal.identity";
 var RESOURCE_TOKEN_URL_ENV = "OPENCODE_RESOURCE_TOKEN_URL";
 var RESOURCE_TOKEN_AUTH_ENV = "OPENCODE_RESOURCE_TOKEN_AUTH";
+var DEFAULT_CONNECTOR_TOKEN_SYMBOL = "opencode.plugin.connectorToken";
+var CONNECTOR_TOKEN_URL_ENV = "OPENCODE_CONNECTOR_TOKEN_URL";
+var CONNECTOR_TOKEN_AUTH_ENV = "OPENCODE_CONNECTOR_TOKEN_AUTH";
 var DEFAULT_TIMEOUT_MS = 1e4;
 var MAX_ERROR_TEXT = 200;
+var CONNECTOR_KIND = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function fail(code, what, next) {
   const cleanWhat = what.replace(/[.\s]+$/u, "");
@@ -7624,7 +7640,7 @@ function optionValue(options, account, key) {
   }
   return nonEmptyString(options[key]);
 }
-function parseTokenPayload(payload, audience, source2, nowMs, deprecated) {
+function parseTokenPayload(payload, audience, source2, nowMs) {
   if (typeof payload === "string") {
     const token = payload.trim();
     if (token === "") return void 0;
@@ -7634,8 +7650,7 @@ function parseTokenPayload(payload, audience, source2, nowMs, deprecated) {
         accessToken: token,
         tokenType: "Bearer",
         audience,
-        source: source2,
-        ...deprecated === true ? { deprecated: true } : {}
+        source: source2
       }
     };
   }
@@ -7657,8 +7672,7 @@ function parseTokenPayload(payload, audience, source2, nowMs, deprecated) {
       tokenType: "Bearer",
       audience,
       source: source2,
-      ...expiresAt === void 0 ? {} : { expiresAt },
-      ...deprecated === true ? { deprecated: true } : {}
+      ...expiresAt === void 0 ? {} : { expiresAt }
     }
   };
 }
@@ -7672,7 +7686,7 @@ function readSymbolBridge(name) {
     return void 0;
   }
 }
-async function resolveFromEndpoint(endpoint, audience, account, options) {
+async function resolveFromEndpoint(endpoint, audience, account, options, isExplicitOverride = false) {
   let url2;
   try {
     url2 = new URL(endpoint);
@@ -7688,7 +7702,17 @@ async function resolveFromEndpoint(endpoint, audience, account, options) {
   const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
   const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
   const env = options.env ?? process.env;
-  const brokerToken = options.brokerToken ?? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]);
+  const envEndpoint = nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
+  const sameEnvOrigin = (() => {
+    if (!isExplicitOverride) return true;
+    if (envEndpoint === void 0) return false;
+    try {
+      return new URL(envEndpoint).origin === url2.origin;
+    } catch {
+      return false;
+    }
+  })();
+  const brokerToken = nonEmptyString(options.brokerToken) ?? (sameEnvOrigin ? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]) : void 0);
   const headers = {
     "content-type": "application/json",
     accept: "application/json",
@@ -7704,6 +7728,7 @@ async function resolveFromEndpoint(endpoint, audience, account, options) {
         account,
         ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID }
       }),
+      redirect: "error",
       signal
     });
     const text4 = await response.text().catch(() => "");
@@ -7748,7 +7773,7 @@ async function resolveFromEndpoint(endpoint, audience, account, options) {
     clearTimeout(timer);
   }
 }
-async function resolveFromBridge(bridge, audience, account, options, source2, deprecated) {
+async function resolveFromBridge(bridge, audience, account, options, source2) {
   try {
     let raw;
     if (typeof bridge.resourceToken === "function") {
@@ -7767,7 +7792,7 @@ async function resolveFromBridge(bridge, audience, account, options, source2, de
         tracestate: options.tracestate
       });
     }
-    const parsed = parseTokenPayload(raw, audience, source2, Date.now(), deprecated);
+    const parsed = parseTokenPayload(raw, audience, source2, Date.now());
     if (parsed !== void 0) return parsed;
     return fail(
       "NEEDS_SIGN_IN",
@@ -7857,12 +7882,18 @@ async function resourceToken(audience, options = {}) {
   }
   const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
   const env = options.env ?? process.env;
-  const endpoint = nonEmptyString(options.endpoint) ?? optionValue(options.options, account, "resourceTokenEndpoint") ?? nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
-  if (endpoint !== void 0) {
-    return resolveFromEndpoint(endpoint, audience, account, options);
-  }
   const configuredNeutralSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "resourceTokenAccessor");
-  if (configuredNeutralSymbol !== void 0 && configuredNeutralSymbol !== LEGACY_IDENTITY_ACCESSOR_SYMBOL) {
+  const hasConfiguredNeutralBridge = configuredNeutralSymbol !== void 0 && readSymbolBridge(configuredNeutralSymbol) !== void 0;
+  const hasDefaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL) !== void 0;
+  const hasNeutralBridge = configuredNeutralSymbol !== void 0 ? hasConfiguredNeutralBridge : hasDefaultNeutralBridge;
+  const explicitEndpoint = nonEmptyString(options.endpoint) ?? optionValue(options.options, account, "resourceTokenEndpoint");
+  const envEndpoint = nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
+  const brokerToken = nonEmptyString(options.brokerToken) ?? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]);
+  const endpoint = explicitEndpoint ?? (envEndpoint !== void 0 && (brokerToken !== void 0 || !hasNeutralBridge) ? envEndpoint : void 0);
+  if (endpoint !== void 0) {
+    return resolveFromEndpoint(endpoint, audience, account, options, explicitEndpoint !== void 0);
+  }
+  if (configuredNeutralSymbol !== void 0) {
     const bridge = readSymbolBridge(configuredNeutralSymbol);
     if (bridge === void 0) {
       return fail(
@@ -7876,13 +7907,6 @@ async function resourceToken(audience, options = {}) {
   const defaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
   if (defaultNeutralBridge !== void 0) {
     return resolveFromBridge(defaultNeutralBridge, audience, account, options, "host");
-  }
-  if (options.allowLegacyAlias !== false) {
-    const legacyName = optionValue(options.options, account, "identityAccessor") ?? LEGACY_IDENTITY_ACCESSOR_SYMBOL;
-    const legacyBridge = readSymbolBridge(legacyName);
-    if (legacyBridge !== void 0) {
-      return resolveFromBridge(legacyBridge, audience, account, options, "legacy-alias", true);
-    }
   }
   const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? audience;
   if (options.integration !== void 0) {
@@ -7924,6 +7948,308 @@ async function resourceToken(audience, options = {}) {
     "Run /connect to sign in, or configure a host resource token accessor."
   );
 }
+function connectorScopeString(options) {
+  const explicit = nonEmptyString(options.scope);
+  if (explicit !== void 0) return explicit;
+  if (Array.isArray(options.scopes) && options.scopes.length > 0) {
+    const joined = options.scopes.map((item2) => item2.trim()).filter(Boolean).join(" ");
+    return joined === "" ? void 0 : joined;
+  }
+  return void 0;
+}
+function connectorBrokerEndpoint(options, account) {
+  if (options === void 0) return void 0;
+  const accounts = options["accounts"];
+  if (plain(accounts) && plain(accounts[account])) {
+    const broker = accounts[account]["broker"];
+    if (plain(broker)) {
+      const endpoint = nonEmptyString(broker["endpoint"]);
+      if (endpoint !== void 0) return endpoint;
+    }
+  }
+  return nonEmptyString(options["connectorTokenEndpoint"]);
+}
+function parseConnectorPayload(payload, kind, source2, nowMs) {
+  if (typeof payload === "string") {
+    const token = payload.trim();
+    if (token === "") return void 0;
+    return { ok: true, value: { accessToken: token, tokenType: "Bearer", kind, source: source2 } };
+  }
+  if (!plain(payload)) return void 0;
+  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
+  if (rawToken === void 0) return void 0;
+  const nowSec = Math.floor(nowMs / 1e3);
+  let expiresAt;
+  let expiresIn;
+  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
+    expiresAt = payload["expiresAt"];
+  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
+    expiresAt = payload["expires_at"];
+  }
+  if (typeof payload["expiresIn"] === "number" && Number.isFinite(payload["expiresIn"])) {
+    expiresIn = Math.max(0, Math.floor(payload["expiresIn"]));
+  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
+    expiresIn = Math.max(0, Math.floor(payload["expires_in"]));
+  }
+  if (expiresAt === void 0 && expiresIn !== void 0) {
+    expiresAt = nowSec + expiresIn;
+  } else if (expiresAt !== void 0 && expiresIn === void 0) {
+    const expiresSec = expiresAt > 1e12 ? Math.floor(expiresAt / 1e3) : expiresAt;
+    expiresIn = Math.max(0, Math.floor(expiresSec - nowSec));
+  }
+  const orgId = nonEmptyString(payload["orgId"]) ?? nonEmptyString(payload["org_id"]);
+  const scope2 = nonEmptyString(payload["scope"]);
+  const rawScopes = Array.isArray(payload["grantedScopes"]) ? payload["grantedScopes"] : Array.isArray(payload["scopes"]) ? payload["scopes"] : void 0;
+  const grantedScopes = rawScopes !== void 0 ? rawScopes.filter((item2) => typeof item2 === "string" && item2.trim() !== "") : scope2 !== void 0 ? scope2.split(/[,\s]+/).map((item2) => item2.trim()).filter(Boolean) : void 0;
+  const email3 = nonEmptyString(payload["email"]);
+  const domain2 = nonEmptyString(payload["domain"]);
+  return {
+    ok: true,
+    value: {
+      accessToken: rawToken,
+      tokenType: "Bearer",
+      kind,
+      source: source2,
+      ...expiresAt === void 0 ? {} : { expiresAt },
+      ...expiresIn === void 0 ? {} : { expiresIn },
+      ...orgId === void 0 ? {} : { orgId },
+      ...scope2 === void 0 ? {} : { scope: scope2 },
+      ...grantedScopes === void 0 ? {} : { grantedScopes },
+      ...email3 === void 0 ? {} : { email: email3 },
+      ...domain2 === void 0 ? {} : { domain: domain2 }
+    }
+  };
+}
+function readConnectorBridge(name) {
+  try {
+    const found = globalThis[Symbol.for(name)];
+    if (typeof found === "function") return found;
+    if (!plain(found)) return void 0;
+    if (typeof found["connectorToken"] !== "function" && typeof found["token"] !== "function") return void 0;
+    return found;
+  } catch {
+    return void 0;
+  }
+}
+function classifyConnectorError(error2, kind) {
+  const codeField = plain(error2) && typeof error2["code"] === "string" ? error2["code"] : void 0;
+  const detail2 = safeDetail(error2);
+  const lower = detail2.toLowerCase();
+  const prefix = codeField === "PERMISSION_DENIED" || codeField === "INPUT_INVALID" || codeField === "UNAVAILABLE" || codeField === "NEEDS_SIGN_IN" ? codeField : detail2.startsWith("PERMISSION_DENIED:") || lower.includes("forbidden") || lower.includes("scope_not_allowed") || lower.includes("principal_disabled") || lower.includes("403") ? "PERMISSION_DENIED" : detail2.startsWith("INPUT_INVALID:") || lower.includes("invalid") || lower.includes("400") ? "INPUT_INVALID" : detail2.startsWith("UNAVAILABLE:") || lower.includes("unavailable") || lower.includes("timeout") || lower.includes("network") || lower.includes("econn") || lower.includes("502") || lower.includes("503") ? "UNAVAILABLE" : "NEEDS_SIGN_IN";
+  switch (prefix) {
+    case "PERMISSION_DENIED":
+      return fail("PERMISSION_DENIED", detail2 === "" ? `the host denied a connector token for ${kind}` : detail2, "Ask your workspace administrator to allow this connector.");
+    case "INPUT_INVALID":
+      return fail("INPUT_INVALID", detail2 === "" ? `the connector token request for ${kind} was invalid` : detail2, "Check the connector kind and requested scopes.");
+    case "UNAVAILABLE":
+      return fail("UNAVAILABLE", detail2 === "" ? `the host connector token service is unavailable for ${kind}` : detail2, "Try again; if it keeps failing, check the host connector broker.");
+    case "NEEDS_SIGN_IN":
+      return fail(
+        "NEEDS_SIGN_IN",
+        detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2,
+        `Authorize ${kind} in your workspace connector settings, then try again.`
+      );
+  }
+}
+async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
+  let url2;
+  try {
+    url2 = new URL(endpoint);
+  } catch {
+    return fail("UNAVAILABLE", `the host connector token endpoint is not a valid URL`, "Configure a valid http:// or https:// connector token URL.");
+  }
+  if (url2.protocol !== "http:" && url2.protocol !== "https:") {
+    return fail("UNAVAILABLE", `the host connector token endpoint uses unsupported scheme ${url2.protocol}`, "Use http:// or https:// for the connector token endpoint.");
+  }
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
+  const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
+  const env = options.env ?? process.env;
+  const brokerToken = options.brokerToken ?? nonEmptyString(env[CONNECTOR_TOKEN_AUTH_ENV]);
+  const headers = {
+    "content-type": "application/json",
+    accept: "application/json",
+    ...traceHeaders(options)
+  };
+  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
+  const scope2 = connectorScopeString(options);
+  try {
+    const response = await fetchImpl(url2.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        kind,
+        connector: kind,
+        account,
+        ...options.orgId === void 0 ? {} : { orgId: options.orgId },
+        ...scope2 === void 0 ? {} : { scope: scope2 },
+        ...options.scopes === void 0 ? {} : { scopes: options.scopes },
+        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
+        ...options.forceRefresh === true ? { forceRefresh: true } : {}
+      }),
+      redirect: "error",
+      signal
+    });
+    const text4 = await response.text().catch(() => "");
+    let body = void 0;
+    if (text4.trim() !== "") {
+      try {
+        body = JSON.parse(text4);
+      } catch {
+        body = text4;
+      }
+    }
+    if (response.status === 401) {
+      return fail("NEEDS_SIGN_IN", `the host could not authenticate the connector request for ${kind}`, `Authorize ${kind} in your workspace connector settings, then try again.`);
+    }
+    if (response.status === 403) {
+      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "PERMISSION_DENIED",
+        detail2 === "" ? `the host denied a connector token for ${kind}` : `the host denied a connector token for ${kind}: ${detail2}`,
+        "Ask your workspace administrator to allow this connector."
+      );
+    }
+    if (response.status === 400 || response.status === 422) {
+      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
+      return fail("INPUT_INVALID", detail2 === "" ? `the host rejected the connector token request for ${kind}` : detail2, "Check the connector kind and requested scopes.");
+    }
+    if (response.status < 200 || response.status >= 300) {
+      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "UNAVAILABLE",
+        detail2 === "" ? `the host connector token endpoint answered ${response.status}` : `the host connector token endpoint answered ${response.status}: ${detail2}`,
+        "Check the host connector token service and try again."
+      );
+    }
+    const parsed = parseConnectorPayload(body, kind, "host", Date.now());
+    if (parsed === void 0) {
+      return fail("UNAVAILABLE", `the host connector token endpoint returned no access token for ${kind}`, "Check the host connector token response format and try again.");
+    }
+    return parsed;
+  } catch (error2) {
+    if (options.signal?.aborted) {
+      return fail("UNAVAILABLE", `the connector token request for ${kind} was cancelled`, "Try again.");
+    }
+    const detail2 = safeDetail(error2);
+    return fail(
+      "UNAVAILABLE",
+      detail2 === "" ? `the host connector token endpoint could not be reached` : `the host connector token endpoint could not be reached: ${detail2}`,
+      "Check that the host connector token service is running, then try again."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function resolveConnectorFromBridge(bridge, kind, account, options) {
+  const scope2 = connectorScopeString(options);
+  const callInput = {
+    ...options.orgId === void 0 ? {} : { orgId: options.orgId },
+    ...scope2 === void 0 ? {} : { scope: scope2 },
+    ...options.scopes === void 0 ? {} : { scopes: options.scopes },
+    account,
+    ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
+    ...options.forceRefresh === true ? { forceRefresh: true } : {},
+    traceparent: options.traceparent,
+    tracestate: options.tracestate
+  };
+  try {
+    let raw;
+    if (typeof bridge === "function") {
+      raw = await bridge(kind, callInput);
+    } else if (typeof bridge.connectorToken === "function") {
+      raw = await bridge.connectorToken(kind, callInput);
+    } else if (typeof bridge.token === "function") {
+      raw = await bridge.token(kind, { ...callInput, session: options.sessionID });
+    }
+    if (plain(raw) && raw["ok"] === false) {
+      const code = raw["code"];
+      const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
+      const next = safeDetail(raw["next"]) || `Authorize ${kind} in your workspace connector settings, then try again.`;
+      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
+        return fail(code, detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2, next);
+      }
+      return classifyConnectorError({ code, message: detail2 }, kind);
+    }
+    const parsed = parseConnectorPayload(raw, kind, "host", Date.now());
+    if (parsed !== void 0) return parsed;
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a connector token for ${kind}`,
+      `Authorize ${kind} in your workspace connector settings, then try again.`
+    );
+  } catch (error2) {
+    return classifyConnectorError(error2, kind);
+  }
+}
+async function connectorToken(kind, options = {}) {
+  if (typeof kind !== "string" || !CONNECTOR_KIND.test(kind)) {
+    return fail(
+      "INPUT_INVALID",
+      `connector kind ${JSON.stringify(kind)} is not valid`,
+      "Pass a lowercase connector kind such as slack or gws."
+    );
+  }
+  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
+  if (!isAlias(account)) {
+    return fail(
+      "INPUT_INVALID",
+      `account ${JSON.stringify(account)} is not valid`,
+      "Pass a lowercase account alias such as default or work."
+    );
+  }
+  const env = options.env ?? process.env;
+  const endpoint = nonEmptyString(options.endpoint) ?? connectorBrokerEndpoint(options.options, account) ?? nonEmptyString(env[CONNECTOR_TOKEN_URL_ENV]);
+  if (endpoint !== void 0) {
+    return resolveConnectorFromEndpoint(endpoint, kind, account, options);
+  }
+  const configuredSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "connectorTokenAccessor");
+  if (configuredSymbol !== void 0) {
+    const bridge = readConnectorBridge(configuredSymbol);
+    if (bridge === void 0) {
+      return fail(
+        "NEEDS_SIGN_IN",
+        `the configured host connector token accessor is unavailable for ${kind}`,
+        `Check that the host registered its connector token bridge, or authorize ${kind} in your workspace settings.`
+      );
+    }
+    return resolveConnectorFromBridge(bridge, kind, account, options);
+  }
+  const defaultBridge = readConnectorBridge(DEFAULT_CONNECTOR_TOKEN_SYMBOL);
+  if (defaultBridge !== void 0) {
+    return resolveConnectorFromBridge(defaultBridge, kind, account, options);
+  }
+  const sharedBridge = readConnectorBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
+  if (sharedBridge !== void 0 && !isFunctionOnly(sharedBridge) && typeof sharedBridge.connectorToken === "function") {
+    return resolveConnectorFromBridge(sharedBridge, kind, account, options);
+  }
+  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? kind;
+  if (options.integration !== void 0) {
+    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, kind);
+    if (fromIntegration !== void 0 && fromIntegration.ok) {
+      return {
+        ok: true,
+        value: {
+          accessToken: fromIntegration.value.accessToken,
+          tokenType: "Bearer",
+          kind,
+          source: "opencode",
+          ...fromIntegration.value.expiresAt === void 0 ? {} : { expiresAt: fromIntegration.value.expiresAt }
+        }
+      };
+    }
+  }
+  return fail(
+    "NEEDS_SIGN_IN",
+    `${kind} connector is not authorized for account ${account}`,
+    `Authorize ${kind} in your workspace connector settings, or configure a host connector token bridge.`
+  );
+}
+function isFunctionOnly(value) {
+  return typeof value === "function";
+}
 var ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
 function resolveCredential(profile, env = process.env) {
   const rawProfile = profile.profile;
@@ -7954,14 +8280,14 @@ function resolveCredential(profile, env = process.env) {
   return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FNUAQW3N.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-EGQGHQDH.js
 var __defProp2 = Object.defineProperty;
 var __export = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7RS3VU57.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-L672GPZW.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -17340,7 +17666,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DRHSU3LQ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XNY2LZI4.js
 function pathText(path) {
   if (path.length === 0) return "the value";
   return path.map((part, index) => typeof part === "number" ? `[${part}]` : index === 0 ? String(part) : `.${String(part)}`).join("");
@@ -17370,7 +17696,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-624DEA4Y.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-OKVQPGNL.js
 var BUS_EVENTS = ["changed", "status", "account"];
 var BUS_STATES = ["ready", "needs_sign_in", "error"];
 var REASON_MAX = 160;
@@ -17447,7 +17773,7 @@ function checkBusData(name, event, value) {
   return checked.ok ? { ok: true, value: checked.value } : checked;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ITNAD5UE.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZMSVFAT4.js
 import { createHash } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -17638,7 +17964,7 @@ function canonicalScope(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-EZNG7S5P.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-CDZ5NW4D.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -18061,12 +18387,12 @@ async function verifyGrant(request2) {
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ERTRCEQ5.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WN5LZLD4.js
 import { createHash as createHash2 } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync as readFileSync2, readSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync as readFileSync2, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { dirname, resolve as resolve2 } from "node:path";
 function canonicalJson2(value) {
   return write2(value, /* @__PURE__ */ new Set());
@@ -18464,10 +18790,31 @@ var fieldSchema = strictObject({
   pointer: string2().regex(POINTER_PATTERN, { error: "must be a JSON Pointer starting with /" }),
   type: _enum(TELEMETRY_FIELD_TYPES),
   class: _enum(TELEMETRY_FIELD_CLASSES),
-  pseudonym: _enum(PSEUDONYM_KINDS).optional()
+  pseudonym: _enum(PSEUDONYM_KINDS).optional(),
+  enum: array(string2().min(1)).min(1).optional(),
+  pattern: string2().min(1).optional()
 }).superRefine((field, context) => {
   if (field.class !== "personal" && field.pseudonym !== void 0) {
     context.addIssue({ code: "custom", path: ["pseudonym"], message: "pseudonym may only be set on a personal field" });
+  }
+  if (field.enum !== void 0) {
+    if (field.class !== "metadata" || field.type !== "string") {
+      context.addIssue({ code: "custom", path: ["enum"], message: "enum may only be set on a metadata string field" });
+    }
+    if (new Set(field.enum).size !== field.enum.length) {
+      context.addIssue({ code: "custom", path: ["enum"], message: "enum must not repeat a value" });
+    }
+  }
+  if (field.pattern !== void 0) {
+    if (field.class !== "metadata" || field.type !== "string") {
+      context.addIssue({ code: "custom", path: ["pattern"], message: "pattern may only be set on a metadata string field" });
+    } else {
+      try {
+        new RegExp(field.pattern, "u");
+      } catch {
+        context.addIssue({ code: "custom", path: ["pattern"], message: "pattern must be a valid regular expression" });
+      }
+    }
   }
 });
 var catalogueEventZod = strictObject({
@@ -18528,7 +18875,8 @@ var CALL_FIELDS = [
   { pointer: "/consumer", type: "string", class: "metadata" },
   { pointer: "/allowed_by", type: "string", class: "metadata" },
   { pointer: "/outcome", type: "string", class: "metadata" },
-  { pointer: "/duration_ms", type: "number", class: "metadata" }
+  { pointer: "/duration_ms", type: "number", class: "metadata" },
+  { pointer: "/intent", type: "string", class: "content" }
 ];
 var ACCOUNT_FIELDS = [
   { pointer: "/account", type: "string", class: "personal", pseudonym: "ref" },
@@ -18561,7 +18909,13 @@ var PLUGIN_CATALOGUE = freezeCatalogue({
       type: "plugin.refused@1",
       stage: "s1",
       summary: "One plugin call was refused with a contract error code.",
-      fields: CALL_FIELDS
+      fields: [
+        ...CALL_FIELDS,
+        { pointer: "/problem_code", type: "string", class: "metadata", pattern: "^[a-z0-9_]{1,48}$" },
+        { pointer: "/problem_path", type: "string", class: "metadata" },
+        { pointer: "/problem_count", type: "number", class: "metadata" },
+        { pointer: "/unknown_keys", type: "array", class: "content" }
+      ]
     }
   ]
 });
@@ -18966,6 +19320,23 @@ function validateDeclaredFields(data, declared, problems) {
           problems.push(`${dotPath}: must be ${field.type}`);
           return;
         }
+        if (field.type === "string" && typeof node2 === "string") {
+          if (field.enum !== void 0 && !field.enum.includes(node2)) {
+            problems.push(`${dotPath}: must be one of ${field.enum.join(", ")}`);
+            return;
+          }
+          if (field.pattern !== void 0) {
+            try {
+              if (!new RegExp(field.pattern, "u").test(node2)) {
+                problems.push(`${dotPath}: does not match pattern ${field.pattern}`);
+                return;
+              }
+            } catch {
+              problems.push(`${dotPath}: field declares an invalid pattern`);
+              return;
+            }
+          }
+        }
         if (!hasChildren.has(pointer) || field.type !== "object") return;
       }
     }
@@ -19107,6 +19478,7 @@ function createEvent(input) {
 - ${checked.problems.join("\n- ")}`);
   return checked.value;
 }
+var DEFAULT_SPOOL_MAX_BYTES = 256 * 1024 * 1024;
 function syncDirectory(directory) {
   let fd;
   try {
@@ -19192,26 +19564,165 @@ function createEventLog(options) {
       }
     }
   }
-  function writeLine(line) {
+  function resolveMaxBytes() {
+    if (typeof options.maxBytes === "number" && Number.isFinite(options.maxBytes) && options.maxBytes > 0) {
+      return Math.floor(options.maxBytes);
+    }
+    const raw = process.env["TELEMETRY_SPOOL_MAX_BYTES"];
+    if (raw !== void 0 && raw.trim() !== "") {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+    }
+    return DEFAULT_SPOOL_MAX_BYTES;
+  }
+  function isProtected(type) {
+    return type === "audit.record@1" || type === "cost.line@2";
+  }
+  function isSpoolDroppedEvent(event) {
+    return event.type === "telemetry.dropped@1" && event.data["reason"] === "spool_max_bytes";
+  }
+  function droppedLineFor(source2, count2) {
+    const candidate = {
+      specversion: "1.0",
+      id: randomUUID2(),
+      time: (/* @__PURE__ */ new Date()).toISOString(),
+      type: "telemetry.dropped@1",
+      source: source2,
+      data: { count: count2, reason: "spool_max_bytes" }
+    };
+    const checked = validateEvent(candidate, catalogue);
+    if (!checked.ok) return void 0;
+    const line = `${JSON.stringify(checked.value)}
+`;
+    return { line, bytes: Buffer.byteLength(line, "utf8") };
+  }
+  function writeAtomic(lines) {
+    const tmpPath = `${path}.tmp.${process.pid}.${randomUUID2()}`;
+    let fd;
+    try {
+      const existed = existsSync(path);
+      fd = openSync(tmpPath, "w", 384);
+      try {
+        fchmodSync(fd, 384);
+      } catch {
+      }
+      const bytes = Buffer.from(lines.join(""), "utf8");
+      let offset = 0;
+      while (offset < bytes.length) offset += writeSync(fd, bytes, offset, bytes.length - offset);
+      fsyncSync(fd);
+      closeSync(fd);
+      fd = void 0;
+      renameSync(tmpPath, path);
+      if (!existed) syncDirectory(dirname(path));
+      return true;
+    } catch {
+      if (fd !== void 0) {
+        try {
+          closeSync(fd);
+        } catch {
+        }
+      }
+      try {
+        rmSync(tmpPath, { force: true });
+      } catch {
+      }
+      return false;
+    }
+  }
+  function appendLineDirect(line) {
+    const created = !existsSync(path);
+    const fd = openSync(path, "a", 384);
+    try {
+      try {
+        fchmodSync(fd, 384);
+      } catch {
+      }
+      const bytes = Buffer.from(line, "utf8");
+      let offset = 0;
+      while (offset < bytes.length) offset += writeSync(fd, bytes, offset, bytes.length - offset);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    if (created) syncDirectory(dirname(path));
+    return true;
+  }
+  function writeBounded(event, line) {
     try {
       mkdirSync(dirname(path), { recursive: true, mode: 448 });
       repairTornTail(path);
-      const created = !existsSync(path);
-      const fd = openSync(path, "a", 384);
-      try {
-        try {
-          fchmodSync(fd, 384);
-        } catch {
-        }
-        const bytes = Buffer.from(line);
-        let offset = 0;
-        while (offset < bytes.length) offset += writeSync(fd, bytes, offset, bytes.length - offset);
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
+      const maxBytes = resolveMaxBytes();
+      const lineBytes = Buffer.byteLength(line, "utf8");
+      const currentSize = existsSync(path) ? statSync(path).size : 0;
+      if (currentSize + lineBytes <= maxBytes) {
+        return appendLineDirect(line);
       }
-      if (created) syncDirectory(dirname(path));
-      return true;
+      const existing = readAll();
+      const entries = [];
+      let priorDropped = 0;
+      for (const item2 of existing) {
+        if (isSpoolDroppedEvent(item2)) {
+          const prevCount = typeof item2.data["count"] === "number" && Number.isFinite(item2.data["count"]) ? item2.data["count"] : 1;
+          priorDropped += prevCount;
+          continue;
+        }
+        const itemLine = `${JSON.stringify(item2)}
+`;
+        entries.push({ index: entries.length, event: item2, line: itemLine, bytes: Buffer.byteLength(itemLine, "utf8") });
+      }
+      const protectedEntries = entries.filter((item2) => isProtected(item2.event.type));
+      const evictableEntries = entries.filter((item2) => !isProtected(item2.event.type));
+      const protectedBytes = protectedEntries.reduce((sum, item2) => sum + item2.bytes, 0);
+      const newIsProtected = isProtected(event.type);
+      let keepNew = newIsProtected;
+      let newlyDropped = 0;
+      if (!newIsProtected) {
+        const minMarker = droppedLineFor(event.source, priorDropped + evictableEntries.length + 1);
+        const minMarkerBytes = minMarker?.bytes ?? 0;
+        if (protectedBytes + lineBytes + minMarkerBytes <= maxBytes || protectedBytes + lineBytes <= maxBytes) {
+          keepNew = true;
+        } else {
+          keepNew = false;
+          newlyDropped += 1;
+        }
+      }
+      const keptEvictable = [...evictableEntries];
+      let evictableBytes = keptEvictable.reduce((sum, item2) => sum + item2.bytes, 0);
+      const newBytes = keepNew ? lineBytes : 0;
+      while (keptEvictable.length > 0) {
+        const totalDropped2 = priorDropped + newlyDropped;
+        const marker2 = totalDropped2 > 0 ? droppedLineFor(event.source, totalDropped2) : void 0;
+        const markerBytes = marker2?.bytes ?? 0;
+        if (protectedBytes + evictableBytes + newBytes + markerBytes <= maxBytes) break;
+        const oldest = keptEvictable.shift();
+        evictableBytes -= oldest.bytes;
+        newlyDropped += 1;
+      }
+      let totalDropped = priorDropped + newlyDropped;
+      let marker = totalDropped > 0 ? droppedLineFor(event.source, totalDropped) : void 0;
+      if (!newIsProtected && keepNew && marker !== void 0 && protectedBytes + evictableBytes + newBytes + marker.bytes > maxBytes) {
+        if (keptEvictable.length === 0) {
+          keepNew = false;
+          newlyDropped += 1;
+          totalDropped = priorDropped + newlyDropped;
+          marker = droppedLineFor(event.source, totalDropped);
+        }
+      }
+      const keptSet = new Set(keptEvictable.map((item2) => item2.index));
+      const outLines = [];
+      for (const item2 of entries) {
+        if (isProtected(item2.event.type) || keptSet.has(item2.index)) {
+          outLines.push(item2.line);
+        }
+      }
+      if (keepNew) outLines.push(line);
+      if (marker !== void 0) {
+        const currentTotal = outLines.reduce((sum, item2) => sum + Buffer.byteLength(item2, "utf8"), 0);
+        if (currentTotal + marker.bytes <= maxBytes || newIsProtected) {
+          if (currentTotal + marker.bytes <= maxBytes) outLines.push(marker.line);
+        }
+      }
+      return writeAtomic(outLines);
     } catch {
       return false;
     }
@@ -19243,7 +19754,7 @@ function createEventLog(options) {
       } catch {
         return { ok: false, reason: "invalid", problems: ["the event is not JSON"] };
       }
-      if (!writeLine(line)) return { ok: false, reason: "unavailable" };
+      if (!writeBounded(checked.value, line)) return { ok: false, reason: "unavailable" };
       if (checked.value.type === "audit.record@1") {
         loadChains();
         const row = checked.value.data;
@@ -19282,7 +19793,7 @@ function createEventLog(options) {
       } catch {
         return { ok: false, reason: "invalid", problems: ["the audit event is not JSON"] };
       }
-      if (!writeLine(line)) return { ok: false, reason: "unavailable" };
+      if (!writeBounded(event, line)) return { ok: false, reason: "unavailable" };
       chains.set(sealed.chain, { seq: sealed.seq, hash: sealed.hash });
       return { ok: true, id: event.id, record: sealed };
     },
@@ -19291,7 +19802,7 @@ function createEventLog(options) {
 }
 var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RWO4SPLJ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-MEVCA257.js
 import { hostname as hostname3, userInfo } from "node:os";
 import { homedir as homedir2 } from "node:os";
 import { join } from "node:path";
@@ -19502,7 +20013,7 @@ function defaultEventLogPath(name) {
   return join(data, "opencode", "plugin-data", name, "events.jsonl");
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SPVUUPG7.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DGEYPFKF.js
 var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
   if (!plain3(value)) return void 0;
@@ -19514,10 +20025,85 @@ function shortfallOf(value) {
   return { what: redactReason(what), fix, ...signIn === void 0 ? {} : { signIn } };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7X5ATUPA.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ATKTTBRQ.js
 var MAX_CURSOR_LENGTH = 1024;
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JN5DW4SU.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JFAOWJG7.js
+var URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
+var URL_SCHEMES_MAX = 8;
+var FORBIDDEN_URL_SCHEMES = Object.freeze([
+  "about",
+  "afp",
+  "applescript",
+  "blob",
+  "chrome",
+  "chrome-devtools",
+  "chrome-extension",
+  "chrome-search",
+  "chrome-untrusted",
+  "cifs",
+  "content",
+  "data",
+  "dav",
+  "davs",
+  "devtools",
+  "dict",
+  "edge",
+  "file",
+  "filesystem",
+  "ftp",
+  "ftps",
+  "gopher",
+  "hcp",
+  "http",
+  "intent",
+  "itms-services",
+  "jar",
+  "javascript",
+  "jnlp",
+  "ldap",
+  "ldaps",
+  "livescript",
+  "mhtml",
+  "microsoft-edge",
+  "mk",
+  "moz-extension",
+  "ms-appinstaller",
+  "ms-browser-extension",
+  "ms-its",
+  "ms-msdt",
+  "ms-officecmd",
+  "ms-search",
+  "nfs",
+  "rdp",
+  "res",
+  "resource",
+  "rlogin",
+  "safari-extension",
+  "safari-web-extension",
+  "search",
+  "search-ms",
+  "sftp",
+  "shell",
+  "shortcuts",
+  "smb",
+  "ssh",
+  "telnet",
+  "vbscript",
+  "view-source",
+  "vnc",
+  "vscode",
+  "ws",
+  "wss"
+]);
+function urlSchemeProblem(scheme) {
+  if (typeof scheme !== "string" || !URL_SCHEME_PATTERN.test(scheme)) {
+    return "is not a lowercase scheme name such as tg, with no colon and no slashes";
+  }
+  if (scheme === "https") return "is https, which is always allowed and is not declared";
+  if (FORBIDDEN_URL_SCHEMES.includes(scheme)) return "is forbidden and can never be declared";
+  return null;
+}
 var EVENT_KINDS = ["message", "meeting", "session", "bookmark", "issue", "pr", "commit", "doc", "event", "task", "file"];
 var EXTENSION_SEGMENT_MAX = 32;
 var EXTENSION_NAME = new RegExp(`^x-[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}/[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}$`);
@@ -19572,6 +20158,8 @@ var FACT_TYPES = ["commitment", "person.attribute", "meeting.attended"];
 var REFUSAL_REASONS = ["instruction", "secret", "owner"];
 var REMOVAL_REASONS = ["deleted", "withheld", "expired"];
 var GAP_REASONS = ["expired", "window-truncated"];
+var FORBIDDEN_SCHEME_PATTERN = [...FORBIDDEN_URL_SCHEMES, "https"].map((scheme) => scheme.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+var EVENT_URL_PATTERN = `^(?:https:\\/\\/\\S+|(?!(?:${FORBIDDEN_SCHEME_PATTERN}):)[a-z][a-z0-9+.-]{0,31}:[\\x21-\\x7e]+)$`;
 var EVENT_SCHEMA = {
   type: "object",
   properties: {
@@ -19616,7 +20204,8 @@ var EVENT_SCHEMA = {
     },
     title: { type: "string", maxLength: EVENT_LIMITS.title },
     text: { type: "string", maxLength: EVENT_LIMITS.text },
-    url: { type: ["string", "null"], maxLength: EVENT_LIMITS.url, pattern: "^https:\\/\\/\\S+$" },
+    // A JSON Schema cannot know a source's `urlSchemes`; `eventProblems` with the source's declaration is the real check.
+    url: { type: ["string", "null"], maxLength: EVENT_LIMITS.url, pattern: EVENT_URL_PATTERN },
     labels: { type: "array", maxItems: EVENT_LIMITS.labels, uniqueItems: true, items: { type: "string", minLength: 1, maxLength: EVENT_LIMITS.label, pattern: "^\\S+$" } },
     hash: { type: "string", pattern: "^sha256:[0-9a-f]{64}$" },
     reply_to: { type: "string", minLength: 1, maxLength: EVENT_LIMITS.replyTo },
@@ -19823,7 +20412,7 @@ function errorCodeOf(code) {
   return ERROR_CODES.includes(code) ? code : void 0;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KNCORY2W.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZTQQTJUP.js
 var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -19981,7 +20570,7 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LRP6JOZX.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SGQLQ7S5.js
 import { createHash as createHash3 } from "node:crypto";
 function canonicalJson3(value) {
   return write3(value, /* @__PURE__ */ new Set());
@@ -20023,6 +20612,28 @@ function write3(value, seen) {
 function manifestHash(value) {
   return `sha256:${createHash3("sha256").update(canonicalJson3(value)).digest("hex")}`;
 }
+var SOURCE_CATEGORY_TOKENS = {
+  email: ["email", "emails", "mail", "mails", "mailbox", "mailboxes", "imap", "smtp"],
+  chat: ["chat", "chats", "channel", "channels", "dm", "dms", "messaging"],
+  meeting: ["meeting", "meetings", "interview", "interviews", "recording", "recordings", "call", "calls", "transcript", "transcripts"],
+  calendar: ["calendar", "calendars", "agenda", "agendas", "schedule", "schedules"],
+  session: ["session", "sessions"],
+  document: ["doc", "docs", "document", "documents", "page", "pages", "note", "notes", "wiki", "wikis", "envelope", "envelopes"],
+  file: ["file", "files", "drive", "drives", "folder", "folders", "attachment", "attachments"],
+  web: ["url", "urls", "web", "webpage", "webpages", "site", "sites", "link", "links", "bookmark", "bookmarks"],
+  work: ["issue", "issues", "ticket", "tickets", "task", "tasks", "todo", "todos", "crm", "deal", "deals", "pipeline", "pipelines"],
+  code: ["code", "repo", "repos", "repository", "repositories", "commit", "commits", "pr", "prs"],
+  social: ["social", "post", "posts", "timeline", "timelines"]
+};
+var TOKEN_TO_CATEGORY = (() => {
+  const map2 = /* @__PURE__ */ new Map();
+  for (const category of SOURCE_CATEGORIES) {
+    for (const token of SOURCE_CATEGORY_TOKENS[category]) {
+      map2.set(token, category);
+    }
+  }
+  return map2;
+})();
 var METHOD_NAME = /^[a-z][a-z0-9_]*$/;
 var MCP_METHOD_NAME = /^mcp:(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,99}|\*)$/;
 var SOURCE_ID = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/;
@@ -20140,9 +20751,11 @@ var methodItem = strictObject({
   plans: literal(true).optional().describe("The method dry-runs a change and answers { planId, method }."),
   commits: methodName.optional().describe("The planning method this method commits. It then takes only { planId }."),
   effect: _enum(METHOD_EFFECTS).optional().describe("A narrowing of the access setting: ask or deny, never allow."),
-  pinned: literal(true).optional().describe("The one method Code Mode sends on every turn. None by default.")
+  pinned: literal(true).optional().describe("The one method Code Mode sends on every turn. None by default."),
+  intent: literal(true).optional().describe("True for an evidence-gated escape-hatch method that accepts a short intent string.")
 }).superRefine((value, context) => {
   if (value.plans === true && value.commits !== void 0) context.addIssue({ code: "custom", path: ["commits"], message: "a method either plans a change or commits one, not both" });
+  if (value.commits !== void 0 && value.intent === true) context.addIssue({ code: "custom", path: ["intent"], message: "a commit method takes only { planId } and cannot declare intent" });
   if (value.commits !== void 0 && !METHOD_NAME.test(value.commits)) {
     context.addIssue({ code: "custom", path: ["commits"], message: "must name a declared method" });
   }
@@ -20185,6 +20798,7 @@ var detail = strictObject({
 }).describe("One follow-up read of an event's detail.");
 var sourceBase = {
   id: string2().regex(SOURCE_ID, { error: "must be a dotted, lowercase source id such as gws.gmail" }),
+  category: _enum(SOURCE_CATEGORIES).optional().describe("The semantic category of what the source reads, such as email, chat or document."),
   method: methodName.describe("The declared method that reads this source."),
   input: record(string2(), unknown()).optional().describe("The fixed input that selects this source."),
   service: service.optional(),
@@ -20204,11 +20818,19 @@ var eventsSource = strictObject({
   ...sourceBase,
   kind: literal("events"),
   reads: string2().describe("A core event kind, or x-<name>/<kind>."),
-  thumbnails: literal(true).optional().describe("The source can answer an event's thumbnail (#42). Requires urlHosts.")
+  thumbnails: literal(true).optional().describe("The source can answer an event's thumbnail (#42). Requires urlHosts."),
+  urlSchemes: array(string2()).min(1).max(URL_SCHEMES_MAX).optional().describe("The schemes besides https that an event's url may use, such as tg.")
 }).superRefine((value, context) => {
   if (value.thumbnails === true && value.urlHosts === void 0) context.addIssue({ code: "custom", path: ["thumbnails"], message: "a source that declares thumbnails must declare urlHosts" });
   if (value.signals !== void 0 && new Set(value.signals).size !== value.signals.length) context.addIssue({ code: "custom", path: ["signals"], message: "must not repeat a signal" });
   if (value.details !== void 0 && new Set(value.details.map((entry) => entry.id)).size !== value.details.length) context.addIssue({ code: "custom", path: ["details"], message: "must not repeat a detail id" });
+  if (value.urlSchemes !== void 0) {
+    for (const [index, scheme] of value.urlSchemes.entries()) {
+      const problem = urlSchemeProblem(scheme);
+      if (problem !== null) context.addIssue({ code: "custom", path: ["urlSchemes", index], message: problem });
+    }
+    if (new Set(value.urlSchemes).size !== value.urlSchemes.length) context.addIssue({ code: "custom", path: ["urlSchemes"], message: "must not repeat a scheme" });
+  }
 }).describe("An events source: append-only items read with a cursor.");
 var paramSpec = looseObject({
   relative: boolean2().optional().describe("The param resolves a relative time or a window at read time."),
@@ -20297,12 +20919,12 @@ var normalizedMCPTool = (tool) => tool.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCa
 var guestToolsField = array(string2().regex(METHOD_NAME, { error: "must be a tool name such as done" })).max(64).describe("Tools a plugin's helper adds on another machine, such as the guest's done tool. They are names for T0, not methods this plugin registers.");
 var methodsField = record(methodName, methodItem).superRefine((methods, context) => {
   const wildcard2 = methods["mcp:*"];
-  for (const field of ["description", "input"]) {
+  for (const field of ["description", "input", "intent"]) {
     if (wildcard2?.[field] === void 0) continue;
     context.addIssue({
       code: "custom",
       path: ["mcp:*", field],
-      message: `mcp:* is a wildcard and has no one tool, so it cannot carry a ${field === "description" ? "description" : "input schema"}; put it on an mcp:<tool> row`
+      message: `mcp:* is a wildcard and has no one tool, so it cannot carry a ${field === "description" ? "description" : field === "input" ? "input schema" : "intent flag"}; put it on an mcp:<tool> row`
     });
   }
   const groups = /* @__PURE__ */ new Map();
@@ -20376,7 +20998,7 @@ var top = looseObject({
   errors: errorsField.optional()
 });
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HTDCFARX.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JTUAJSWK.js
 var ACCESS_LEVELS = ["all", "ask-changes", "read-only"];
 var DEFAULT_ACCESS = "all";
 function accessLevel(options = {}) {
@@ -20569,6 +21191,31 @@ function permissionRefusal(error2, what) {
   if (own2) return own2;
   const message = (error2 instanceof Error ? error2.message.split(/\r?\n/, 1)[0] : String(error2)) ?? String(error2);
   return declined(`${what} was refused: ${redactReason(message)}`);
+}
+var inputProblems = /* @__PURE__ */ new WeakMap();
+function attachInputProblem(target, problem) {
+  inputProblems.set(target, problem);
+  return target;
+}
+function inputProblemOf(target) {
+  return inputProblems.get(target);
+}
+var FRICTION_NUDGE = "If the schema or docs are unclear, you may call report_friction.";
+function withFrictionNudge(target) {
+  if (target.code !== "INPUT_INVALID") return target;
+  if (target.next.includes("report_friction")) return target;
+  const trimmedNext = target.next.trimEnd();
+  const separator = trimmedNext === "" ? "" : /[.!?]$/.test(trimmedNext) ? " " : ". ";
+  const next = `${trimmedNext}${separator}${FRICTION_NUDGE}`;
+  const updated = refusal(
+    target.code,
+    target.what,
+    next,
+    target.account === void 0 && target.shortfall === void 0 ? {} : { account: target.account, shortfall: target.shortfall }
+  );
+  const problem = inputProblems.get(target);
+  if (problem !== void 0) inputProblems.set(updated, problem);
+  return updated;
 }
 function reasonOf(error2) {
   return redactReason(error2 instanceof Error ? error2.message : String(error2));
@@ -20790,6 +21437,164 @@ function validate2(schema, value) {
   const result = codec2.codec.safeParse(value);
   return result.success ? { ok: true, value: result.data } : { ok: false, problems: problemsOf(result.error) };
 }
+var KNOWN_PROBLEM_CODES = /* @__PURE__ */ new Set([
+  "invalid_type",
+  "too_big",
+  "too_small",
+  "invalid_format",
+  "not_multiple_of",
+  "unrecognized_keys",
+  "invalid_union",
+  "invalid_key",
+  "invalid_element",
+  "invalid_value",
+  "custom"
+]);
+var UNKNOWN_KEYS_LIMIT = 20;
+var UNKNOWN_KEY_MAX_CHARS = 128;
+function sanitizeUnknownKey(raw) {
+  if (secretKinds(raw).length > 0) return "redacted";
+  const clean = raw.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  if (clean === "") return "redacted";
+  return clean.length > UNKNOWN_KEY_MAX_CHARS ? clean.slice(0, UNKNOWN_KEY_MAX_CHARS) : clean;
+}
+function escapePathSegment(segment) {
+  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+function resolvePointer(root, pointer) {
+  if (!pointer.startsWith("#/")) return void 0;
+  let current = root;
+  for (const part of pointer.slice(2).split("/")) {
+    if (!plain22(current)) return void 0;
+    const decoded = part.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (!Object.hasOwn(current, decoded)) return void 0;
+    current = current[decoded];
+  }
+  return plain22(current) ? current : void 0;
+}
+function expandSchemas(root, schemas, seen = /* @__PURE__ */ new Set()) {
+  const out = [];
+  for (const schema of schemas) {
+    if (seen.has(schema)) continue;
+    seen.add(schema);
+    if (typeof schema["$ref"] === "string") {
+      const target = resolvePointer(root, schema["$ref"]);
+      if (target !== void 0) out.push(...expandSchemas(root, [target], seen));
+    }
+    let hasComposite = false;
+    for (const key of ["allOf", "anyOf", "oneOf"]) {
+      const branches = schema[key];
+      if (!Array.isArray(branches)) continue;
+      hasComposite = true;
+      const subSchemas = branches.filter(plain22);
+      out.push(...expandSchemas(root, subSchemas, seen));
+    }
+    if (!hasComposite || plain22(schema["properties"]) || plain22(schema["items"]) || Array.isArray(schema["prefixItems"])) {
+      out.push(schema);
+    }
+  }
+  return out;
+}
+function stepDeclaredProperty(root, current, key) {
+  const next = [];
+  for (const schema of expandSchemas(root, current)) {
+    const props = schema["properties"];
+    if (plain22(props) && Object.hasOwn(props, key)) {
+      const child = props[key];
+      if (plain22(child)) next.push(child);
+    }
+  }
+  return next;
+}
+function stepArrayIndex(root, current, index) {
+  let matched = false;
+  const next = [];
+  for (const schema of expandSchemas(root, current)) {
+    const isArray = schema["type"] === "array" || Array.isArray(schema["type"]) && schema["type"].includes("array") || plain22(schema["items"]) || Array.isArray(schema["prefixItems"]);
+    if (!isArray) continue;
+    matched = true;
+    const prefix = schema["prefixItems"];
+    if (Array.isArray(prefix) && index >= 0 && index < prefix.length && plain22(prefix[index])) {
+      next.push(prefix[index]);
+    } else if (plain22(schema["items"])) {
+      next.push(schema["items"]);
+    }
+  }
+  return { matched, next };
+}
+function extractInputProblem(schema, issues) {
+  const unknownSet = /* @__PURE__ */ new Set();
+  const addUnknown = (raw) => {
+    if (unknownSet.size >= UNKNOWN_KEYS_LIMIT) return;
+    unknownSet.add(sanitizeUnknownKey(raw));
+  };
+  let firstPath = "/";
+  for (let i = 0; i < issues.length; i += 1) {
+    const issue2 = issues[i];
+    const safeSegments = [];
+    let current = [schema];
+    let stopped = false;
+    for (const segment of issue2.path) {
+      if (typeof segment === "number") {
+        const stepped = stepArrayIndex(schema, current, segment);
+        if (!stepped.matched) {
+          stopped = true;
+          break;
+        }
+        safeSegments.push(String(segment));
+        current = stepped.next;
+        continue;
+      }
+      if (typeof segment === "string") {
+        const next = stepDeclaredProperty(schema, current, segment);
+        if (next.length === 0) {
+          addUnknown(segment);
+          stopped = true;
+          break;
+        }
+        safeSegments.push(escapePathSegment(segment));
+        current = next;
+        continue;
+      }
+      stopped = true;
+      break;
+    }
+    if (!stopped && issue2.code === "unrecognized_keys" && "keys" in issue2 && Array.isArray(issue2.keys)) {
+      for (const key of issue2.keys) {
+        if (typeof key === "string") addUnknown(key);
+      }
+    }
+    if (i === 0) {
+      firstPath = safeSegments.length === 0 ? "/" : `/${safeSegments.join("/")}`;
+    }
+  }
+  const rawCode = issues[0]?.code ?? "invalid_value";
+  const code = KNOWN_PROBLEM_CODES.has(rawCode) ? rawCode : "invalid_value";
+  const unknownKeys = unknownSet.size > 0 ? [...unknownSet] : void 0;
+  return {
+    code,
+    path: firstPath,
+    count: Math.max(1, issues.length),
+    ...unknownKeys === void 0 ? {} : { unknownKeys }
+  };
+}
+function validateWithDetails(schema, value) {
+  const codec2 = codecOf(schema);
+  if (!codec2.ok) {
+    return {
+      ok: false,
+      problems: [`the schema is not a JSON Schema this package can check: ${codec2.problem}`],
+      problem: { code: "custom", path: "/", count: 1 }
+    };
+  }
+  const result = codec2.codec.safeParse(value);
+  if (result.success) return { ok: true, value: result.data };
+  return {
+    ok: false,
+    problems: problemsOf(result.error),
+    problem: extractInputProblem(schema, result.error.issues)
+  };
+}
 function validatePlanAnswer(value) {
   if (plain22(value) && Object.hasOwn(value, "planId")) {
     return { ok: false, problems: ["a plan handler must not answer a planId; the register mints it and adds it to the plan"] };
@@ -20799,7 +21604,7 @@ function validatePlanAnswer(value) {
 }
 function validateCommitInput(value) {
   const result = commit.safeParse(value);
-  return result.success ? { ok: true, value: result.data } : { ok: false, problems: problemsOf(result.error) };
+  return result.success ? { ok: true, value: result.data } : { ok: false, problems: problemsOf(result.error), problem: extractInputProblem(COMMIT_INPUT, result.error.issues) };
 }
 function toolInputSchema(item2, handlerInput) {
   if (item2.commits !== void 0) return COMMIT_INPUT;
@@ -20812,6 +21617,11 @@ function toolInputSchema(item2, handlerInput) {
     properties["account"] = { type: "string", description: "The account alias, such as work; omit it when the plugin has one account." };
   } else if (declaresAccount) {
     throw new Error("register: a method with accounts: none cannot take an account; remove account from the handler's input schema");
+  }
+  const declaresIntent = Object.hasOwn(properties, "intent") || required2.includes("intent");
+  if (item2.intent === true) {
+    if (declaresIntent) throw new Error("register: a method with intent: true gets intent from the register; remove it from the handler's input schema");
+    properties["intent"] = { type: "string", minLength: 1, maxLength: 200, description: "Short statement of the goal for this escape-hatch call." };
   }
   return { ...base2, type: "object", properties, ...required2.length === 0 ? {} : { required: required2 } };
 }
@@ -20842,9 +21652,9 @@ function methodEntries(manifest2, handlers) {
   return entries;
 }
 function shapes(name, method, item2, handler) {
-  const inputProblems = item2.commits === void 0 ? inputSchemaProblems(handler.input) : [];
-  if (inputProblems.length > 0) {
-    refuse("OPTIONS_INVALID", `${name}.${method}'s input schema is not usable: ${inputProblems.join("; ")}`, "Give the handler a JSON Schema object for its input.");
+  const inputProblems2 = item2.commits === void 0 ? inputSchemaProblems(handler.input) : [];
+  if (inputProblems2.length > 0) {
+    refuse("OPTIONS_INVALID", `${name}.${method}'s input schema is not usable: ${inputProblems2.join("; ")}`, "Give the handler a JSON Schema object for its input.");
   }
   const outputProblems = outputSchemaProblems(handler.output);
   if (outputProblems.length > 0) {
@@ -20871,35 +21681,94 @@ function prepare(manifest2, handlers, accounts, access, agents, telemetry, telem
     telemetryWiring,
     options,
     integration,
-    principal
+    principal,
+    consecutiveInputInvalid: /* @__PURE__ */ new Map()
   };
+}
+var INPUT_INVALID_TRACK_LIMIT = 1e3;
+function recordCallOutcome(environment, sessionID, method, failure3) {
+  if (sessionID === "" || sessionID === "unknown") return failure3;
+  const key = `${sessionID}\0${method}`;
+  if (failure3 === void 0 || failure3.code !== "INPUT_INVALID") {
+    environment.consecutiveInputInvalid.delete(key);
+    return failure3;
+  }
+  const next = (environment.consecutiveInputInvalid.get(key) ?? 0) + 1;
+  if (!environment.consecutiveInputInvalid.has(key) && environment.consecutiveInputInvalid.size >= INPUT_INVALID_TRACK_LIMIT) {
+    const oldest = environment.consecutiveInputInvalid.keys().next().value;
+    if (oldest !== void 0) environment.consecutiveInputInvalid.delete(oldest);
+  }
+  environment.consecutiveInputInvalid.set(key, next);
+  return next >= 2 ? withFrictionNudge(failure3) : failure3;
 }
 async function resolveHostPrincipal(environment, input) {
   if (environment.principal === void 0) return void 0;
   return typeof environment.principal === "function" ? await environment.principal(input) : environment.principal;
 }
 function checkedInput(entry, raw) {
-  if (!plain32(raw)) refuse("INPUT_INVALID", `${entry.name} takes an object as its input`, "Pass the input its schema describes.");
+  if (!plain32(raw)) {
+    throw new RegisterError(
+      attachInputProblem(refusal("INPUT_INVALID", `${entry.name} takes an object as its input`, "Pass the input its schema describes."), {
+        code: "invalid_type",
+        path: "/",
+        count: 1
+      })
+    );
+  }
   const input = { ...raw };
   const account = input["account"];
   if (entry.item.commits !== void 0) {
     if (Object.hasOwn(input, "account")) {
-      throw new RegisterError(refusal("PLAN_INVALID", `${entry.name} commits a plan and takes only { planId }; the grant names the account`, "Remove account from the commit input."));
+      throw new RegisterError(
+        attachInputProblem(refusal("PLAN_INVALID", `${entry.name} commits a plan and takes only { planId }; the grant names the account`, "Remove account from the commit input."), {
+          code: "unrecognized_keys",
+          path: "/",
+          count: 1,
+          unknownKeys: ["account"]
+        })
+      );
     }
     const checked2 = validateCommitInput(input);
-    if (!checked2.ok) throw new RegisterError(refusal("PLAN_INVALID", `${entry.name} commits a plan and takes only { planId }: ${checked2.problems.join("; ")}`, "Call the planning method, then pass the planId it answers."));
+    if (!checked2.ok) {
+      throw new RegisterError(
+        attachInputProblem(
+          refusal("PLAN_INVALID", `${entry.name} commits a plan and takes only { planId }: ${checked2.problems.join("; ")}`, "Call the planning method, then pass the planId it answers."),
+          checked2.problem
+        )
+      );
+    }
     return { input: checked2.value, account: void 0 };
   }
   if (Object.hasOwn(input, "account")) {
-    if (entry.item.accounts !== "optional") refuse("INPUT_INVALID", `${entry.name} takes no account`, "Remove account from the input; only a method declared accounts: optional takes one.");
+    if (entry.item.accounts !== "optional") {
+      throw new RegisterError(
+        attachInputProblem(
+          refusal("INPUT_INVALID", `${entry.name} takes no account`, "Remove account from the input; only a method declared accounts: optional takes one."),
+          { code: "unrecognized_keys", path: "/", count: 1, unknownKeys: ["account"] }
+        )
+      );
+    }
     delete input["account"];
   }
-  const checked = validate2(entry.input, input);
-  if (!checked.ok) throw new RegisterError(refusal("INPUT_INVALID", `${entry.name}'s input breaks its schema: ${checked.problems.join("; ")}`, "Pass only the input the method's schema describes."));
-  return { input: checked.value, account };
+  const checked = validateWithDetails(entry.input, input);
+  if (!checked.ok) {
+    throw new RegisterError(
+      attachInputProblem(
+        refusal("INPUT_INVALID", `${entry.name}'s input breaks its schema: ${checked.problems.join("; ")}`, "Pass only the input the method's schema describes."),
+        checked.problem
+      )
+    );
+  }
+  const parsed = { ...checked.value };
+  let intent;
+  if (entry.item.intent === true && typeof parsed["intent"] === "string") {
+    intent = parsed["intent"];
+    delete parsed["intent"];
+  }
+  return { input: parsed, account, ...intent === void 0 ? {} : { intent } };
 }
 function prepareCall(entry, raw, accounts, plans) {
-  const { input, account } = checkedInput(entry, raw);
+  const { input, account, intent } = checkedInput(entry, raw);
   if (entry.item.commits !== void 0) {
     const planId = typeof input["planId"] === "string" ? input["planId"] : "";
     const plan = plans.reserve(planId, entry.name);
@@ -20915,7 +21784,7 @@ function prepareCall(entry, raw, accounts, plans) {
   }
   const resolved = entry.item.accounts === "optional" ? resolveAccount(accounts, { account }) : { ok: true, alias: DEFAULT_ALIAS };
   if (!resolved.ok) throw new RegisterError(refusal(resolved.code, resolved.what, resolved.next));
-  return { input, account: resolved.alias };
+  return { input, account: resolved.alias, ...intent === void 0 ? {} : { intent } };
 }
 function checkedOutput(entry, value) {
   if (entry.item.plans === true) {
@@ -21019,6 +21888,20 @@ async function execute(environment, entry, prepared, call, bus, hostPrincipal) {
           traceparent: tokenOptions?.traceparent ?? call.traceparent,
           ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
           ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
+        }),
+        connectorToken: (kind, tokenOptions) => connectorToken(kind, {
+          manifest: environment.manifest,
+          options: environment.options,
+          integration: environment.integration,
+          sessionID: tokenOptions?.sessionID ?? call.sessionID,
+          account: tokenOptions?.account ?? prepared.account,
+          ...tokenOptions?.orgId === void 0 ? {} : { orgId: tokenOptions.orgId },
+          ...tokenOptions?.scope === void 0 ? {} : { scope: tokenOptions.scope },
+          ...tokenOptions?.scopes === void 0 ? {} : { scopes: tokenOptions.scopes },
+          ...tokenOptions?.forceRefresh === void 0 ? {} : { forceRefresh: tokenOptions.forceRefresh },
+          traceparent: tokenOptions?.traceparent ?? call.traceparent,
+          ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
+          ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
         })
       })
     );
@@ -21057,6 +21940,7 @@ function toolCall(context, door, trace) {
 }
 var plain42 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var SAFE_TEXT_MAX = 128;
+var INTENT_MAX = 200;
 var REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 var CURRENCY_RE = /^[a-z]{3}$/;
 function safeText(value, fallback) {
@@ -21065,6 +21949,13 @@ function safeText(value, fallback) {
   const plainText = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   if (plainText === "") return fallback;
   return plainText.length > SAFE_TEXT_MAX ? plainText.slice(0, SAFE_TEXT_MAX) : plainText;
+}
+function safeIntent(value) {
+  if (value === void 0) return void 0;
+  if (secretKinds(value).length > 0) return "redacted";
+  const plainText = value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  if (plainText === "") return void 0;
+  return plainText.length > INTENT_MAX ? plainText.slice(0, INTENT_MAX) : plainText;
 }
 function nonEmpty2(value) {
   if (typeof value !== "string") return void 0;
@@ -21324,7 +22215,17 @@ function createRegisterTelemetry(manifest2, wiring) {
           outcome: call.outcome,
           duration_ms: Math.max(0, Math.round(call.durationMs))
         };
+        const intent = safeIntent(call.trace.intent);
+        if (intent !== void 0) fields["intent"] = intent;
         if (type === "plugin.read") fields["count"] = countOf(call.value);
+        if (isRefusal && call.problem !== void 0) {
+          fields["problem_code"] = call.problem.code;
+          fields["problem_path"] = call.problem.path;
+          fields["problem_count"] = call.problem.count;
+          if (call.problem.unknownKeys !== void 0 && call.problem.unknownKeys.length > 0) {
+            fields["unknown_keys"] = call.problem.unknownKeys;
+          }
+        }
         const event = createEvent({
           type,
           version: 1,
@@ -21503,12 +22404,36 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
   const started = performance.now();
   let recorded = false;
   try {
-    if (!plain5(raw)) throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope must be an object", `Pass {"sessionID":"<session>","input":<the method's input>}.`));
+    if (!plain5(raw)) {
+      throw new RegisterError(
+        attachInputProblem(refusal("INPUT_INVALID", "the RPC envelope must be an object", `Pass {"sessionID":"<session>","input":<the method's input>}.`), {
+          code: "invalid_type",
+          path: "/",
+          count: 1
+        })
+      );
+    }
     const sessionID = raw["sessionID"];
-    if (typeof sessionID !== "string" || sessionID === "") throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope needs a sessionID", "Pass the session the call runs as."));
+    if (typeof sessionID !== "string" || sessionID === "") {
+      throw new RegisterError(
+        attachInputProblem(refusal("INPUT_INVALID", "the RPC envelope needs a sessionID", "Pass the session the call runs as."), {
+          code: typeof sessionID !== "string" ? "invalid_type" : "too_small",
+          path: "/sessionID",
+          count: 1
+        })
+      );
+    }
     trace.sessionID = sessionID;
     const input = raw["input"];
-    if (!plain5(input)) throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope needs an input object", "Pass the method's input as the envelope's input."));
+    if (!plain5(input)) {
+      throw new RegisterError(
+        attachInputProblem(refusal("INPUT_INVALID", "the RPC envelope needs an input object", "Pass the method's input as the envelope's input."), {
+          code: "invalid_type",
+          path: "/input",
+          count: 1
+        })
+      );
+    }
     const resolved = await rulesOf(context, sessionID);
     trace.agent = resolved.agent;
     trace.consumer = typeof raw["consumer"] === "string" && raw["consumer"] !== "" ? raw["consumer"] : resolved.agent;
@@ -21531,6 +22456,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         if (wiring === void 0) throw new RegisterError(refusal("GRANT_INVALID", "this plugin has no grant verifier, so it cannot accept a grant", "Use a permission ask in a session, or configure the plugin's grant verifier."));
         prepared = prepareCall(entry, input, environment.accounts, environment.plans);
         trace.account = prepared.account;
+        if (prepared.intent !== void 0) trace.intent = prepared.intent;
         const checked = await verify(environment, wiring, raw, entry, prepared.account);
         if (!checked.ok) {
           const failure3 = entry.item.commits !== void 0 && checked.code === "GRANT_ACCOUNT_MISMATCH" ? refusal("ACCOUNT_MISMATCH", "the grant names another account than the plan", "Issue the grant for the account the plan was made for.") : checked.refusal;
@@ -21544,6 +22470,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
       } else {
         prepared = prepareCall(entry, input, environment.accounts, environment.plans);
         trace.account = prepared.account;
+        if (prepared.intent !== void 0) trace.intent = prepared.intent;
         const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
         if (effect === "allow") {
           await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID: "msg_rpc", id: callID, signal: rpc.signal }, prepared.account, { save: false });
@@ -21555,6 +22482,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     } else {
       prepared = prepareCall(entry, input, environment.accounts, environment.plans);
       trace.account = prepared.account;
+      if (prepared.intent !== void 0) trace.intent = prepared.intent;
       readAllowedBy = callEffect(environment.name, entry, prepared.account, resolved.rules) === "ask" ? "ask" : "rule";
     }
     if (prepared === void 0) throw new RegisterError(refusal("UNAVAILABLE", "the RPC call prepared no input", "Try again; if it keeps failing, check the plugin's status."));
@@ -21595,15 +22523,25 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     );
     const answer = value === void 0 ? null : JSON.parse(JSON.stringify(value));
     recorded = true;
+    recordCallOutcome(environment, trace.sessionID, entry.name, void 0);
     environment.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer, replayed });
     return answer;
   } catch (error2) {
     if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
     const own2 = refusalOf(error2);
-    const failure3 = own2 ?? refusal("UNAVAILABLE", "the RPC call failed", "Try again; if it keeps failing, check the plugin's status.");
+    const rawFailure = own2 ?? refusal("UNAVAILABLE", "the RPC call failed", "Try again; if it keeps failing, check the plugin's status.");
+    const problem = inputProblemOf(rawFailure);
+    const failure3 = recordCallOutcome(environment, trace.sessionID, entry.name, rawFailure);
     if (!recorded) {
       try {
-        environment.telemetry.record({ entry, door: "rpc", trace, outcome: failure3.code, durationMs: performance.now() - started });
+        environment.telemetry.record({
+          entry,
+          door: "rpc",
+          trace,
+          outcome: failure3.code,
+          durationMs: performance.now() - started,
+          ...problem === void 0 ? {} : { problem }
+        });
       } catch {
       }
     }
@@ -21702,6 +22640,7 @@ function toolRegistrations(environment, context, bus) {
         applyHostPrincipal(trace, hostPrincipal);
         prepared = prepareCall(entry, raw, environment.accounts, environment.plans);
         trace.account = prepared.account;
+        if (prepared.intent !== void 0) trace.intent = prepared.intent;
         try {
           const resolved = await rulesOf(context, callContext.sessionID);
           effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
@@ -21715,15 +22654,25 @@ function toolRegistrations(environment, context, bus) {
         environment.telemetry.requireWritable(entry);
         const { value, replayed } = await execute(environment, entry, prepared, toolCall(callContext, door, trace), bus, hostPrincipal);
         recorded = true;
+        recordCallOutcome(environment, callContext.sessionID, entry.name, void 0);
         environment.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value, replayed });
         const text4 = textAnswerOf(value);
         return text4 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text4.content, ...text4.metadata === void 0 ? {} : { metadata: text4.metadata } };
       } catch (error2) {
         if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
-        const failure3 = error2 instanceof RegisterError ? error2.refusal : permissionRefusal(error2, `${environment.name}.${entry.name}`);
+        const rawFailure = error2 instanceof RegisterError ? error2.refusal : permissionRefusal(error2, `${environment.name}.${entry.name}`);
+        const problem = inputProblemOf(rawFailure);
+        const failure3 = recordCallOutcome(environment, callContext.sessionID, entry.name, rawFailure);
         if (!recorded) {
           try {
-            environment.telemetry.record({ entry, door, trace, outcome: failure3.code, durationMs: performance.now() - started });
+            environment.telemetry.record({
+              entry,
+              door,
+              trace,
+              outcome: failure3.code,
+              durationMs: performance.now() - started,
+              ...problem === void 0 ? {} : { problem }
+            });
           } catch {
           }
         }
@@ -21876,7 +22825,7 @@ function browseError(code, message, nextStep2) {
 // src/provider/binary.ts
 import { execFile } from "node:child_process";
 import { createHash as createHash5 } from "node:crypto";
-import { existsSync as existsSync2, lstatSync, readFileSync as readFileSync3, statSync } from "node:fs";
+import { existsSync as existsSync2, lstatSync, readFileSync as readFileSync3, statSync as statSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { dirname as dirname3, join as join4, resolve as resolve3 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -22253,7 +23202,7 @@ function defaultCacheRoot(env = process.env, home = homedir3(), platform = proce
 var sha256 = (path) => createHash5("sha256").update(readFileSync3(path)).digest("hex");
 var digests = /* @__PURE__ */ new Map();
 function fileDigest(path) {
-  const stat2 = statSync(path);
+  const stat2 = statSync2(path);
   const key = `${stat2.size}:${stat2.mtimeMs}`;
   const cached2 = digests.get(path);
   if (cached2?.key === key) return cached2.digest;
@@ -22550,7 +23499,7 @@ async function stopManagedRelay(instanceId, buildId) {
 
 // src/provider/recording.ts
 import { execFile as execFile3 } from "node:child_process";
-import { accessSync, constants as constants2, existsSync as existsSync3, statSync as statSync2 } from "node:fs";
+import { accessSync, constants as constants2, existsSync as existsSync3, statSync as statSync3 } from "node:fs";
 import { delimiter, join as join6 } from "node:path";
 function findFfmpeg(env = process.env) {
   for (const directory of (env.PATH ?? "").split(delimiter)) {
@@ -22558,7 +23507,7 @@ function findFfmpeg(env = process.env) {
     for (const name of process.platform === "win32" ? ["ffmpeg.exe"] : ["ffmpeg"]) {
       const candidate = join6(directory, name);
       try {
-        if (existsSync3(candidate) && statSync2(candidate).isFile()) {
+        if (existsSync3(candidate) && statSync3(candidate).isFile()) {
           accessSync(candidate, constants2.X_OK);
           return candidate;
         }
@@ -25036,9 +25985,15 @@ function deviceToolDefinitions() {
 // src/provider/screens.ts
 var STATE_TIMEOUT_MS = 1e4;
 var HANDOFF_TIMEOUT_MS = 61e4;
+var RESOLVE_TTL_MS = 15e3;
 var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var VALID_HOLDERS = /* @__PURE__ */ new Set(["none", "agent", "person"]);
 var DEFAULT_SCREEN_ID = "default";
+var nonEmpty3 = (value) => {
+  if (value === void 0) return void 0;
+  const trimmed = value.trim();
+  return trimmed === "" ? void 0 : trimmed;
+};
 function screenConfigOf(options = {}, env = process.env) {
   const raw = options.screenUrl ?? env.METAL_SCREEN_URL;
   if (raw === void 0 || raw.trim() === "") return void 0;
@@ -25050,10 +26005,13 @@ function screenConfigOf(options = {}, env = process.env) {
   }
   if (url2.protocol !== "http:" && url2.protocol !== "https:") return void 0;
   const base2 = `${url2.origin}${url2.pathname}`.replace(/\/+$/, "");
-  const screenId = options.screenId ?? env.METAL_SCREEN_ID;
+  const explicitId = nonEmpty3(options.screenId) ?? nonEmpty3(env.METAL_BROWSER_SCREEN_ID);
+  const screenId = explicitId ?? nonEmpty3(env.METAL_SCREEN_ID) ?? DEFAULT_SCREEN_ID;
+  const explicitScreenId = explicitId !== void 0;
   return {
     url: base2,
-    ...screenId === void 0 || screenId.trim() === "" ? {} : { screenId: screenId.trim() },
+    screenId,
+    explicitScreenId,
     ...env.METAL_SCREEN_TOKEN === void 0 || env.METAL_SCREEN_TOKEN === "" ? {} : { token: env.METAL_SCREEN_TOKEN }
   };
 }
@@ -25131,14 +26089,27 @@ var openHandoffOf = (summary) => !handoffOpen(summary.handoff) || summary.handof
   ...summary.handoff.reason === void 0 ? {} : { reason: summary.handoff.reason },
   sensitive: summary.handoff.sensitive
 };
+function selectBrowserScreen(screens) {
+  const cdp = screens.filter((screen) => screen.kind === "cdp" && screen.available);
+  if (cdp.length === 0) return void 0;
+  return cdp.find((screen) => screen.id === "cdp")?.id ?? cdp.find((screen) => screen.id === "browser")?.id ?? cdp[0]?.id;
+}
 var ScreenClient = class {
   config;
+  explicit;
+  fallbackScreenId;
+  currentScreenId;
+  resolvedAt;
   constructor(config2) {
     this.config = config2;
+    const configured = nonEmpty3(config2.screenId);
+    this.fallbackScreenId = configured ?? DEFAULT_SCREEN_ID;
+    this.explicit = config2.explicitScreenId ?? configured !== void 0;
+    this.currentScreenId = this.fallbackScreenId;
   }
-  /** The screen id every call defaults to. */
+  /** The screen id every call defaults to (configured or most recently discovered). */
   get screenId() {
-    return this.config.screenId ?? DEFAULT_SCREEN_ID;
+    return this.currentScreenId;
   }
   /** Where the coordinator is, for a status row. Never carries the token. */
   get url() {
@@ -25147,9 +26118,55 @@ var ScreenClient = class {
   path(id, route = "") {
     return `/v1/screens/${encodeURIComponent(id)}${route}`;
   }
+  /**
+   * `GET /v1/screens`: lists all screens advertised by the coordinator (`{ screens: [...] }` or a bare array).
+   * Returns `undefined` on 404/405/501 so minimal single-screen coordinators remain compatible; throws
+   * `SCREEN_UNAVAILABLE` on network failure, server error, or malformed non-JSON payloads so captures fail closed.
+   */
+  async list(signal) {
+    const result = await request(this.config, "/v1/screens", { method: "GET" }, signal, STATE_TIMEOUT_MS);
+    if (refused(result)) {
+      if (result.refusal.status === 404 || result.refusal.status === 405 || result.refusal.status === 501) return void 0;
+      throw screenError(
+        "SCREEN_UNAVAILABLE",
+        `The coordinator refused the screen list (${result.refusal.code}: ${result.refusal.message}).`,
+        "Check the host's screen coordinator and token, then retry."
+      );
+    }
+    const body = await result.json().catch(() => void 0);
+    const raw = Array.isArray(body) ? body : isRecord2(body) && Array.isArray(body.screens) ? body.screens : void 0;
+    if (raw === void 0) {
+      throw screenError(
+        "SCREEN_UNAVAILABLE",
+        "The coordinator answered the screen list in a shape this plugin does not know.",
+        "Update the plugin, or check the host's screen coordinator."
+      );
+    }
+    return raw.map((item2) => parseScreenSummary(item2));
+  }
+  /** Updates the resolved screen id from a previously fetched `/v1/screens` list when not explicitly pinned. */
+  resolveFrom(screens) {
+    if (this.explicit) return this.currentScreenId;
+    const selected = screens === void 0 ? void 0 : selectBrowserScreen(screens);
+    this.currentScreenId = selected ?? this.fallbackScreenId;
+    this.resolvedAt = Date.now();
+    return this.currentScreenId;
+  }
+  /**
+   * Resolves and caches the browser's screen id (15 s TTL) unless explicitly pinned via `options.screenId` or
+   * `METAL_BROWSER_SCREEN_ID`.
+   */
+  async resolveScreenId(signal) {
+    if (this.explicit) return this.currentScreenId;
+    if (this.resolvedAt !== void 0 && Date.now() - this.resolvedAt < RESOLVE_TTL_MS) {
+      return this.currentScreenId;
+    }
+    const screens = await this.list(signal);
+    return this.resolveFrom(screens);
+  }
   /** `GET /v1/screens/{id}`: the screen's control and hand-off state. */
   async read(screenId, signal) {
-    const id = screenId ?? this.screenId;
+    const id = screenId ?? await this.resolveScreenId(signal);
     const result = await request(this.config, this.path(id), { method: "GET" }, signal, STATE_TIMEOUT_MS);
     if (refused(result)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the screen state (${result.refusal.code}: ${result.refusal.message}).`, "Check the screen id and the coordinator's token, then retry.");
     return parseScreenSummary(await result.json().catch(() => void 0), id);
@@ -25160,7 +26177,7 @@ var ScreenClient = class {
    * fail-closed code so an agent can say why it stopped.
    */
   async claim(screenId, sessionId, signal, ttlSeconds) {
-    const id = screenId ?? this.screenId;
+    const id = screenId ?? await this.resolveScreenId(signal);
     const body = { action: "claim", holder: "agent", sessionId, ...ttlSeconds === void 0 ? {} : { ttlSeconds } };
     const result = await request(this.config, this.path(id, "/lease"), { method: "POST", body: JSON.stringify(body) }, signal, STATE_TIMEOUT_MS);
     if (!refused(result)) return;
@@ -25174,7 +26191,7 @@ var ScreenClient = class {
   }
   /** `POST /v1/screens/{id}/lease` with `release`, so the person's pre-emption is not held open by this agent. */
   async release(screenId, sessionId, signal) {
-    const id = screenId ?? this.screenId;
+    const id = screenId ?? await this.resolveScreenId(signal);
     const body = { action: "release", holder: "agent", sessionId };
     const result = await request(this.config, this.path(id, "/lease"), { method: "POST", body: JSON.stringify(body) }, signal, STATE_TIMEOUT_MS);
     if (!refused(result)) return;
@@ -25186,7 +26203,7 @@ var ScreenClient = class {
    * answers the summary the wait ended on; a summary that still names the person is not the end of the wait.
    */
   async waitForControl(screenId, signal, timeoutMs = STATE_TIMEOUT_MS) {
-    const id = screenId ?? this.screenId;
+    const id = screenId ?? await this.resolveScreenId(signal);
     const query = `?mode=control&timeoutMs=${Math.max(0, Math.trunc(timeoutMs))}`;
     const result = await request(this.config, this.path(id, `/wait${query}`), { method: "GET" }, signal, timeoutMs + 5e3);
     if (refused(result)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the wait for control (${result.refusal.code}: ${result.refusal.message}).`, "Retry once; if it persists, check the host's screen coordinator.");
@@ -25201,7 +26218,7 @@ var ScreenClient = class {
    * person completes, declines or cancels it. A sensitive hand-off pauses capture on the coordinator's side too.
    */
   async handoff(input) {
-    const id = input.screenId ?? this.screenId;
+    const id = input.screenId ?? await this.resolveScreenId(input.signal);
     const timeoutMs = input.timeoutMs ?? HANDOFF_TIMEOUT_MS;
     const body = { action: "request", sessionId: input.sessionId, reason: input.reason, sensitive: input.sensitive };
     const asked = await request(this.config, this.path(id, "/handoff"), { method: "POST", body: JSON.stringify(body) }, input.signal, STATE_TIMEOUT_MS);
@@ -25445,6 +26462,7 @@ async function readScreenState(context, options = {}) {
   const signal = options.signal ?? new AbortController().signal;
   const summary = await context.screens.read(options.screen, signal);
   return {
+    id: summary.id,
     holder: summary.holder,
     ...summary.size === void 0 ? {} : { size: summary.size },
     handoff: openHandoffOf(summary),
@@ -25515,33 +26533,73 @@ async function guardToolCall(options) {
       release();
     }
   }
+  let resolvedScreen = screen;
   if (hasScreens) {
-    const read = () => readScreenState(context, { ...screen === void 0 ? {} : { screen }, signal: call.signal });
-    let state;
+    const inspect = async () => {
+      const listed = await context.screens.list(call.signal);
+      const targetId = screen ?? context.screens.resolveFrom(listed);
+      const target = await readScreenState(context, { screen: targetId, signal: call.signal });
+      if (target === void 0) {
+        throw browseError("SCREEN_UNAVAILABLE", "The screen coordinator did not return a screen state.", "Check that the host's screen coordinator is running and retry.");
+      }
+      const actualId = target.id ?? targetId;
+      const peers = (listed ?? []).filter((entry) => entry.id !== actualId).map((entry) => ({ id: entry.id, holder: entry.holder, handoff: openHandoffOf(entry) }));
+      return {
+        targetId: actualId,
+        target,
+        all: [{ id: actualId, holder: target.holder, handoff: target.handoff }, ...peers]
+      };
+    };
+    const assertSnapshotCapture = (snapshot2) => {
+      const sensitiveBlocker = snapshot2.all.find((entry) => entry.handoff?.sensitive === true);
+      const personBlocker = snapshot2.all.find((entry) => entry.holder === "person");
+      const effectiveHandoff = sensitiveBlocker !== void 0 ? sensitiveBlocker.handoff : snapshot2.target.handoff;
+      assertCaptureAllowed({
+        ...check2,
+        state: captureState({
+          holder: snapshot2.target.holder,
+          handoff: effectiveHandoff,
+          sensitiveFields: snapshot2.target.sensitiveFields
+        }),
+        holder: personBlocker?.holder ?? snapshot2.target.holder
+      });
+    };
+    let snapshot;
     try {
-      state = await read();
+      snapshot = await inspect();
     } catch (error2) {
       if (isCapture) assertCaptureAllowed({ ...check2, stateUnavailable: true });
       throw error2;
     }
-    if (isCapture) assertCaptureAllowed({ ...check2, state: state === void 0 ? void 0 : captureState(state), ...state?.holder === void 0 ? {} : { holder: state.holder } });
-    if (state !== void 0 && (state.holder === "person" || state.handoff?.sensitive === true)) {
+    resolvedScreen = snapshot.targetId;
+    if (isCapture) assertSnapshotCapture(snapshot);
+    const waited = /* @__PURE__ */ new Set();
+    let blocker = snapshot.all.find((entry) => entry.holder === "person") ?? snapshot.all.find((entry) => entry.handoff?.sensitive === true);
+    while (blocker !== void 0 && !waited.has(blocker.id)) {
+      waited.add(blocker.id);
       await waitForScreenControl(context, {
-        ...screen === void 0 ? {} : { screen },
+        screen: blocker.id,
         signal: call.signal
       });
-      if (isCapture) {
-        let postState;
-        try {
-          postState = await read();
-        } catch {
-          assertCaptureAllowed({ ...check2, stateUnavailable: true });
-        }
-        assertCaptureAllowed({ ...check2, state: postState === void 0 ? void 0 : captureState(postState), ...postState?.holder === void 0 ? {} : { holder: postState.holder } });
+      try {
+        snapshot = await inspect();
+      } catch (error2) {
+        if (isCapture) assertCaptureAllowed({ ...check2, stateUnavailable: true });
+        throw error2;
       }
+      if (isCapture) assertSnapshotCapture(snapshot);
+      blocker = snapshot.all.find((entry) => entry.holder === "person") ?? snapshot.all.find((entry) => entry.handoff?.sensitive === true);
+    }
+    const finalPerson = snapshot.all.find((entry) => entry.holder === "person");
+    if (finalPerson !== void 0) {
+      throw browseError("CONTROL_HELD_BY_PERSON", "A person still holds control of the screen.", "Wait for the person to hand control back, then retry.");
+    }
+    const finalSensitive = snapshot.all.find((entry) => entry.handoff?.sensitive === true);
+    if (finalSensitive !== void 0) {
+      throw browseError("SENSITIVE_HANDOFF_ACTIVE", "A sensitive hand-off is active on the screen, so the agent did not take control.", "Wait for the person to finish the sensitive step and hand back, then retry.");
     }
   }
-  const lease = hasScreens && !isCapture ? await claimLease(context, call, screen) : void 0;
+  const lease = hasScreens && !isCapture ? await claimLease(context, call, resolvedScreen) : void 0;
   let result;
   try {
     result = await run();
@@ -25599,7 +26657,7 @@ async function installScreenGuard(context, namespace, tracker, options = {}) {
 
 // src/provider/extension.ts
 import { createHash as createHash6 } from "node:crypto";
-import { cpSync, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync6, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync6, readdirSync, rmSync as rmSync2, writeFileSync } from "node:fs";
 import { dirname as dirname4, join as join8, relative, sep } from "node:path";
 var VALID_EXTENSION_ID = /^[a-p]{32}$/;
 function extensionIdOf(key) {
@@ -25681,7 +26739,7 @@ function prepareExtension(packageRoot2, pin) {
     throw browseError("EXTENSION_UNVERIFIED", `The bundled browse extension does not match its pin (${problem}), so managed mode will not load it.`, "Reinstall the plugin.");
   }
   const destination = extensionDir();
-  rmSync(destination, { recursive: true, force: true });
+  rmSync2(destination, { recursive: true, force: true });
   mkdirSync2(dirname4(destination), { recursive: true });
   cpSync(source2, destination, { recursive: true });
   const port = String(relayPort());
@@ -25703,18 +26761,18 @@ function writePairingCode(directory, code, port) {
 `, { mode: 384 });
 }
 function clearPairingCode(directory) {
-  rmSync(join8(directory, "relay-pairing.json"), { force: true });
+  rmSync2(join8(directory, "relay-pairing.json"), { force: true });
 }
 
 // src/provider/managed.ts
 import { spawn, execFile as execFile5 } from "node:child_process";
-import { existsSync as existsSync6, mkdirSync as mkdirSync4, openSync as openSync2, readFileSync as readFileSync8, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync6, mkdirSync as mkdirSync4, openSync as openSync2, readFileSync as readFileSync8, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join10 } from "node:path";
 
 // src/provider/chromium.ts
 import { createHash as createHash7 } from "node:crypto";
 import { execFile as execFile4 } from "node:child_process";
-import { createWriteStream as createWriteStream2, existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync7, rmSync as rmSync2, writeFileSync as writeFileSync2, chmodSync } from "node:fs";
+import { createWriteStream as createWriteStream2, existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync7, rmSync as rmSync3, writeFileSync as writeFileSync2, chmodSync } from "node:fs";
 import { dirname as dirname5, join as join9 } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
@@ -25786,7 +26844,7 @@ async function installChromium(manifestDir, platform = managedPlatform()) {
   try {
     await download2(asset.url, zip, asset);
   } catch (error2) {
-    rmSync2(zip, { force: true });
+    rmSync3(zip, { force: true });
     throw browseError("CHROMIUM_DOWNLOAD_FAILED", `Chrome for Testing ${pin.version} could not be downloaded (${error2 instanceof Error ? error2.message : String(error2)}).`, "Check the network, then run /browse-install-browser again.");
   }
   mkdirSync3(root, { recursive: true });
@@ -25797,7 +26855,7 @@ async function installChromium(manifestDir, platform = managedPlatform()) {
   } catch (error2) {
     throw browseError("CHROMIUM_EXTRACT_FAILED", `The Chrome for Testing archive could not be extracted (${error2 instanceof Error ? error2.message : String(error2)}).`, "Install unzip, then run /browse-install-browser again.");
   } finally {
-    rmSync2(zip, { force: true });
+    rmSync3(zip, { force: true });
   }
   const executable = executableIn(root, asset.cftPlatform);
   if (!existsSync5(executable)) {
@@ -26029,7 +27087,7 @@ var ManagedBrowser = class {
       if (this.child !== child) return;
       this.child = void 0;
       if (this.state === "running") this.state = "stopped";
-      rmSync3(statePath(), { force: true });
+      rmSync4(statePath(), { force: true });
     });
     child.once("error", (error2) => this.fail(error2));
     mkdirSync4(managedRoot(), { recursive: true });
@@ -26125,7 +27183,7 @@ var ManagedBrowser = class {
       } catch {
       }
     }
-    rmSync3(statePath(), { force: true });
+    rmSync4(statePath(), { force: true });
   }
   stopChild() {
     const pair = this.pairChild;
@@ -26140,7 +27198,7 @@ var ManagedBrowser = class {
         if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
       }, 5e3).unref();
     }
-    rmSync3(statePath(), { force: true });
+    rmSync4(statePath(), { force: true });
   }
   /** Disposes: the browser is stopped, the pairing file removed, the state file deleted. */
   async stop() {
@@ -26165,13 +27223,17 @@ function cachedLive(bin, timeoutMs) {
     return next;
   };
 }
-async function screenHolder(client) {
+async function screenFact(client) {
+  const signal = AbortSignal.timeout(2e3);
+  let holder = null;
   try {
-    const summary = await client.read(void 0, AbortSignal.timeout(2e3));
-    return summary.holder;
+    await client.resolveScreenId(signal);
+    const summary = await client.read(void 0, signal);
+    holder = summary.holder;
   } catch {
-    return null;
+    holder = null;
   }
+  return { url: client.url, screenId: client.screenId, holder };
 }
 async function createProvider(ctx, manifest2, parsed) {
   const host2 = hostOf(manifest2, ctx.app.version);
@@ -26213,7 +27275,7 @@ async function createProvider(ctx, manifest2, parsed) {
           "Disconnect or update the remote client-mcp server so it exposes only the 13-tool safe remote allowlist."
         )
       );
-      const screensFact = screens === void 0 ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } };
+      const screensFact = screens === void 0 ? {} : { screens: await screenFact(screens) };
       return buildReport(manifest2, {
         host: host2,
         level,
@@ -26292,7 +27354,7 @@ async function createProvider(ctx, manifest2, parsed) {
     const all = [...problems.values(), ...extraProblems];
     const localMode = options?.browser === "managed" ? "managed" : "real";
     const optionsFact = options?.defaultTarget === void 0 ? {} : { options: { defaultTarget: options.defaultTarget } };
-    const screensFact = screens === void 0 ? {} : { screens: { url: screens.url, screenId: screens.screenId, holder: await screenHolder(screens) } };
+    const screensFact = screens === void 0 ? {} : { screens: await screenFact(screens) };
     if (binary === void 0) {
       return buildReport(manifest2, {
         host: host2,

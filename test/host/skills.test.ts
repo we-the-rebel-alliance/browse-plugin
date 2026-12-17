@@ -118,6 +118,11 @@ describe("the skills on the real host", () => {
         expect(shipped.description.trim()).not.toBe("")
         for (const marker of [">", "|", ">-", "|-", ">+", "|+"]) expect(shipped.description.trim()).not.toBe(marker)
       }
+      const browseSkill = found.find((skill) => skill.id === "browse")
+      expect(browseSkill?.content).toContain("## Choosing the right layer")
+      for (const token of ["app_pane_get", "app_pane_set", "app_browser_tabs", "client-mcp", "13-tool", "computer_*"]) {
+        expect(browseSkill?.content).toContain(token)
+      }
     } finally {
       await host.close()
     }

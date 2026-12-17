@@ -26,8 +26,8 @@ A `v*` tag publishes one GitHub Release, with these files:
 
 | Artefact | What it is | Schema or API version |
 |---|---|---|
-| `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.6.0 |
-| `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.6.0 |
+| `we-the-rebel-alliance-browse-plugin-<version>.tgz` | the packed package: `dist/`, `skills/`, `assets/`, `bin/`, `manifest/`, `managed-extension/`, `vendor/LICENSE.browse`, `NOTICE`, `README.md`, `LICENSE` and `CHANGELOG.md`. The package is private, so the tarball is attached to the release and is not published to npm. | the plugin declaration at `capabilities.version` 1, checked by plugin-contract v0.8.0 |
+| `conformance.json` | plugin-kit's conformance report for the tag: T0, and T1 on the tested host | plugin-contract v0.8.0 |
 | `SHA256SUMS` | every asset the Release carries, each by bare name: the tarball, the report, the four native files, `LICENSE.browse` and `native.json` | `sha256sum` format |
 | `browse-darwin-arm64.gz`, `browse-darwin-x64.gz`, `browse-linux-arm64-gnu.gz`, `browse-linux-x64-gnu.gz` | the gzipped browse executable for each target, built from the pin and attested | `native.json` schema 1, browse 0.4.0 |
 | `LICENSE.browse` | the browse executable's licence | the vendor's MIT text |
@@ -39,7 +39,7 @@ The tarball's `dist/` is committed; CI fails when it is not the bundle the sourc
 
 | Consumed | Version | Pin |
 |---|---|---|
-| `plugin-contract` | v0.6.0 | commit `b3af392c48abf670a85706b13230af0db119d63e` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
+| `plugin-contract` | v0.8.0 | commit `97fdf34a7deb0aebacf364b94174312a9ed41eff` in `package-lock.json`; its access, accounts, manifest and register modules are built into `dist/` |
 | the browse MCP server | 0.4.0 | `manifest/browse.json`: URL, size and SHA-256 for each of the four targets, mirrored by `we-the-rebel-alliance/browse-binaries` v0.4.0 |
 | the browse extension | 0.1.1 | `manifest/extension.json`: `we-the-rebel-alliance/browser-extension` v0.1.1 (`extensionId` and each shipped file's size and SHA-256) |
 | Chrome for Testing, for managed mode | 157.0.8103.38 | `manifest/chromium.json`: URL, size and SHA-256 for each of the four platforms |
