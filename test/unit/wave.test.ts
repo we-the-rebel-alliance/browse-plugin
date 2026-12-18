@@ -13,7 +13,7 @@ import { brandFindings } from "../../scripts/brand-guard.mjs"
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
 // The `.github` commit that adds `extra-artifact` to the reusable plugin release (we-the-rebel-alliance/.github#9).
-const RELEASE_PIN = "d4ae29804df00b27eacbb1acc3490d5416725e0d"
+const RELEASE_PIN = "e24594b2ad39df429ae199c3b2afb4ba00d0c217"
 
 const OPENMONO = ["OpenMono-Regular.woff2", "OpenMono-Italic.woff2", "OpenMono-SemiBold.woff2", "OpenMono-Bold.woff2"]
 const INTER = ["InterVariable.woff2", "InterVariable-Italic.woff2"]
