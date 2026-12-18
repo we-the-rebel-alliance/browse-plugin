@@ -3,7 +3,7 @@
 1. Install the plugin and start OpenCode:
 
    ```sh
-   opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.10
+   opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.11
    opencode
    ```
 
