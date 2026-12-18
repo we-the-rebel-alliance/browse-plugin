@@ -10,7 +10,7 @@ import { parse } from "yaml"
 
 const repo = fileURLToPath(new URL("../..", import.meta.url))
 // The `.github` commit that adds `extra-artifact` to the reusable plugin release (we-the-rebel-alliance/.github#9).
-const RELEASE_PIN = "d4ae29804df00b27eacbb1acc3490d5416725e0d"
+const RELEASE_PIN = "e24594b2ad39df429ae199c3b2afb4ba00d0c217"
 const REUSABLE = `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${RELEASE_PIN}`
 const read = (file: string) => readFileSync(join(repo, file), "utf8")
 const workflow = parse(read(".github/workflows/release.yml")) as {

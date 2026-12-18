@@ -39,6 +39,7 @@ concurrency:
 jobs:
   native:
     name: build the native files
+    if: ${{ vars.ENABLE_GITHUB_ARTIFACT_UPLOADS == 'true' }}
     runs-on: boxd-public
     timeout-minutes: 40
     permissions:
@@ -72,12 +73,16 @@ jobs:
   release:
     name: release
     needs: native
+    if: ${{ always() && (needs.native.result == 'success' || (needs.native.result == 'skipped' && vars.ENABLE_GITHUB_ARTIFACT_UPLOADS != 'true')) }}
     permissions:
       contents: write
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@d4ae29804df00b27eacbb1acc3490d5416725e0d
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@e24594b2ad39df429ae199c3b2afb4ba00d0c217
     with:
       runner: boxd-public
       extra-artifact: native-files
+      extra-build: |
+        node scripts/build-native.mjs --release "$RUNNER_TEMP/native" --tag "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+        node scripts/verify-native.mjs --built "$RUNNER_TEMP/native" --committed manifest/native.json --out "$EXTRA_DIR" --tag "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
 
   verify:
     name: verify the Release
