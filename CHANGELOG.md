@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.11 (2026-12-17)
 
 Reconciles `/v1/screens` screen discovery and cross-screen safety locks with `computer-plugin`, updates agent tool-routing guidance across the three browser and desktop layers, and moves the contract pin to `plugin-contract` v0.8.0.
 
