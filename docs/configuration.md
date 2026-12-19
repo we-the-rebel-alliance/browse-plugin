@@ -28,13 +28,13 @@ that work.
 A signed-in browser, everything allowed:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.11" }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.12" }] }
 ```
 
 Ask before every change:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.11", "options": { "access": "ask-changes" } }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.12", "options": { "access": "ask-changes" } }] }
 ```
 
 Managed mode, headed, with a Chromium you built yourself:
@@ -43,7 +43,7 @@ Managed mode, headed, with a Chromium you built yourself:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.11",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.12",
       "options": { "browser": "managed", "chromiumPath": "/Applications/Chromium.app/Contents/MacOS/Chromium" }
     }
   ]
@@ -62,7 +62,7 @@ Managed mode, headed, with a Chromium you built yourself:
 - **`chromiumPath`** uses your own Chromium build for managed mode; the pinned Chrome for Testing is used otherwise.
 - **`headless`** hides the managed browser's window. Headed is the default so the person can watch.
 - **`verifyBinary`** checks the pinned binary's SHA-256 at startup and at every use. Leave it on.
-- **`allowUntestedHost`** starts on an OpenCode release outside `>=2.4.5 <2.6.0`. Status says the host is untested.
+- **`allowUntestedHost`** starts on an OpenCode release outside `>=2.5.1 <2.7.0`. Status says the host is untested.
   Leave it off.
 - **`storeId`, `extensionOrigins`** let an operator run the extension under their own browser store, instead of the
   vendor's listing. `storeId` is the store's id for the extension; each origin is `chrome-extension://` and the 32

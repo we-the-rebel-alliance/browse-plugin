@@ -87,9 +87,43 @@ const nonEmpty = (value: string | undefined): string | undefined => {
   return trimmed === "" ? undefined : trimmed
 }
 
+/** Well-known global bridge symbol published by Metal's `env-guard` for `/v1/screens` coordination. */
+const SCREEN_BRIDGE_SYMBOL = "opencode.plugin.screen"
+
+interface ScreenBridge {
+  readonly baseUrl: string
+  readonly fetch: typeof fetch
+}
+
+/** Reads the sealed Metal screen bridge from `globalThis[Symbol.for("opencode.plugin.screen")]`, when present. */
+function readScreenBridge(scope: object = globalThis): ScreenBridge | undefined {
+  try {
+    const candidate = (scope as Record<symbol, unknown>)[Symbol.for(SCREEN_BRIDGE_SYMBOL)]
+    if (!isRecord(candidate)) return undefined
+    const baseUrl = nonEmpty(typeof candidate.baseUrl === "string" ? candidate.baseUrl : undefined)
+    if (baseUrl === undefined || typeof candidate.fetch !== "function") return undefined
+    let url: URL
+    try {
+      url = new URL(baseUrl)
+    } catch {
+      return undefined
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return undefined
+    const boundFetch: typeof fetch = Object.assign(
+      (input: string | URL | Request, init?: RequestInit) =>
+        Reflect.apply(candidate.fetch as (input: string | URL | Request, init?: RequestInit) => Promise<Response>, candidate, [input, init]),
+      { preconnect: fetch.preconnect },
+    ) as typeof fetch
+    return { baseUrl: `${url.origin}${url.pathname}`.replace(/\/+$/, ""), fetch: boundFetch }
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * The coordinator this host publishes, or undefined. `options.screenUrl` wins over `METAL_SCREEN_URL`; a value that is
- * not an http or https URL is ignored, so a malformed environment never points a request at a file or a socket.
+ * The coordinator this host publishes, or undefined. `options.screenUrl` wins over `METAL_SCREEN_URL`, which wins over
+ * `globalThis[Symbol.for("opencode.plugin.screen")]`; a value that is not an http or https URL is ignored, so a
+ * malformed environment never points a request at a file or a socket.
  *
  * Screen id precedence:
  * 1. Explicit `options.screenId` (`explicitScreenId: true`)
@@ -97,8 +131,14 @@ const nonEmpty = (value: string | undefined): string | undefined => {
  * 3. Otherwise (`explicitScreenId: false`), fallback `env.METAL_SCREEN_ID ?? "default"`, while `ScreenClient` discovers
  *    an available `kind: "cdp"` screen via `GET /v1/screens` on first use.
  */
-export function screenConfigOf(options: { readonly screenUrl?: string; readonly screenId?: string } = {}, env: Readonly<Record<string, string | undefined>> = process.env): ScreenConfig | undefined {
-  const raw = options.screenUrl ?? env.METAL_SCREEN_URL
+export function screenConfigOf(
+  options: { readonly screenUrl?: string; readonly screenId?: string } = {},
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  scope: object = globalThis,
+): ScreenConfig | undefined {
+  const explicitUrl = options.screenUrl ?? env.METAL_SCREEN_URL
+  const bridge = explicitUrl === undefined || explicitUrl.trim() === "" ? readScreenBridge(scope) : undefined
+  const raw = explicitUrl !== undefined && explicitUrl.trim() !== "" ? explicitUrl : bridge?.baseUrl
   if (raw === undefined || raw.trim() === "") return undefined
   let url: URL
   try {
@@ -116,6 +156,7 @@ export function screenConfigOf(options: { readonly screenUrl?: string; readonly 
     screenId,
     explicitScreenId,
     ...(env.METAL_SCREEN_TOKEN === undefined || env.METAL_SCREEN_TOKEN === "" ? {} : { token: env.METAL_SCREEN_TOKEN }),
+    ...(bridge === undefined ? {} : { fetchImpl: bridge.fetch }),
   }
 }
 

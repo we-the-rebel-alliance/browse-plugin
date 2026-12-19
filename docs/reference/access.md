@@ -28,7 +28,7 @@ manifest until the plugin's next release; it follows the agent's own rules.
 The generated rules are inserted after each agent's base allow. An agent that lacks them is named in `status`; the
 plugin never patches it behind the person's back.
 
-When `"browser": "device"` is set, a desktop app lends Chrome over OpenCode 2.5.1's `/api/experimental/client-mcp` under
+When `"browser": "device"` is set, a desktop app lends Chrome over OpenCode 2.6.4's `/api/experimental/client-mcp` under
 the 13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
 `wait_for`, `screenshot`, `tabs`, `handoff`) and their `browse_<tool>` actions, and `access` defaults to `ask-changes`
 unless another level is configured. High-risk tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`,

@@ -37,7 +37,7 @@ Ask the agent to open a page. The first call starts the relay. If the extension 
 ## When a desktop app lends the browser
 
 On a host that runs the agent away from the person's computer, a desktop app on that computer can lend its Chrome over
-OpenCode 2.5.1's `/api/experimental/client-mcp` (`name: "browse"`). Set `"browser": "device"` in this plugin's options:
+OpenCode 2.6.4's `/api/experimental/client-mcp` (`name: "browse"`). Set `"browser": "device"` in this plugin's options:
 no local relay runs beside the engine, nothing is downloaded there, `access` defaults safely to `ask-changes`, only the
 13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
 `wait_for`, `screenshot`, `tabs`, `handoff`) is permitted remotely, and the local commands (`/browse-doctor`,

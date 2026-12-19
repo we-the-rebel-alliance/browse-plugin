@@ -75,7 +75,7 @@ describe("the tarball", () => {
 
   test("the bundles are self-contained, and the TUI bundle is small", () => {
     for (const name of ["index.js", "tui.js"]) {
-      const text = execFileSync("tar", ["-xzOf", tarball, `package/dist/${name}`], { encoding: "utf8" })
+      const text = execFileSync("tar", ["-xzOf", tarball, `package/dist/${name}`], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 })
       expect(text, name).not.toMatch(/from\s+["']\.\.?\//)
       expect(text, name).not.toMatch(/import\(\s*["']\.\.?\//)
     }

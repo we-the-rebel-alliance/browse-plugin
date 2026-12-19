@@ -1,4 +1,4 @@
-// The device mode contract for OpenCode 2.5.1 `/api/experimental/client-mcp` (Decision 0054): only the 13-tool safe
+// The device mode contract for OpenCode 2.6.4 `/api/experimental/client-mcp` (Decision 0054): only the 13-tool safe
 // remote allowlist may be exposed or called on a remote desktop browser, disallowed high-risk tools and local-path
 // arguments fail closed with `DEVICE_TOOL_REFUSED`, and the schemas match the pinned `browse` 0.4.0 fixture.
 import { describe, expect, test } from "vitest"

@@ -16,7 +16,7 @@ function fakeContext(options: {
 } = {}) {
   const transforms: string[] = []
   const ctx = {
-    app: { version: "2.5.1" },
+    app: { version: "2.6.4" },
     options: {},
     mcp: {
       transform: async (callback: (editor: unknown) => void) => {

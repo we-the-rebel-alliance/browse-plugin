@@ -1,7 +1,7 @@
 # Browse
 
 <!-- header:start -->
-<!-- header:meta {"title":"Browse Plugin","tagline_1":"Give an agent your browser, under your rules.","tagline_2":"Pinned browse 0.4 relay, branded extension and /v1/screens leases.","strip":"26 browser tools \u00b7 Managed & real modes \u00b7 /v1/screens leases \u00b7 OpenCode 2.5.1","licence":"MIT","lang":"TypeScript","has_release":true} -->
+<!-- header:meta {"title":"Browse Plugin","tagline_1":"Give an agent your browser, under your rules.","tagline_2":"Pinned browse 0.4 relay, branded extension and /v1/screens leases.","strip":"26 browser tools \u00b7 Managed & real modes \u00b7 /v1/screens leases \u00b7 OpenCode 2.6.4","licence":"MIT","lang":"TypeScript","has_release":true} -->
 
 <div align="center">
 
@@ -28,7 +28,7 @@
 <div align="center">
 
 **Give an agent your browser, under your rules. Pinned browse 0.4 relay, branded extension and /v1/screens leases.**
-26 browser tools · Managed & real modes · /v1/screens leases · OpenCode 2.5.1
+26 browser tools · Managed & real modes · /v1/screens leases · OpenCode 2.6.4
 
 [Docs](https://we-the-rebel-alliance.github.io/browse-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/browse-plugin/security/policy)
 
@@ -79,12 +79,12 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.8.0), `conformance.json` (plugin-contract v0.8.0), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.9.0), `conformance.json` (plugin-contract v0.9.0), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.8.0 at commit `97fdf34a`; the browse MCP server 0.4.0 (mirrored by
+- **Consumes:** plugin-contract v0.9.0 at commit `d4a0d0db`; the browse MCP server 0.4.0 (mirrored by
   `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.1 (from
   `we-the-rebel-alliance/browser-extension` v0.1.1) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
-  size and SHA-256; and OpenCode's public plugin API 2.5.1 (`>=2.4.5 <2.6.0`).
+  size and SHA-256; and OpenCode's public plugin API 2.6.4 (`>=2.5.1 <2.7.0`).
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
   in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.11 line.
 
@@ -103,7 +103,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.11
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.12
 opencode
 ```
 
@@ -137,7 +137,7 @@ Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (
 
 ## Development
 
-Node 24, and Bun for the host suites: 1.4.4, the Bun inside stock OpenCode 2.5.1, or newer. CI uses the runner's own
+Node 24, and Bun for the host suites: 1.4.4, the Bun inside stock OpenCode 2.6.4, or newer. CI uses the runner's own
 Bun, 1.4.5 or newer.
 
 ```sh
@@ -148,7 +148,7 @@ npm run test:host
 
 `npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
 suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
-the plugin in a real OpenCode 2.5.1 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
+the plugin in a real OpenCode 2.6.4 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
 a source change.
 
 Build the documentation site the way CI does:

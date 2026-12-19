@@ -58,7 +58,7 @@ None.
 - `report` is the diagnostic report the status view and `/browse-status` show: the pinned binary, the relay, the
   extension, the managed browser, recording readiness, and the one next step.
 - **`browse_status` is the plugin's `status`.** The browse server also lists a tool named `status`, and OpenCode
-  2.5.1 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own
+  2.6.4 gives both the effective name `browse_status`; the plugin's tool is the one registered, and the server's own
   `status` tool is not separately callable. `report` carries the relay, extension and connected-browser details the
   server's `status` answer used to provide, so nothing is lost: an agent reads `status` for the contract answer and
   `report` for the details. The server's `status` stays declared here because the server lists it and its class and
@@ -70,7 +70,7 @@ None.
   registered through `ctx.mcp.transform`; it does not proxy them. OpenCode runs them under their own `browse_<tool>`
   permission action. The server registers with `OPENCODE_BROWSER_TOOLS=plain`, so these are the tools it lists.
 - **Device mode is the remote lending transport.** When `"browser": "device"` is set, a desktop app on the person's
-  own computer lends their Chrome directly over OpenCode 2.5.1's `/api/experimental/client-mcp` (`name: "browse"`),
+  own computer lends their Chrome directly over OpenCode 2.6.4's `/api/experimental/client-mcp` (`name: "browse"`),
   and no local server or relay runs beside the engine. The remote client exposes only the 13-tool safe remote allowlist
   (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`, `wait_for`, `screenshot`,
   `tabs`, `handoff`) under their `browse_<tool>` permission actions, `access` defaults safely to `ask-changes`, and

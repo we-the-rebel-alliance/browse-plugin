@@ -25,7 +25,7 @@ src/
     chromium.ts     the pinned Chrome for Testing download and verification
     extension.ts    the unpacked extension copy, dynamic extension id derivation and pairing file
     relay.ts        the relay's identity, ownership and shutdown
-    device.ts       the 13-tool safe remote allowlist contract for OpenCode 2.5.1 `/api/experimental/client-mcp`
+    device.ts       the 13-tool safe remote allowlist contract for OpenCode 2.6.4 `/api/experimental/client-mcp`
     device-tools.json  browse 0.4.0's plain tools, recorded from the fixture for the remote device contract
     screens.ts      the `/v1/screens` coordinator client: screen state, control lease, hand-off and its wait
     sensitive.ts    pure password/OTP/payment field detection and fail-closed capture guardrails
@@ -56,7 +56,7 @@ The browser tools reach the person's Chrome in one of two ways, chosen by config
   derives the unpacked extension origin (`chrome-extension://<id>`) from `managed-extension/manifest.json`'s `key` and
   passes `OPENCODE_BROWSER_EXTENSION_ORIGINS` so the `browse` `0.4.0` relay trusts the branded extension.
 - **Device.** When `"browser": "device"` is configured, a desktop app on the person's own computer lends its Chrome
-  directly over OpenCode 2.5.1's `/api/experimental/client-mcp` WebSocket transport (`name: "browse"`). This engine's
+  directly over OpenCode 2.6.4's `/api/experimental/client-mcp` WebSocket transport (`name: "browse"`). This engine's
   machine is not that computer, so no local relay, binary or managed browser is started or offered. The plugin defaults
   `access` safely to `ask-changes`, enforces the 13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`,
   `type`, `press`, `select`, `hover`, `scroll`, `wait_for`, `screenshot`, `tabs`, `handoff`) and rejects high-risk
@@ -132,7 +132,7 @@ machine.
 
 ## OpenCode APIs used
 
-Only the public `@opencode/plugin` 2.5.1 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`,
+Only the public `@opencode/plugin` 2.6.4 context: `ctx.app.version`, `ctx.options`, `ctx.agent`, `ctx.tool`,
 `ctx.session`, `ctx.command`, `ctx.skill`, `ctx.mcp`, `ctx.rpc` and `ctx.permission`. The contract's `register` uses
 `ctx.permission` for the call gate and `ctx.rpc` for `status` and `report`. The status
 view (`src/tui.ts`) uses `@opencode/plugin/tui`: its `dialog` API, the keymap layer and the data events it subscribes to

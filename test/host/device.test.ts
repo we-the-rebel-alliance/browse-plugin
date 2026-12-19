@@ -1,6 +1,6 @@
-// Device mode on the real OpenCode 2.5.1 host (Decision 0054): when `browser: "device"` is configured, no local
+// Device mode on the real OpenCode 2.6.4 host (Decision 0054): when `browser: "device"` is configured, no local
 // `browse` binary, relay or MCP server is started, `access` defaults safely to `ask-changes`, local relay commands are
-// omitted, and remote Chrome lending uses OpenCode 2.5.1's `/api/experimental/client-mcp` WebSocket contract with the
+// omitted, and remote Chrome lending uses OpenCode 2.6.4's `/api/experimental/client-mcp` WebSocket contract with the
 // 13-tool safe remote allowlist (`DEVICE_ALLOWED_TOOLS`).
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { connectClientMcp } from "@opencode/client/mcp"
@@ -16,7 +16,7 @@ const REFUSED = ["execute", "eval", "upload", "network", "settings", "webmcp", "
 setDefaultTimeout(120_000)
 afterAll(cleanup)
 
-describe("device mode on OpenCode 2.5.1", () => {
+describe("device mode on OpenCode 2.6.4", () => {
   test("starts no local MCP server or binary, defaults access to ask-changes, and omits local relay commands", async () => {
     const host = await startHost({ options: { browser: "device" }, expectTools: false })
     try {
@@ -80,7 +80,7 @@ describe("device mode on OpenCode 2.5.1", () => {
         message(ws, raw) {
           const msg = JSON.parse(String(raw)) as { id?: number; method: string; params?: Record<string, unknown> }
           if (msg.method === "initialize") {
-            ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "opencode", version: "2.5.1" } } }))
+            ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "opencode", version: "2.6.4" } } }))
           } else if (msg.method === "tools/list") {
             ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: {} }))
           }
