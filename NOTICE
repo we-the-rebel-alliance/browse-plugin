@@ -75,7 +75,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @we-the-rebel-alliance/plugin-contract 0.8.0 (MIT), in dist/index.js
+## @we-the-rebel-alliance/plugin-contract 0.9.0 (MIT), in dist/index.js
 
 `dist/index.js` bundles **@we-the-rebel-alliance/plugin-contract**
 (https://github.com/we-the-rebel-alliance/plugin-contract), the register, manifest and access rules every method goes

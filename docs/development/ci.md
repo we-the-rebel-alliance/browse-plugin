@@ -10,7 +10,7 @@ reviewed: `reusable-plugin-ci.yml` at `9845d9676dc7424f09171cec82ebefa97e77b88a`
 `.github/workflows/ci.yml` runs on a pull request, on a push to `master`, in a merge queue and by hand. It has six
 jobs:
 
-- `plugin` calls `reusable-plugin-ci.yml` with `runner: boxd-public`, `install: true` and `opencode-version: "2.5.1"`.
+- `plugin` calls `reusable-plugin-ci.yml` with `runner: boxd-public`, `install: true` and `opencode-version: "2.6.4"`.
   The called workflow runs the
   `check` job (lint, typecheck, the committed `dist/`, the unit suite on Node, `plugin-kit check` and the generated
   docs check), the `docs` job (`mkdocs build --strict`), `actionlint`, the OpenCode install smoke test, and its own

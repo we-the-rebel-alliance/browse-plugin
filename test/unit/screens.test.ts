@@ -469,4 +469,34 @@ describe("distinct browser screenId resolution and GET /v1/screens discovery", (
     expect(explicitClient.screenId).toBe("pinned-cdp")
     expect(explicitCalls).toBe(0)
   })
+
+  test("screenConfigOf falls back to globalThis[Symbol.for('opencode.plugin.screen')] when options.screenUrl and METAL_SCREEN_URL are unset", async () => {
+    const seenAuth: string[] = []
+    const scope = {
+      [Symbol.for("opencode.plugin.screen")]: {
+        baseUrl: "http://127.0.0.1:18787/",
+        fetch: async (input: string | URL | Request, init?: RequestInit) => {
+          const headers = new Headers(init?.headers)
+          headers.set("authorization", "Bearer sealed-loopback")
+          seenAuth.push(`${new URL(String(input)).pathname}:${headers.get("authorization")}`)
+          if (new URL(String(input)).pathname === "/v1/screens") {
+            return json(200, { screens: [{ id: "default", kind: "cdp", available: true, control: { holder: "none" }, handoff: null }] })
+          }
+          return json(200, { id: "default", kind: "cdp", available: true, control: { holder: "none" }, handoff: null })
+        },
+      },
+    }
+    const cfg = screenConfigOf({}, {}, scope)
+    expect(cfg?.url).toBe("http://127.0.0.1:18787")
+    expect(cfg?.fetchImpl).toBeTypeOf("function")
+    const client = new ScreenClient(cfg!)
+    const summary = await client.read(undefined, new AbortController().signal)
+    expect(summary.id).toBe("default")
+    expect(seenAuth).toEqual(["/v1/screens:Bearer sealed-loopback", "/v1/screens/default:Bearer sealed-loopback"])
+
+    // Explicit METAL_SCREEN_URL wins over Symbol.for("opencode.plugin.screen").
+    const override = screenConfigOf({}, { METAL_SCREEN_URL: "http://127.0.0.1:9999" }, scope)
+    expect(override?.url).toBe("http://127.0.0.1:9999")
+    expect(override?.fetchImpl).toBeUndefined()
+  })
 })

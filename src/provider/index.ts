@@ -98,7 +98,7 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     return binary
   }
 
-  // Device mode (`browser: "device"`): a remote desktop browser lends Chrome over OpenCode 2.5.1's
+  // Device mode (`browser: "device"`): a remote desktop browser lends Chrome over OpenCode 2.6.4's
   // `/api/experimental/client-mcp` (`name: "browse"`). No local relay, binary or managed browser is started, and
   // `access` defaults safely to `ask-changes`.
   const sensitiveTracker = createSensitiveTracker()

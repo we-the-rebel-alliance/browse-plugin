@@ -1,4 +1,4 @@
-// Screen control against a real `/v1/screens` coordinator in a real OpenCode 2.5.1 host: the plugin holds the agent's
+// Screen control against a real `/v1/screens` coordinator in a real OpenCode 2.6.4 host: the plugin holds the agent's
 // lease, parks while a person holds the screen, routes `handoff` to the coordinator and settles on its wait, and fails
 // closed on a capture while a sensitive hand-off is open. A standalone host, with no coordinator, wraps nothing.
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test"
