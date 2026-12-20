@@ -110,7 +110,7 @@ This plugin declares no separate account flow. Check service and local prerequis
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.13
 opencode
 ```
 
