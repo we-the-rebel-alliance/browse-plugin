@@ -9,7 +9,7 @@ profile starts signed out of every site.
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.12",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.13",
       "options": { "browser": "managed" }
     }
   ]
