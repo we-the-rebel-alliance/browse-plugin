@@ -79,14 +79,21 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.9.0), `conformance.json` (plugin-contract v0.9.0), `SHA256SUMS` (sha256sum format), the four
+  plugin-contract v0.10.0), `conformance.json` (plugin-contract v0.10.0), `SHA256SUMS` (sha256sum format), the four
   `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.9.0 at commit `d4a0d0db`; the browse MCP server 0.4.0 (mirrored by
+- **Consumes:** plugin-contract v0.10.0 at commit `2b82d278`; the browse MCP server 0.4.0 (mirrored by
   `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.1 (from
   `we-the-rebel-alliance/browser-extension` v0.1.1) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
   size and SHA-256; and OpenCode's public plugin API 2.6.4 (`>=2.5.1 <2.7.0`).
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
   in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.11 line.
+
+### Connection display
+
+Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
+Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.10.0/docs/reference/presentation.md).
+This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
 
