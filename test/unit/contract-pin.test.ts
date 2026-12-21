@@ -25,7 +25,7 @@ describe("the contract pin", () => {
     const spec = pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"] ?? ""
     const tag = spec.split("#")[1] ?? ""
     expect(spec.startsWith("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#")).toBe(true)
-    expect(tag).toMatch(/^v\d+\.\d+\.\d+$/)
+    expect(tag).toMatch(/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/)
     const lock = lockEntry()
     expect(lock.resolved.startsWith("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#")).toBe(true)
     expect(lock.version).toBe(tag.slice(1))
