@@ -13,7 +13,7 @@ interface ReportParts {
 
 export function reportHandler(parts: ReportParts): MethodHandler {
   return {
-    description: "Read Browse's diagnostic report: binary, relay, extension, managed browser, recording readiness and the next step.",
+    description: "Read Browse's diagnostic report: binary, relay, extension, mode, targets, tools, recording, agents and next step; no input. Use for setup or failures; not for desktop Computer, PDF, or fetched Web pages.",
     input: EMPTY,
     output: REPORT_SCHEMA,
     async run(_input, call) {

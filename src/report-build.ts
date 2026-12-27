@@ -23,20 +23,19 @@ const STATE_OF = { connected: "connected", pending: "connecting", failed: "faile
 const toolNames = (manifest: Manifest): readonly string[] =>
   Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice("mcp:".length))
 
-/** The target a tab binds to in each mode, when the person names none. */
+/** The target the configured browser mode drives. */
 const IMPLIED_TARGET = { real: "real", managed: "managed", device: "device" } as const
 
 /**
- * The browser targets this install can drive, and the one a new tab binds to: the mode's own target, unless the
- * person named another with `defaultTarget`. A hosted install that configured a screen coordinator also lists `host`,
- * because the coordinator's screen is where a person watches and takes over the same work.
+ * The browser target this install actually drives: the configured `browser` mode. `defaultTarget` is reported as
+ * configured metadata only; it neither selects nor binds a target and is never shown as the active one.
  */
-function targetsOf(mode: "real" | "managed" | "device", options: { readonly defaultTarget?: string; readonly hostScreen?: boolean } = {}): { readonly available: readonly string[]; readonly default: string | null } {
-  const available: string[] = [IMPLIED_TARGET[mode]]
-  if (options.hostScreen === true) available.unshift("host")
-  if (mode === "real") available.push("managed")
-  const named = options.defaultTarget !== undefined && available.includes(options.defaultTarget) ? options.defaultTarget : IMPLIED_TARGET[mode]
-  return { available, default: named }
+function targetsOf(mode: "real" | "managed" | "device", options: { readonly defaultTarget?: string } = {}): { readonly available: readonly string[]; readonly default: string | null; readonly configured: string | null } {
+  return {
+    available: [IMPLIED_TARGET[mode]],
+    default: IMPLIED_TARGET[mode],
+    configured: options.defaultTarget ?? null,
+  }
 }
 
 /** Every tool this plugin accounts for in the `browse` namespace: the server's tools and its own methods. */
@@ -106,7 +105,7 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
     mode: facts.mode,
     ...(facts.managed ? { managed: facts.managed } : {}),
     ...(facts.recording ? { recording: facts.recording } : {}),
-    targets: facts.targets ?? targetsOf(facts.mode, { ...(facts.options?.defaultTarget === undefined ? {} : { defaultTarget: facts.options.defaultTarget }), ...(facts.screens === undefined ? {} : { hostScreen: true }) }),
+    targets: facts.targets ?? targetsOf(facts.mode, { ...(facts.options?.defaultTarget === undefined ? {} : { defaultTarget: facts.options.defaultTarget }) }),
     ...(facts.screens ? { screens: facts.screens } : {}),
     legacy: facts.legacy === true,
     tools: listed.length,
@@ -121,10 +120,6 @@ export function buildReport(manifest: Manifest, facts: ReportFacts): Report {
   return { ...status, nextStep: nextStepOf(manifest, status, { statusProblem: facts.statusProblem }) }
 }
 
-/** The host versions a next step names: the tested list from the manifest. */
-const testedText = (manifest: Manifest) =>
-  manifest.plugin.host.tested.length === 1 ? manifest.plugin.host.tested[0]! : `${manifest.plugin.host.tested.slice(0, -1).join(", ")} or ${manifest.plugin.host.tested.at(-1)}`
-
 function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra: { statusProblem?: string }): string {
   const fatal = status.problems.find((problem) => problem.startsWith("OPTIONS_INVALID"))
   if (fatal) return fatal.split(" Next step: ")[1] ?? "Fix the plugin options, then restart OpenCode."
@@ -135,7 +130,7 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
   if (status.legacy) {
     return `An older "opencode-browser" MCP server is still configured, and its tools are denied by this plugin. Remove that entry from opencode.json, then restart OpenCode.`
   }
-  if (status.state === "host_untested") return `Use OpenCode ${testedText(manifest)}, or set the plugin option "allowUntestedHost": true to run anyway.`
+  if (status.state === "host_untested") return `Use OpenCode ${manifest.plugin.host.opencode}; this release is untested and still starts.`
   if (status.state === "not_configured") {
     if (status.mode === "device") {
       return "Connect a desktop browser over OpenCode's /api/experimental/client-mcp, or set \"browser\" to \"real\" or \"managed\"."
@@ -167,7 +162,7 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
   }
   const relayProblem = status.problems.find((problem) => problem.startsWith("RELAY_FAILED"))
   if (relayProblem) return relayProblem.split(" Next step: ")[1] ?? "Run /browse-doctor."
-  if (!status.relay.running) return `The browse relay is not running. Ask the agent to open a page, or run \`browse status\` in a terminal.`
+  if (!status.relay.running) return `The browse relay is not running. Ask the agent to read a page with snapshot or hand off a person-only step, or run \`browse status\` in a terminal.`
   if (!status.extension.connected) {
     if (status.extension.nextStep) return status.extension.nextStep
     return status.mode === "managed"
@@ -175,7 +170,7 @@ function nextStepOf(manifest: Manifest, status: Omit<Report, "nextStep">, extra:
       : "Pair the browse extension: run `browse pair` in a terminal, then enter the code on the extension's options page."
   }
   if (status.unknownCount > 0) {
-    return `Browse lists ${status.unknownCount} tool(s) this plugin does not classify. They follow each agent's own rules. Update ${PLUGIN_NAME} to a release that knows them, or set a rule for one by exact name.`
+    return `Browse lists ${status.unknownCount} tool(s) this plugin does not classify, and the plugin's guard refuses unclassified tools. Update ${PLUGIN_NAME} to a release that classifies them.`
   }
   if (status.unguardedAgents.length) {
     return `Put the default rules shown by /browse-status first in each listed agent's own permissions, in opencode.json or the agent's Markdown file, followed by your top-level rules for Browse tools.`

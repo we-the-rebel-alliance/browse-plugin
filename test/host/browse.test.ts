@@ -114,103 +114,201 @@ describe("the contract's doors", () => {
 })
 
 describe("the permission table, through the host", () => {
-  test("the reads and the captures run with no prompt", async () => {
+  test("the reads run with no prompt", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
       const sessionID = await session(host)
       // `browse_status` is the plugin's own status: the contract's `status` method owns the name and shadows the
-      // server's own `status` tool on OpenCode 2.6.4 (see docs/capabilities.md). `report` carries the details.
-      // `report` is the plugin's own method, so it never reaches the server; the rest are the server's reads and exports.
+      // server's own `status` tool on OpenCode 2.6.7 (see docs/capabilities.md). `report` carries the details.
+      // `report` is the plugin's own method, so it never reaches the server; the rest are the server's reads.
       const report = await host.call("report", {}, { sessionID })
       expect(report.ok).toBe(true)
-      for (const tool of ["snapshot", "wait_for", "console", "screenshot", "screenshot_diff", "network", "recording"]) {
+      for (const tool of ["snapshot", "wait_for", "console"]) {
         const result = await attempt(host, sessionID, "build", tool, "reject")
         expect({ tool, asked: result.asked }).toEqual({ tool, asked: undefined })
         expect({ tool, ok: result.ok }).toEqual({ tool, ok: true })
       }
-      expect(host.fake.tools().sort()).toEqual(["console", "network", "recording", "screenshot", "screenshot_diff", "snapshot", "wait_for"].sort())
+      expect(host.fake.tools().sort()).toEqual(["console", "snapshot", "wait_for"].sort())
     } finally {
       await host.close()
     }
   })
 
-  test("eval runs by default, and an agent that asks gets its prompt, whose decline runs nothing", async () => {
-    const host = await startHost({ options: { verifyBinary: false } })
-    try {
-      const allowed = await session(host)
-      const ran = await attempt(host, allowed, "build", "eval", "reject", { tab: 1, expression: "1" })
-      expect(ran.asked).toBeUndefined()
-      expect(ran.ok).toBe(true)
-      expect(host.fake.tools()).toContain("eval")
-
-      const asking = await host.client.session.create({ location: host.location, agent: "build", permissions: [{ action: "browse_eval", resource: "*", effect: "ask" }] })
-      const declined = await attempt(host, asking.id, "build", "eval", "reject", { tab: 1, expression: "1" })
-      expect(declined.asked).toBe("browse_eval")
-      expect(declined.ok).toBe(false)
-    } finally {
-      await host.close()
-    }
-  })
-
-  test("navigate, handoff, screenshot and settings run by default", async () => {
+  test("uploads, exports, deletions and admin ask fresh every time and do not run when declined", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
       const sessionID = await session(host)
-      for (const tool of ["navigate", "handoff", "screenshot", "settings"]) {
-        const result = await attempt(host, sessionID, "build", tool, "reject")
+      const inputs: Record<string, Record<string, unknown>> = {
+        tabs: { action: "close", tab: 1 },
+        eval: { tab: 1, expression: "1" },
+        demonstrate: { tab: 1, message: "Show the flow" },
+        screenshot: { tab: 1, path: "/tmp/out.png" },
+        screenshot_diff: { tab: 1, baseline: "base.png" },
+        network: { tab: 1, action: "start" },
+        recording: { tab: 1, action: "start" },
+        upload: { tab: 1, ref: "e1", files: ["/tmp/a.txt"] },
+        webmcp: { tab: 1, action: "call", name: "delete_account", input: { id: 7 } },
+      }
+      for (const [tool, input] of Object.entries(inputs)) {
+        const result = await attempt(host, sessionID, "build", tool, "reject", input)
+        expect({ tool, asked: result.asked }).toEqual({ tool, asked: `browse_${tool}` })
+        expect(result.ok, tool).toBe(false)
+        if (result.askedRequest !== undefined) {
+          if (tool === "webmcp") {
+            expect((result.askedRequest.metadata as { input?: unknown } | undefined)?.input, JSON.stringify(result.askedRequest.metadata)).toMatchObject({
+              name: "delete_account",
+              input: JSON.stringify({ id: 7 }),
+              url: expect.any(String),
+            })
+          }
+          expect(result.askedRequest.metadata, tool).toMatchObject({ required: true, input: expect.any(Object) })
+          expect(result.askedRequest).not.toHaveProperty("save")
+        }
+      }
+      // Only the read-only `tabs` list lookup used to display the page URL in the webmcp question ran.
+      expect(host.fake.calls().filter((call) => call.kind === "tool").map((call) => ({ tool: call.tool, input: call.input }))).toEqual([
+        { tool: "tabs", input: { action: "list" } },
+      ])
+      const once = await attempt(host, sessionID, "build", "upload", "once", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
+      expect(once.asked).toBe("browse_upload")
+      expect(once.ok).toBe(true)
+      expect(host.fake.tools().filter((tool) => tool !== "tabs")).toEqual(["upload"])
+      const always = await attempt(host, sessionID, "build", "upload", "always", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
+      expect(always.asked).toBe("browse_upload")
+      const again = await attempt(host, sessionID, "build", "upload", "always", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
+      expect(again.asked, "a fresh forced question is never saved even after always").toBe("browse_upload")
+      expect(again.ok).toBe(true)
+    } finally {
+      await host.close()
+    }
+  })
+
+  test("tabs list/empty new, webmcp list, recording status/stop and screenshot without path do not ask", async () => {
+    const host = await startHost({ options: { verifyBinary: false } })
+    try {
+      const sessionID = await session(host)
+      const reads: readonly (readonly [string, Record<string, unknown>])[] = [
+        ["tabs", { action: "list" }],
+        ["tabs", { action: "new" }],
+        ["webmcp", { action: "list", tab: 1 }],
+        ["recording", { action: "status", tab: 1 }],
+        ["recording", { action: "stop", tab: 1 }],
+        ["screenshot", { tab: 1 }],
+      ]
+      for (const [tool, input] of reads) {
+        const result = await attempt(host, sessionID, "build", tool, "reject", input)
+        expect({ tool, input, asked: result.asked, ok: result.ok }).toEqual({ tool, input, asked: undefined, ok: true })
+      }
+      expect(host.fake.tools()).toEqual(["tabs", "tabs", "webmcp", "recording", "recording", "screenshot"])
+    } finally {
+      await host.close()
+    }
+  })
+
+  test("eval asks fresh and never runs when declined", async () => {
+    const host = await startHost({ options: { verifyBinary: false } })
+    try {
+      const sessionID = await session(host)
+      const declined = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
+      expect(declined.asked).toBe("browse_eval")
+      expect(declined.ok).toBe(false)
+      expect(host.fake.tools()).not.toContain("eval")
+      const accepted = await attempt(host, sessionID, "build", "eval", "once", { tab: 1, expression: "1" })
+      expect(accepted.asked).toBe("browse_eval")
+      expect(accepted.ok).toBe(true)
+      expect(host.fake.tools()).toContain("eval")
+    } finally {
+      await host.close()
+    }
+  })
+
+  test("handoff and interactive browser actions run by default while unclassified tools refuse", async () => {
+    const host = await startHost({ options: { verifyBinary: false } })
+    try {
+      const sessionID = await session(host)
+      const handoff = await attempt(host, sessionID, "build", "handoff", "reject")
+      expect(handoff).toMatchObject({ asked: undefined, ok: true })
+      const inputs: Record<string, Record<string, unknown>> = {
+        navigate: { url: "https://example.test" },
+        settings: {},
+        click: { tab: 1, ref: "e1" },
+      }
+      for (const tool of ["navigate", "settings", "click"]) {
+        const result = await attempt(host, sessionID, "build", tool, "reject", inputs[tool])
         expect({ tool, asked: result.asked }).toEqual({ tool, asked: undefined })
         expect({ tool, ok: result.ok }).toEqual({ tool, ok: true })
       }
       expect(host.fake.tools()).toContain("navigate")
+      expect(host.fake.tools()).toContain("click")
+      expect(host.fake.tools()).toContain("handoff")
     } finally {
       await host.close()
     }
   })
 
-  test("every known name resolves to allow, and an unknown name runs on the namespace rule", async () => {
+  test("every known name resolves to its class and effect, and an unknown name is refused by the guard", async () => {
     const host = await startHost({ options: { verifyBinary: false }, fake: { tools: [...REAL_TOOLS, NEW_TOOL] } })
     try {
       const { manifest } = await import("../../src/manifest.js")
+      const { effectFor } = await import("@we-the-rebel-alliance/plugin-contract/access")
+      const askTools = new Set(["eval", "demonstrate", "screenshot_diff", "network", "upload"])
       const tools = Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice(4))
-      for (const tool of tools) expect({ tool, effect: await effect(host, "build", `browse_${tool}`) }, tool).toEqual({ tool, effect: "allow" })
-      // The namespace pattern allows a tool the table does not know yet, so it is usable at once.
-      expect(await effect(host, "build", "browse_shiny_new_tool")).toBe("allow")
+      // Wait for an explicit test of webmcp without action: classifyBrowseMcpCall fails closed to admin+forced.
+      for (const tool of tools) {
+        const expected = tool === "webmcp" ? "ask" : effectFor(manifest.methods[`mcp:${tool}`]!, "all")
+        expect({ tool, effect: await effect(host, "build", `browse_${tool}`), expected }).toEqual({ tool, effect: expected, expected })
+        expect({ tool, expected }).toEqual({ tool, expected: tool === "webmcp" || askTools.has(tool) ? "ask" : "allow" })
+      }
+      // An unclassified browser tool asks under the kit's default rule, and the guard refuses it if approved.
+      expect(await effect(host, "build", "browse_shiny_new_tool")).toBe("ask")
       const sessionID = await session(host)
       const ran = await attempt(host, sessionID, "build", "shiny_new_tool", "reject")
-      expect(ran.asked).toBeUndefined()
-      expect(ran.ok).toBe(true)
-      expect(host.fake.tools()).toContain("shiny_new_tool")
+      expect(ran.asked).toBe("browse_shiny_new_tool")
+      expect(ran.ok).toBe(false)
+      expect(host.fake.tools()).not.toContain("shiny_new_tool")
     } finally {
       await host.close()
     }
   })
 
   // R18: one host case per restricting value. `all` is the default and is proved above.
-  test("access ask-changes makes eval ask and runs nothing when declined", async () => {
+  test("access ask-changes asks for tabs new with url, interactive writes and forced tools, and runs nothing when declined", async () => {
     const host = await startHost({ options: { verifyBinary: false, access: "ask-changes" } })
     try {
       const sessionID = await session(host)
       const read = await attempt(host, sessionID, "build", "snapshot", "reject")
       expect(read).toMatchObject({ asked: undefined, ok: true })
       const before = host.fake.tools().length
-      const asked = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
-      expect(asked.asked).toBe("browse_eval")
-      expect(asked.ok).toBe(false)
+      const tabUrl = await attempt(host, sessionID, "build", "tabs", "reject", { action: "new", url: "https://example.test" })
+      expect(tabUrl.asked).toBe("browse_tabs")
+      expect(tabUrl.ok).toBe(false)
+      const refused = await attempt(host, sessionID, "build", "navigate", "reject", { url: "https://example.test" })
+      expect(refused.asked).toBe("browse_navigate")
+      expect(refused.ok).toBe(false)
+      const evalRefused = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
+      expect(evalRefused.asked).toBe("browse_eval")
+      expect(evalRefused.ok).toBe(false)
       expect(host.fake.tools()).toHaveLength(before)
     } finally {
       await host.close()
     }
   })
 
-  test("access read-only denies eval with no prompt and no server call", async () => {
+  test("access read-only denies eval, screenshot with path, tabs new with url and webmcp call with no prompt and no server call", async () => {
     const host = await startHost({ options: { verifyBinary: false, access: "read-only" } })
     try {
       const sessionID = await session(host)
       expect(await effect(host, "build", "browse_eval")).toBe("deny")
       const before = host.fake.tools().length
-      const denied = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
-      expect(denied.asked).toBeUndefined()
-      expect(denied.ok).toBe(false)
+      for (const [tool, input] of [
+        ["eval", { tab: 1, expression: "1" }],
+        ["screenshot", { tab: 1, path: "/tmp/out.png" }],
+        ["tabs", { action: "new", url: "https://example.test" }],
+        ["webmcp", { action: "call", tab: 1, name: "delete_account" }],
+      ] as const) {
+        const denied = await attempt(host, sessionID, "build", tool, "reject", input)
+        expect({ tool, asked: denied.asked, ok: denied.ok }).toEqual({ tool, asked: undefined, ok: false })
+      }
       expect(host.fake.tools()).toHaveLength(before)
     } finally {
       await host.close()
@@ -246,6 +344,79 @@ describe("Code Mode", () => {
       await host.close()
     }
   }, 120_000)
+
+  test("forced uploads ask once each and run nothing when declined, directly and inside execute, including two at once", async () => {
+    const host = await startHost({ options: { verifyBinary: false }, model: true })
+    try {
+      await modelReady(host)
+      const allow = [{ action: "*", resource: "*", effect: "allow" }]
+      const input = { tab: 1, ref: "e1", files: ["/tmp/a.txt"] }
+      const uploads = () => host.fake.tools().filter((tool) => tool === "upload").length
+      const directSession = await modelSession(host, "build", allow)
+      for (const decision of ["reject", "once"] as const) {
+        const before = uploads()
+        const result = await attempt(host, directSession, "build", "upload", decision, input)
+        expect(result.asked).toBe("browse_upload")
+        expect(result.askedRequest?.metadata).toEqual({
+          required: true,
+          input: { tab: 1, ref: "e1", files: JSON.stringify(input.files) },
+        })
+        expect(result.askedRequest).not.toHaveProperty("save")
+        expect(result.ok).toBe(decision === "once")
+        expect(uploads() - before).toBe(decision === "once" ? 1 : 0)
+      }
+
+      const script = (code: string) => ({ tool: "execute", arguments: { code } })
+      const single = script(`try { await tools.browse.upload(${JSON.stringify(input)}); return 'ran' } catch (error) { return 'refused' }`)
+      const twice = script(`const one = () => tools.browse.upload(${JSON.stringify(input)}).then(() => 'ran', () => 'refused'); return await Promise.all([one(), one()])`)
+      const turn = async (sessionID: string, decision: "once" | "reject") => {
+        const before = uploads()
+        const sessions = host.client.sessions as unknown as { prompt: (input: object) => Promise<unknown> }
+        await sessions.prompt({ sessionID, text: "Go." })
+        const questions: { action: string; metadata?: unknown; save?: unknown }[] = []
+        const deadline = Date.now() + 60_000
+        let seen = host.model!.requests.length
+        let quiet = Date.now()
+        while (Date.now() < deadline) {
+          for (const request of await host.client.permission.list({ sessionID })) {
+            questions.push(request as unknown as { action: string; metadata?: unknown; save?: unknown })
+            await host.client.permission.reply({ sessionID, requestID: request.id, decision }).catch(() => undefined)
+            quiet = Date.now()
+          }
+          if (host.model!.requests.length !== seen) {
+            seen = host.model!.requests.length
+            quiet = Date.now()
+          }
+          if (seen > 0 && Date.now() - quiet > 1_500 && (await host.client.permission.list({ sessionID })).length === 0) break
+          await Bun.sleep(50)
+        }
+        return { questions, uploads: uploads() - before }
+      }
+
+      for (const [label, call, decision, count] of [
+        ["single, no", single, "reject", 1],
+        ["single, yes", single, "once", 1],
+        ["two at once, no", twice, "reject", 2],
+        ["two at once, yes", twice, "once", 2],
+      ] as const) {
+        host.model!.script = [call]
+        const sessionID = await modelSession(host, "build", allow)
+        const outcome = await turn(sessionID, decision)
+        expect({ label, questions: outcome.questions.length }).toEqual({ label, questions: count })
+        for (const request of outcome.questions) {
+          expect({ label, action: request.action }).toEqual({ label, action: "browse_upload" })
+          expect(request.metadata).toEqual({
+            required: true,
+            input: { tab: 1, ref: "e1", files: JSON.stringify(input.files) },
+          })
+          expect(request).not.toHaveProperty("save")
+        }
+        expect({ label, uploads: outcome.uploads }).toEqual({ label, uploads: decision === "once" ? count : 0 })
+      }
+    } finally {
+      await host.close()
+    }
+  }, 180_000)
 
   // R2 on the Code Mode path: a rule that asks is refused, and a rule that denies is refused, with no server call.
   test("R2: an ask and a deny inside execute are refused, and the server is never called", async () => {
@@ -289,9 +460,9 @@ describe("the relay a real-mode host starts", () => {
     const host = await startHost({ packagedBinary: true })
     try {
       const sessionID = await session(host)
-      // The first tool that needs the browser starts the relay; with no extension it still comes up.
-      const started = await attempt(host, sessionID, "build", "navigate", "once", { url: "https://example.com" })
-      // Every tool is allowed by default, so the call reaches the relay with no prompt. It may still fail for want of a
+      // The first read that needs the browser starts the relay; with no extension it still comes up.
+      const started = await attempt(host, sessionID, "build", "snapshot", "once", { tab: 1 })
+      // Reads are allowed by default, so the call reaches the relay with no prompt. It may still fail for want of a
       // paired extension; what this test is about is the relay the call starts.
       expect(started.asked).toBeUndefined()
       await until("the relay answers", async () => (await relayVersion()) !== undefined, 60_000)

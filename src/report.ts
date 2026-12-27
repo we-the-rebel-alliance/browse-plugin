@@ -23,7 +23,11 @@ export interface HostCheck {
 
 /** The host fields from the manifest and the version the host reports. */
 export function hostOf(manifest: Manifest, version: string): HostCheck {
-  return { version: version === "" ? null : version, range: manifest.plugin.host.opencode, tested: manifest.plugin.host.tested.includes(version) }
+  return {
+    version: version === "" ? null : version,
+    range: manifest.plugin.host.opencode,
+    tested: manifest.plugin.host.tested.some((tested) => tested === version),
+  }
 }
 
 export type State = "connected" | "connecting" | "failed" | "disabled" | "not_configured" | "conflict" | "host_untested"
@@ -68,11 +72,11 @@ export interface ReportFacts {
   readonly mode: "real" | "managed" | "device"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
-  /** The browser targets this install can drive, and the one a new tab binds to. */
-  readonly targets?: { readonly available: readonly string[]; readonly default: string | null }
+  /** The browser target this mode can drive, and a report-only defaultTarget label if one is configured. */
+  readonly targets?: { readonly available: readonly string[]; readonly default: string | null; readonly configured: string | null }
   /** The screen coordinator this host published, when it did. */
   readonly screens?: { readonly url: string; readonly screenId: string; readonly holder: string | null }
-  /** The options in force, for the target a new tab binds to. */
+  /** Report-only option labels, never a target selection. */
   readonly options?: { readonly defaultTarget?: string }
   readonly tools?: readonly string[]
   readonly unguardedAgents: readonly string[]
@@ -92,8 +96,8 @@ export interface Report {
   readonly mode: "real" | "managed" | "device"
   readonly managed?: ManagedStatus
   readonly recording?: RecordingReadiness
-  /** The browser targets this install can drive, and the one a new tab binds to. */
-  readonly targets: { readonly available: readonly string[]; readonly default: string | null }
+  /** The browser target this mode can drive, and the report-only defaultTarget label when configured. */
+  readonly targets: { readonly available: readonly string[]; readonly default: string | null; readonly configured: string | null }
   /** The screen coordinator this host published, when it did. */
   readonly screens?: { readonly url: string; readonly screenId: string; readonly holder: string | null }
   readonly legacy: boolean
@@ -159,10 +163,11 @@ function managedText({ managed }: Report) {
 
 const ACCESS_TEXT = (status: Report) => `${status.access.run} run · ${status.access.ask} ask · ${status.access.off} off; option access is "${status.accessMode}"`
 
-/** The browser targets a person can drive, and the one a new tab binds to. */
+/** The active mode's target, plus any report-only defaultTarget label without pretending it selects one. */
 function targetsText({ targets }: Report): string {
   const available = targets.available.length === 0 ? "none" : targets.available.join(", ")
-  return targets.default === null ? `${available} (no default target)` : `${available}; a new tab binds ${targets.default}`
+  const active = targets.default === null ? `${available} (no active target)` : `${available} (mode target ${targets.default})`
+  return targets.configured === null ? active : `${active}; defaultTarget "${targets.configured}" is report-only and selects nothing`
 }
 
 /** The host's screen coordinator, and who holds its screen, when this host published one. */
@@ -173,7 +178,7 @@ function toolsText({ tools, unknownCount, unknownTools }: Report) {
   if (unknownCount === 0) return `${tools} available, 0 unknown`
   const more = unknownCount - unknownTools.length
   const names = unknownTools.length ? `: ${unknownTools.join(", ")}${more > 0 ? ` and ${more} more` : ""}` : ""
-  return `${tools} available, ${unknownCount} unknown${names} (an unknown tool runs on the agent's own rules)`
+  return `${tools} available, ${unknownCount} unknown${names} (unclassified tools are refused by the plugin guard)`
 }
 
 export function formatReport(status: Report) {
@@ -199,7 +204,7 @@ export function formatReport(status: Report) {
   lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
-    `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
+    `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported release ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
     `- Next step: ${status.nextStep}`,
   )
   return lines.join("\n")
@@ -217,8 +222,8 @@ export const REPORT_SCHEMA: Record<string, unknown> = {
     error: { type: "string" },
     targets: {
       type: "object",
-      required: ["available", "default"],
-      properties: { available: strings, default: nullableString },
+      required: ["available", "default", "configured"],
+      properties: { available: strings, default: nullableString, configured: nullableString },
     },
     screens: {
       type: "object",

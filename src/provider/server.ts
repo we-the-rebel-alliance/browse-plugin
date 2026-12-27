@@ -8,6 +8,7 @@ import type { Options } from "../options.js"
 import { packageRoot } from "../package.js"
 import { reasonOf } from "../redact.js"
 import type { BinaryInfo } from "./binary.js"
+import type { RelaySettings } from "./paths.js"
 
 /** The MCP entry: a wrapper that re-verifies the pinned binary at every spawn. */
 const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
@@ -49,18 +50,25 @@ export function stripDangerousBrowserEnv<T extends Readonly<Record<string, strin
  *   plugin refuses (decision 0054, rule 5.1).
  * - `STORE_ID` and `EXTENSION_ORIGINS` let an operator run an extension published under their own store, instead of
  *   the vendor's list. Every origin is `chrome-extension://` and 32 letters a to p, checked by `parseOptions`.
- * - `HOME` is browse's data root (its relay token and pairing codes), and `PORT` its relay port, so a host that runs
- *   several browsers side by side gives each one its own.
+ * - `HOME` is browse's data root (its relay token and pairing codes), and `PORT` its relay port. The provider passes
+ *   the mode's resolved relay settings, so real and managed modes explicitly select separate relays.
  */
-export function serverEnvironment(options: Options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false }): Record<string, string> {
+export function serverEnvironment(
+  options: Options = { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false },
+  relay?: RelaySettings,
+): Record<string, string> {
   return {
     OPENCODE_BROWSER_TOOLS: "plain",
     OPENCODE_BROWSER_AUTO_UPDATE: "off",
     OPENCODE_BROWSER_HUMAN_INPUT: options.humanInput ? "1" : "0",
     ...(options.storeId === undefined ? {} : { OPENCODE_BROWSER_STORE_ID: options.storeId }),
     ...(options.extensionOrigins === undefined || options.extensionOrigins.length === 0 ? {} : { OPENCODE_BROWSER_EXTENSION_ORIGINS: options.extensionOrigins.join(",") }),
-    ...(options.dataHome === undefined ? {} : { OPENCODE_BROWSER_HOME: options.dataHome }),
-    ...(options.relayPort === undefined ? {} : { OPENCODE_BROWSER_PORT: String(options.relayPort) }),
+    ...(relay === undefined
+      ? {
+          ...(options.dataHome === undefined ? {} : { OPENCODE_BROWSER_HOME: options.dataHome }),
+          ...(options.relayPort === undefined ? {} : { OPENCODE_BROWSER_PORT: String(options.relayPort) }),
+        }
+      : { OPENCODE_BROWSER_HOME: relay.home, OPENCODE_BROWSER_PORT: String(relay.port) }),
   }
 }
 

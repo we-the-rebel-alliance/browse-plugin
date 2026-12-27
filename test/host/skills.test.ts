@@ -1,4 +1,4 @@
-// The skills on the real embedded OpenCode 2.6.4 host: the built bundle reads every directory under `skills/`, parses
+// The skills on the real embedded OpenCode 2.6.7 host: the built bundle reads every directory under `skills/`, parses
 // each SKILL.md frontmatter as YAML and registers its text through `ctx.skill.transform`, so a folded or literal
 // description arrives as its text, never as the `>` or `|` marker. The expected ids come from the directories at test
 // time, never a fixed list.
@@ -63,7 +63,7 @@ async function skillsOf(entry: string, directory: string) {
   const { OpenCode } = await import("@opencode/sdk")
   const plugin = (await import(`${pathToFileURL(entry).href}?v=${encodeURIComponent(entry)}`)).default
   const host = await OpenCode.create({
-    app: { name: "opencode", version: "2.6.4" },
+    app: { name: "opencode", version: "2.6.7" },
     plugins: [plugin],
     database: { path: join(root, `opencode-${Math.random().toString(16).slice(2)}.db`) },
     models: { fetch: false },
@@ -120,7 +120,7 @@ describe("the skills on the real host", () => {
       }
       const browseSkill = found.find((skill) => skill.id === "browse")
       expect(browseSkill?.content).toContain("## Choosing the right layer")
-      for (const token of ["app_pane_get", "app_pane_set", "app_browser_tabs", "client-mcp", "13-tool", "computer_*"]) {
+      for (const token of ["app_pane_get", "app_pane_set", "app_browser_tabs", "client-mcp", "13-tool", "the Computer plugin", "PDF tools", "Web tools"]) {
         expect(browseSkill?.content).toContain(token)
       }
     } finally {

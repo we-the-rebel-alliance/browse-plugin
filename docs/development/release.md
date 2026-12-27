@@ -1,13 +1,13 @@
 # Release
 
-A release is a GitHub Release on a `v*` tag. The lead cuts the tag with `npx plugin-kit release <version>` on a
-master commit that CI passed.
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`.github/workflows/release.yml` and publishes a GitHub Release.
 
 ## The tag
 
-The tag names the package's version. A `v0.0.11` tag must match `"version": "0.0.11"` in `package.json`, and the tag must
-point at a commit on `master` whose `dist/` is current. The organisation's reusable release workflow checks the tag and
-the version before it publishes anything; the committed `dist/` is what CI checked on that commit.
+The tag names the package's version: `v0.0.0-beta` matches `"version": "0.0.0-beta"` in `package.json`, and the tag
+must point at a commit on `master` whose `dist/` is current. The organisation's reusable release workflow checks the tag
+and the version before it publishes anything; the committed `dist/` is what CI checked on that commit.
 
 ## What the workflow publishes
 
@@ -36,7 +36,7 @@ four `browse-<platform>.gz` files, `LICENSE.browse` and `native.json`.
 A person installs the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v<version>
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta
 ```
 
 The plugin downloads and verifies the native file for the platform on first use.

@@ -11,7 +11,16 @@ built or trust; it is reported unverified and untested.
 ## The relay is stopped
 
 The first browser call starts it. If the extension is not connected, pair it with the `Pair:` command `/browse-doctor`
-prints. An extension that is out of date says so in `status`.
+prints. An extension that is out of date says so in `status`. Real mode uses relay port 19988 by default; managed mode
+uses its own separate port 19991 and relay folder, and will not reuse an existing relay on that port. Set `relayPort`
+and `dataHome` to select another relay explicitly.
+
+## A browser tool was refused
+
+An unclassified browser tool is refused with `DIRECT_ROUTE_REFUSED` before any browser call. Mutating tools (including
+`tabs` new with `url`) and `handoff` are refused when `access` is `"read-only"`. A forced question for uploads,
+deletions, `eval`, non-list `webmcp` calls or the plugin's own exports runs nothing if declined. Nothing ran; check the
+error code or update the plugin when a new tool is unclassified.
 
 ## A browse MCP entry conflicts
 
@@ -22,7 +31,8 @@ with `OPENCODE_BROWSER_TOOLS=plain`, browse's plain browser tools, so the tools 
 ## Managed mode will not start
 
 `/browse-install-browser` downloads and verifies the pinned Chrome for Testing. `chromiumPath` uses your own Chromium;
-branded Google Chrome is refused. The managed profile starts signed out.
+branded Google Chrome is refused. The managed profile starts signed out, but it persists between runs and can gain
+sign-ins if the person signs in there.
 
 ## Recording needs ffmpeg
 

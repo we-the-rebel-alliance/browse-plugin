@@ -9,6 +9,7 @@ import { errorText, PINNED_VERSION } from "./constants.js"
 import type { BrowseProvider } from "./provider/index.js"
 import { resolveBinary, type BinaryInfo, type BrowseStatus } from "./provider/binary.js"
 import type { ManagedStatus } from "./provider/managed.js"
+import { relaySettingsOf, type RelaySettings } from "./provider/paths.js"
 import { formatRelayStop, relayVersion, stopRelaySafely } from "./provider/relay.js"
 import { formatRecording, recordingNextStep, type RecordingReadiness } from "./provider/recording.js"
 import { formatReport, type HostCheck } from "./report.js"
@@ -115,7 +116,7 @@ export function renderDoctor(input: DoctorInput): string {
     if (!live.status?.extension.connected) lines.push("- Pair: open the browse extension's options page and enter the code `browse pair` prints")
   }
   if (input.problems.length) lines.push(`- Problems: ${input.problems.join(" ")}`)
-  lines.push(`- OpenCode: ${input.host.version ?? "unknown version"} (${input.host.tested ? "tested" : "untested"}; supported range ${input.host.range})`)
+  lines.push(`- OpenCode: ${input.host.version ?? "unknown version"} (${input.host.tested ? "tested" : "untested"}; supported release ${input.host.range})`)
   lines.push(`- Next step: ${nextStep(input)}`)
   return lines.join("\n")
 }
@@ -131,7 +132,7 @@ function nextStep(input: DoctorInput): string {
   if (input.managed?.state === "failed") return `The managed browser failed: ${input.managed.lastError ?? "see the browser log"}. Run /browse-doctor again after fixing it.`
   if (input.managed?.state === "starting") return "The managed browser is starting; run /browse-doctor again in a few seconds."
   if (!live.status) return `Run \`${input.binary.path} status\` in a terminal and fix what it reports.`
-  if (!live.status.relay.running) return "Ask the agent to open a page, which starts the relay."
+  if (!live.status.relay.running) return "Ask the agent to read a page with snapshot or hand off a person-only step, which starts the relay."
   if (relay === undefined) return "Something answers on the relay port that is not a browse relay. Stop it, or set OPENCODE_BROWSER_PORT to another port."
   if (!live.status.extension.connected) {
     if (live.status.extension.nextStep) return live.status.extension.nextStep
@@ -152,7 +153,7 @@ export function registerDoctorCommand(ctx: CommandContext, provider: BrowseProvi
           ...(binary ? { binary } : {}),
           host: provider.host,
           live,
-          ...(live.status?.relay.running ? { relay: await relayVersion() } : {}),
+          ...(live.status?.relay.running ? { relay: await relayVersion(2_000, provider.relay ?? relaySettingsOf()) } : {}),
           ...(provider.managed ? { managed: provider.managed.status() } : {}),
           ...(provider.recording ? { recording: provider.recording } : {}),
           problems: provider.problems(),
@@ -204,7 +205,7 @@ export function registerInstallCommands(ctx: CommandContext, provider: BrowsePro
             try {
               await provider.managed.installAndStart()
               const after = provider.managed.status()
-              text = `Chrome for Testing ${after.chromium.version ?? after.chromiumPin?.version ?? ""} is ${after.chromium.verified ? "verified and installed" : "in use"}; the managed browser is ${after.state}. ${after.state === "running" ? "Its profile is separate from your own browser: it starts signed out of every site." : "Run /browse-doctor for the next step."}`
+              text = `Chrome for Testing ${after.chromium.version ?? after.chromiumPin?.version ?? ""} is ${after.chromium.verified ? "verified and installed" : "in use"}; the managed browser is ${after.state}. ${after.state === "running" ? "Its profile is separate from your own browser and starts signed out; it persists between runs, so anything signed in there later stays in that managed profile." : "Run /browse-doctor for the next step."}`
             } catch (error) {
               text = `${(error as { code?: string }).code ?? "CHROMIUM_INSTALL_FAILED"}: ${shortReason((error as Error).message) ?? "the browser could not be installed"}. Next step: Run /browse-doctor.`
             }
@@ -223,7 +224,7 @@ const resolvePinned = (verify: boolean): Promise<BinaryInfo> => resolveBinary({ 
 /** `/browse-stop-relay`: stops the relay this installation started, or says why it will not. */
 export function registerStopRelayCommand(
   ctx: CommandContext,
-  deps: { readonly binary: () => BinaryInfo | undefined; readonly stop?: typeof stopRelaySafely },
+  deps: { readonly binary: () => BinaryInfo | undefined; readonly relay?: RelaySettings; readonly stop?: typeof stopRelaySafely },
 ) {
   return ctx.command.transform((editor) =>
     editor.add({
@@ -233,7 +234,14 @@ export function registerStopRelayCommand(
         const binary = deps.binary()
         const text = binary === undefined
           ? errorText("NOT_INSTALLED", "There is no pinned browse binary to identify the relay.", "Reinstall the plugin.")
-          : formatRelayStop(await (deps.stop ?? stopRelaySafely)({ expectedVersion: PINNED_VERSION, binaryPath: binary.path }))
+          : formatRelayStop(
+              await (deps.stop ?? stopRelaySafely)({
+                expectedVersion: PINNED_VERSION,
+                binaryPath: binary.path,
+                ...(deps.relay === undefined ? {} : { relay: deps.relay }),
+              }),
+              deps.relay?.port,
+            )
         await ctx.session.synthetic({ sessionID, text, description: "Browse stop relay", resume: false })
       },
     }),

@@ -1,4 +1,4 @@
-// Parity with v0.0.5 where the pinned browse still offers it, on the real OpenCode 2.6.4 host after load: the browser
+// Parity with v0.0.5 where the pinned browse still offers it, on the real OpenCode 2.6.7 host after load: the browser
 // MCP tool names the fixture records, both skills, all five commands, the status method (now status + report), the MCP
 // server, every agent's rules, and the local identity.
 //
@@ -10,7 +10,8 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { evaluate } from "@we-the-rebel-alliance/plugin-contract/access"
+import { effectFor, evaluate } from "@we-the-rebel-alliance/plugin-contract/access"
+import { manifest } from "../../src/manifest.js"
 import { startHost } from "./harness.js"
 import { ReportRpc } from "../../src/report.js"
 
@@ -55,7 +56,10 @@ describe("the plugin on the real host", () => {
       expect(agents.data.length).toBeGreaterThan(0)
       for (const agent of agents.data) {
         if (evaluate(agent.permissions as never, "*", "*") === "deny") continue
-        for (const name of pinnedTools) expect({ agent: agent.id, action: `browse_${name}`, effect: evaluate(agent.permissions as never, `browse_${name}`, "*") }).toEqual({ agent: agent.id, action: `browse_${name}`, effect: "allow" })
+        for (const name of pinnedTools) {
+          const expected = effectFor(manifest.methods[`mcp:${name}`]!, "all")
+          expect({ agent: agent.id, action: `browse_${name}`, effect: evaluate(agent.permissions as never, `browse_${name}`, "*") }).toEqual({ agent: agent.id, action: `browse_${name}`, effect: expected })
+        }
         expect(evaluate(agent.permissions as never, "browse.status", "*")).toBe("allow")
         expect(evaluate(agent.permissions as never, "browse.report", "*")).toBe("allow")
       }
@@ -81,8 +85,8 @@ describe("the plugin on the real host", () => {
         expect((report.output as { binary?: unknown }).binary).toBeDefined()
         expect((report.output as { relay?: unknown }).relay).toBeDefined()
         expect((report.output as { extension?: unknown }).extension).toBeDefined()
-        // The targets a new tab can bind, and no coordinator row: this is a standalone host.
-        expect((report.output as { targets?: unknown }).targets).toEqual({ available: ["real", "managed"], default: "real" })
+        // The active mode target and report-only label metadata, and no coordinator row: this is a standalone host.
+        expect((report.output as { targets?: unknown }).targets).toEqual({ available: ["real"], default: "real", configured: null })
         expect(report.output).not.toHaveProperty("screens")
       }
 

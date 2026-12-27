@@ -179,12 +179,14 @@ export async function attempt(host: Host, sessionID: string, agent: string, tool
     (error: unknown) => ({ ok: false as const, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) }),
   ).finally(() => (settled = true))
   let asked: string | undefined
+  let askedRequest: { readonly action: string; readonly metadata?: unknown; readonly save?: unknown } | undefined
   const deadline = Date.now() + 120_000
   while (!settled && Date.now() < deadline) {
     const pending = await host.client.permission.list({ sessionID })
     const request = pending.find((item) => item.action === `browse_${tool}`)
     if (request) {
       asked = request.action
+      askedRequest = request as unknown as { readonly action: string; readonly metadata?: unknown; readonly save?: unknown }
       await host.client.permission.reply({ sessionID, requestID: request.id, decision })
       break
     }
@@ -194,7 +196,7 @@ export async function attempt(host: Host, sessionID: string, agent: string, tool
     run,
     Bun.sleep(120_000).then(() => ({ ok: false as const, error: "the tool call did not settle in 120 s" })),
   ])
-  return { asked, ...outcome }
+  return { asked, askedRequest, ...outcome }
 }
 
 /** The host's own last-match evaluation for an MCP call, which the model path, Code Mode and scripts all consult. */

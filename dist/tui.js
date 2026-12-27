@@ -87,14 +87,15 @@ function managedText({ managed }) {
 var ACCESS_TEXT = (status) => `${status.access.run} run \xB7 ${status.access.ask} ask \xB7 ${status.access.off} off; option access is "${status.accessMode}"`;
 function targetsText({ targets }) {
   const available = targets.available.length === 0 ? "none" : targets.available.join(", ");
-  return targets.default === null ? `${available} (no default target)` : `${available}; a new tab binds ${targets.default}`;
+  const active = targets.default === null ? `${available} (no active target)` : `${available} (mode target ${targets.default})`;
+  return targets.configured === null ? active : `${active}; defaultTarget "${targets.configured}" is report-only and selects nothing`;
 }
 var screensText = ({ screens }) => screens === void 0 ? void 0 : `${screens.url} (screen ${screens.screenId}${screens.holder === null ? "" : `, control ${screens.holder}`})`;
 function toolsText({ tools, unknownCount, unknownTools }) {
   if (unknownCount === 0) return `${tools} available, 0 unknown`;
   const more = unknownCount - unknownTools.length;
   const names = unknownTools.length ? `: ${unknownTools.join(", ")}${more > 0 ? ` and ${more} more` : ""}` : "";
-  return `${tools} available, ${unknownCount} unknown${names} (an unknown tool runs on the agent's own rules)`;
+  return `${tools} available, ${unknownCount} unknown${names} (unclassified tools are refused by the plugin guard)`;
 }
 function formatReport(status) {
   const managed = managedText(status);
@@ -117,7 +118,7 @@ function formatReport(status) {
   lines.push(
     `- Tools: ${toolsText(status)}`,
     `- Agents without default rules: ${status.unguardedAgents.length ? status.unguardedAgents.join(", ") : "none"}`,
-    `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported range ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
+    `- OpenCode: ${status.host.version ?? "unknown version"} (${status.host.tested ? "tested" : "untested"}; supported release ${status.host.range})${status.problems.length ? `. ${status.problems.join(" ")}` : ""}`,
     `- Next step: ${status.nextStep}`
   );
   return lines.join("\n");
@@ -133,8 +134,8 @@ var REPORT_SCHEMA = {
     error: { type: "string" },
     targets: {
       type: "object",
-      required: ["available", "default"],
-      properties: { available: strings, default: nullableString }
+      required: ["available", "default", "configured"],
+      properties: { available: strings, default: nullableString, configured: nullableString }
     },
     screens: {
       type: "object",
@@ -306,7 +307,7 @@ function setupView(context) {
       {
         id: "browse.status",
         title: "Browse: Status",
-        description: "Sign-in, account, tools and the next step for Browse",
+        description: "State, tools and the next step for Browse",
         group: "Browse",
         palette: true,
         slash: { name: "browse" },

@@ -208,24 +208,33 @@ describe("the repository style", () => {
     // publish an install line pointing at an older release. The install line lives in a fenced block, which `prose()`
     // strips, so the whole page is read here.
     const { version } = JSON.parse(read("package.json")) as { readonly version: string }
-    const pins = pages().flatMap((page) => [...read(page).matchAll(/browse-plugin#v(\d+\.\d+\.\d+)/g)].map((match) => ({ page, pin: match[1]! })))
+    const tag = `v${version}`
+    const pins = pages().flatMap((page) => [...read(page).matchAll(/browse-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/g)].map((match) => ({ page, pin: match[1]! })))
     expect(pins.length).toBeGreaterThan(0)
-    for (const { page, pin } of pins) expect({ page, pin }).toEqual({ page, pin: version })
+    for (const { page, pin } of pins) expect({ page, pin }).toEqual({ page, pin: tag })
   })
 
-  test("every page names the OpenCode release the package tests, and no other", () => {
-    const pkg = JSON.parse(read("package.json")) as { readonly capabilities: { readonly plugin: { readonly host: { readonly tested: readonly string[] } } } }
-    const tested = pkg.capabilities.plugin.host.tested
-    expect(tested.length).toBeGreaterThan(0)
-    // The ways a page states the release it was built and tested against. A stale one sends a reader to a release this
-    // handful of commits never ran on. The supported range is a different thing, and these patterns do not read it.
-    const STATEMENTS = [/tested on `?(\d+\.\d+\.\d+)`?/g, /real (\d+\.\d+\.\d+) host/g, /OpenCode's public plugin API \| (\d+\.\d+\.\d+)/g]
+  test("every page names the supported OpenCode release, and no other", () => {
+    const pkg = JSON.parse(read("package.json")) as {
+      readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
+    }
+    const supported = pkg.capabilities.plugin.host.opencode
+    expect(supported).toMatch(/^\d+\.\d+\.\d+$/)
+    // v2 leaves `tested` empty until a stock binary run records evidence; pages name the supported release without
+    // claiming a test run.
+    expect(pkg.capabilities.plugin.host.tested).toEqual([])
+    const STATEMENTS = [
+      /tested on `?(\d+\.\d+\.\d+)`?/g,
+      /real (\d+\.\d+\.\d+) host/g,
+      /OpenCode's public plugin API \| (\d+\.\d+\.\d+)/g,
+      /OpenCode `?(\d+\.\d+\.\d+)`?/g,
+    ]
     const stated: { page: string; version: string }[] = []
     for (const page of pages()) {
       for (const pattern of STATEMENTS) for (const match of read(page).matchAll(pattern)) stated.push({ page, version: match[1]! })
     }
     expect(stated.length).toBeGreaterThan(0)
-    for (const { page, version } of stated) expect({ page, version }).toEqual({ page, version: tested[0] })
+    for (const { page, version } of stated) expect({ page, version }).toEqual({ page, version: supported })
   })
 
   test("every relative link in the README and each docs page resolves", () => {

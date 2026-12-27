@@ -120,13 +120,18 @@ describe("the tarball", () => {
   test("the release manifest covers every platform and pins the upstream binaries", () => {
     const native = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/manifest/native.json"], { encoding: "utf8" }))
     const pin = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/manifest/browse.json"], { encoding: "utf8" }))
-    const pkg = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/package.json"], { encoding: "utf8" }))
     expect(native.repository).toBe("we-the-rebel-alliance/browse-plugin")
+    // The release job refuses a native manifest that names another tag than the one it releases.
+    const pkg = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/package.json"], { encoding: "utf8" }))
     expect(native.tag).toBe(`v${pkg.version}`)
     expect(Object.keys(native.modules.browse).sort()).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64-gnu", "linux-x64-gnu"])
-    for (const [platform, entry] of Object.entries(native.modules.browse) as [string, { executable: { sha256: string; bytes: number } }][]) {
+    for (const [platform, entry] of Object.entries(native.modules.browse) as [string, { url: string; executable: { sha256: string; bytes: number } }][]) {
+      expect(entry.url).toContain(`/releases/download/${native.tag}/`)
       expect(entry.executable.sha256).toBe(pin.targets[platform].sha256)
       expect(entry.executable.bytes).toBe(pin.targets[platform].bytes)
+    }
+    for (const licence of native.licences as { url: string }[]) {
+      expect(licence.url).toContain(`/releases/download/${native.tag}/`)
     }
   })
 })

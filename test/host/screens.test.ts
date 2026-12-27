@@ -1,6 +1,6 @@
-// Screen control against a real `/v1/screens` coordinator in a real OpenCode 2.6.4 host: the plugin holds the agent's
-// lease, parks while a person holds the screen, routes `handoff` to the coordinator and settles on its wait, and fails
-// closed on a capture while a sensitive hand-off is open. A standalone host, with no coordinator, wraps nothing.
+// Screen control against a real `/v1/screens` coordinator in a real OpenCode 2.6.7 host: the plugin holds the agent's
+// lease, parks while a person holds the screen, routes `handoff` to the coordinator and settles on its wait, blocks
+// reads while a sensitive hand-off is open and refuses direct writes. A standalone host still installs the route guard.
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { attempt, cleanup, session, startHost } from "./harness.js"
 
@@ -80,9 +80,9 @@ describe("a host with a /v1/screens coordinator", () => {
       setTimeout(() => {
         screens.screen.holder = "none"
       }, 150)
-      const clicked = await attempt(host, await session(host), "build", "click", "once", { tab: 1, ref: "e1" })
-      expect(clicked.ok).toBe(true)
-      expect(host.fake.tools()).toContain("click")
+      const read = await attempt(host, await session(host), "build", "snapshot", "once", { tab: 1 })
+      expect(read.ok).toBe(true)
+      expect(host.fake.tools()).toContain("snapshot")
       expect(screens.requests.filter((entry) => entry.startsWith("GET /v1/screens/default/wait?mode=control")).length).toBeGreaterThan(0)
     } finally {
       await host.close()
@@ -97,7 +97,10 @@ describe("a host with a /v1/screens coordinator", () => {
     try {
       const handedOff = await attempt(host, await session(host), "build", "handoff", "once", { tab: 1, message: "Enter your password" })
       expect(handedOff.ok).toBe(true)
-      if (handedOff.ok) expect(handedOff.result).toMatchObject({ output: { outcome: "completed", handoffId: "hf_1" } })
+      if (handedOff.ok) {
+        expect(handedOff.result).toMatchObject({ output: { outcome: "completed", handoffId: "hf_1", screenId: "default" } })
+        expect((handedOff.result as { content?: string }).content).toContain("Target screen: default")
+      }
       expect(screens.requests).toContain("POST /v1/screens/default/handoff")
       expect(screens.requests.some((entry) => entry.startsWith("GET /v1/screens/default/wait?mode=handoff"))).toBe(true)
       // The server's own hand-off never ran: the coordinator's answered in its place.
@@ -108,15 +111,15 @@ describe("a host with a /v1/screens coordinator", () => {
     }
   })
 
-  test("refuses a screenshot while a sensitive hand-off is open, without calling the server", async () => {
+  test("blocks a read while a sensitive hand-off is open, without calling the server", async () => {
     const screens = coordinator()
     screens.screen.handoff = { id: "hf_2", reason: "Sign in", sensitive: true, status: "requested" }
     const host = await startHost({ options: { verifyBinary: false, screenUrl: screens.url } })
     try {
       const before = host.fake.tools().length
-      const refused = await attempt(host, await session(host), "build", "screenshot", "once", { tab: 1 })
+      const refused = await attempt(host, await session(host), "build", "snapshot", "once", { tab: 1 })
       expect(refused.ok).toBe(false)
-      if (!refused.ok) expect(refused.error).toContain("CAPTURE_REFUSED")
+      if (!refused.ok) expect(refused.error).toContain("SENSITIVE_HANDOFF_ACTIVE")
       expect(host.fake.tools()).toHaveLength(before)
     } finally {
       await host.close()
@@ -124,13 +127,18 @@ describe("a host with a /v1/screens coordinator", () => {
     }
   })
 
-  test("reports the coordinator and the targets a new tab can bind", async () => {
+  test("reports the coordinator and the active target separately from the report-only defaultTarget", async () => {
     const screens = coordinator()
     const host = await startHost({ options: { verifyBinary: false, screenUrl: screens.url, defaultTarget: "host" } })
     try {
       const report = await host.call("report", {})
       expect(report.ok).toBe(true)
-      if (report.ok) expect(report.output).toMatchObject({ screens: { url: screens.url, screenId: "default", holder: "none" } })
+      if (report.ok) {
+        expect(report.output).toMatchObject({
+          screens: { url: screens.url, screenId: "default", holder: "none" },
+          targets: { available: ["real"], default: "real", configured: "host" },
+        })
+      }
       const { data: servers } = await host.client.mcp.list({ location: host.location })
       expect(servers.find((server) => server.name === "browse")?.status.status).toBe("connected")
       const tools = (await host.probe().tool.list()).filter((tool) => typeof tool.id === "string" && tool.id.startsWith("browse_"))
@@ -187,17 +195,17 @@ describe("a host with a /v1/screens coordinator", () => {
       if (report.ok) expect(report.output).toMatchObject({ screens: { url, screenId: "cdp", holder: "none" } })
 
       const sid = await session(host)
-      const clicked = await attempt(host, sid, "build", "click", "once", { tab: 1, ref: "e1" })
-      expect(clicked.ok).toBe(true)
+      const read = await attempt(host, sid, "build", "snapshot", "once", { tab: 1 })
+      expect(read.ok).toBe(true)
       expect(requests).toContain("POST /v1/screens/cdp/lease")
       expect(requests).not.toContain("POST /v1/screens/default/lease")
       expect(x11.holder).toBe("agent")
 
-      // Cross-screen sensitive handoff on "default" (x11) fails screenshot closed on "cdp".
+      // Cross-screen sensitive handoff on "default" (x11) blocks a read on "cdp" before any lease claim.
       x11.handoff = { id: "hf_cross", reason: "Enter 2FA", sensitive: true, status: "requested" }
-      const refused = await attempt(host, sid, "build", "screenshot", "once", { tab: 1 })
+      const refused = await attempt(host, sid, "build", "snapshot", "once", { tab: 1 })
       expect(refused.ok).toBe(false)
-      if (!refused.ok) expect(refused.error).toContain("CAPTURE_REFUSED")
+      if (!refused.ok) expect(refused.error).toContain("SENSITIVE_HANDOFF_ACTIVE")
     } finally {
       await host.close()
       server.stop(true)
@@ -206,14 +214,18 @@ describe("a host with a /v1/screens coordinator", () => {
 })
 
 describe("a standalone host", () => {
-  test("with no coordinator wraps nothing, and the tools stay the server's own", async () => {
+  test("with no coordinator still guards the route: reads and interactive writes run and unclassified tools refuse", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
       const report = await host.call("report", {})
       expect(report.ok).toBe(true)
       if (report.ok) expect(report.output).not.toHaveProperty("screens")
-      const clicked = await attempt(host, await session(host), "build", "click", "once", { tab: 1, ref: "e1" })
+      const sessionID = await session(host)
+      const read = await attempt(host, sessionID, "build", "snapshot", "once", { tab: 1 })
+      expect(read.ok).toBe(true)
+      const clicked = await attempt(host, sessionID, "build", "click", "once", { tab: 1, ref: "e1" })
       expect(clicked.ok).toBe(true)
+      expect(host.fake.tools()).toContain("click")
     } finally {
       await host.close()
     }

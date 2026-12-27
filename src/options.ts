@@ -24,9 +24,9 @@ export interface Options {
   readonly headless: boolean
   /** Check the pinned binary's SHA-256 before running it (the default). */
   readonly verifyBinary: boolean
-  /** Run on an OpenCode version outside the supported range, with a warning in status. */
+  /** Ignored. The beta targets OpenCode 2.6.7; untested releases start and report untested status. */
   readonly allowUntestedHost: boolean
-  /** What the plugin's tools may do without asking: everything, ask for changes, or reads only. Defaults to `ask-changes` in `device` mode. */
+  /** What the plugin's tools may do without asking: everything, ask for changes, or reads only. Defaults to `ask-changes` in `device` mode. Uploads, deletions and the plugin's own exports ask every time, and `read-only` refuses them. */
   readonly access: AccessLevel
   /**
    * A browser store id the relay accepts a store extension from (`OPENCODE_BROWSER_STORE_ID`). Omitted, the relay's
@@ -38,16 +38,16 @@ export interface Options {
    * `chrome-extension://<id>` with the 32 letters a-p Chrome derives from a key. Omitted, the relay's own list applies.
    */
   readonly extensionOrigins?: readonly string[]
-  /** browse's data root, where the relay token and pairing codes live (`OPENCODE_BROWSER_HOME`). */
+  /** The selected mode's relay data root (`OPENCODE_BROWSER_HOME`); real defaults to browse's own root, managed to its own plugin folder. */
   readonly dataHome?: string
-  /** The relay's port (`OPENCODE_BROWSER_PORT`). Omitted, browse's default 19988. */
+  /** The selected mode's relay port (`OPENCODE_BROWSER_PORT`); real defaults to 19988, managed to 19991. */
   readonly relayPort?: number
   /**
    * Let the relay move the pointer and type like a person (`OPENCODE_BROWSER_HUMAN_INPUT`). Off by default: an agent
    * that pretends to be a person is a stealth default this plugin refuses (decision 0054, rule 5.1).
    */
   readonly humanInput: boolean
-  /** The target a new tab binds to. Omitted, the target the mode implies. */
+  /** Report-only diagnostic label; it does not select or bind a browser target. `browser` selects the mode. */
   readonly defaultTarget?: BrowserTarget
   /** A coordinator's `/v1/screens` base URL, such as `http://127.0.0.1:8787` (`METAL_SCREEN_URL` when omitted). */
   readonly screenUrl?: string

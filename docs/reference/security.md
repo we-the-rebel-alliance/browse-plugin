@@ -14,9 +14,21 @@ Browse runs a browser, so the security page is mostly about what the browser can
 
 ## Credentials
 
-Browse signs in to nothing: no integration, no OAuth, no token held by this plugin. The browser profile's cookies are
-the person's, and the browse server owns them. `network` redacts captured credentials to `[redacted]`, and `eval` runs
-as the person, so it is classed `admin`. No browse tool stores a site secret.
+Browse signs in to nothing: no account, no provider connection, no integration, no OAuth and no token held by this
+plugin. The browser profile's cookies are the person's, and the browse server owns them. Page content and captured
+artefacts are private: captures fail closed during a hand-off or on password, one-time-code and payment fields, and the
+agent keeps captured values out of messages and commits.
+
+Reads (`snapshot`, `wait_for`, `console` in real and managed modes; `screenshot` without `path`, `tabs` list or empty
+new, `webmcp` list, and `recording` status or stop), human `handoff` and interactive browser actions (including `tabs`
+new with `url`) follow the access level and the person's own OpenCode permission rules. Uploads, deletions and the
+plugin's own exports ask every time (`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`, `screenshot_diff`,
+`network`, `recording` start or cancel, `eval`, and non-list `webmcp` calls), with metadata `required: true` and no
+saved answer; `webmcp` questions show the page tool's name, its arguments and the page URL. A download that a page
+starts after a click follows your rules for clicking. Unclassified browser tools are refused with
+`DIRECT_ROUTE_REFUSED`. No caller-supplied auth, approval or principal field is accepted: only the host's permission
+gate and the configured coordinator's outcomes count. The screen bearer token goes only to the configured coordinator
+and never reaches a log, report or error.
 
 ## Extension CDP boundary and tab grants
 
@@ -45,12 +57,16 @@ a fail-closed security boundary in front of `chrome.debugger` (Decision `0062` /
 ## Residual risk (Rule 5.1)
 
 The CDP deny-list prevents bulk or cross-site extraction of `HttpOnly` cookies through debugger protocol commands,
-but it does not make a granted tab isolated from its own origin. Inside a granted tab in real mode, `browse_eval` and
-page interactions still run inside that tab's DOM with its signed-in session, including non-`HttpOnly`
-`document.cookie`, `localStorage`, visible page text, and same-origin `fetch()` requests.
+but it does not make a granted tab isolated from its own origin. Page actions in a granted tab in real mode run inside
+that tab's DOM with its signed-in session, including non-`HttpOnly` `document.cookie`, `localStorage`, visible page
+text, and same-origin `fetch()` requests. Uploads, deletions and the plugin's own exports ask every time. A download
+that a page starts after a click follows your rules for clicking.
 
-- Use managed mode (`"browser": "managed"`) for isolated, signed-out tasks whenever the person's profile is not needed.
-- Scope new tabs with `allowedOrigins` and `readOnly` when navigating untrusted sites.
+- Use managed mode (`"browser": "managed"`) when the task needs a separate profile. Its own persistent profile starts
+  signed out, but it persists between runs and can gain sign-ins if the person signs in there; it is not a guarantee
+  that the profile can never be signed in.
+- Interactive actions follow the person's OpenCode permission rules; `access: "read-only"` refuses writes (including
+  `tabs` new with `url`), exports, deletions and admin tools. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 - Never grant banking, admin console, or password-manager tabs.
 
 ## The binary
@@ -72,12 +88,24 @@ Every reason the plugin shows is one line, at most 160 characters, with URL quer
 contract's `redactReason`; the diagnostic report uses the same shapes. No credential, token or query string is written
 to status, the view, a log or a session message.
 
-## Permissions
+## Permissions and relay ownership
 
 - The contract's `access` module generates the rules from `methods` and `access`; the plugin adds no rule of its own.
+- The browser tools keep their own permission actions, such as `browse_snapshot`, `browse_wait_for` and `browse_handoff`;
+  the plugin's own methods use `browse.status` and `browse.report`. The plugin's guard and the kit's shared MCP guard
+  enforce the access level and per-call classifications: reads, `handoff` and interactive writes (including `tabs` new
+  with `url`) follow the generated rules; uploads, deletions and the plugin's own exports (`upload`, `tabs` close,
+  `demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`, `recording` start or cancel, `eval` and
+  non-list `webmcp` calls) force a fresh question with no saved answer; unclassified tools are refused with
+  `DIRECT_ROUTE_REFUSED` before any lease or browser call. A download that a page starts after a click follows your
+  rules for clicking.
 - A non-read method over RPC needs a permission ask or a valid action grant. Browse declares no non-read methods of its
   own, so its RPC methods are reads; the browser tools are the MCP server's and keep their own rules.
 - An agent that lacks the generated rules is named in status; the plugin never patches it behind the person's back.
+- Managed mode uses its own relay settings by default (port 19991, its own data folder). It refuses to start if any
+  relay already answers on that port, and verifies the managed relay's version, pid, instance id and command line
+  against the pinned binary before sending the relay token or stopping it. An unverifiable relay is dismissed, never
+  reused and never sent the token.
 
 ## Untrusted content
 
