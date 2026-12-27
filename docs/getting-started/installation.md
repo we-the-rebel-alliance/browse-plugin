@@ -3,13 +3,14 @@
 ## Requirements
 
 - OpenCode `2.6.7` (other releases start and report untested status; only a missing required host API is refused).
+- Node is not needed: the plugin uses Node on `PATH` when available, and otherwise starts its MCP wrapper with OpenCode's own runtime.
 - macOS arm64 or x64, or Linux x64 or arm64, for the pinned binary.
 - The browse extension, paired once, for real mode. Managed mode pairs its own copy.
 
 ## Install the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.1
 ```
 
 The binary is downloaded and verified on first use at `access: "all"` (the default), or with `/browse-install` at any

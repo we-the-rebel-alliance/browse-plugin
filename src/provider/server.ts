@@ -9,12 +9,29 @@ import { packageRoot } from "../package.js"
 import { reasonOf } from "../redact.js"
 import type { BinaryInfo } from "./binary.js"
 import type { RelaySettings } from "./paths.js"
+import { resolveScriptRuntime, type RuntimeDeps } from "./runtime.js"
 
 /** The MCP entry: a wrapper that re-verifies the pinned binary at every spawn. */
 const wrapperPath = () => join(packageRoot, "bin", "mcp.mjs")
 
 /** The MCP command for a resolved binary: the wrapper, the pin it must match, the binary and `mcp`. */
-export const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]
+const serverCommand = (info: BinaryInfo): string[] => [wrapperPath(), ...(info.pinnedSha256 === undefined ? [] : ["--pinned", info.pinnedSha256]), info.path, "mcp"]
+
+/** Resolve the full server command and environment using Node on PATH or OpenCode's built-in runtime. */
+export function resolveServerEntry(
+  info: BinaryInfo,
+  options: Options,
+  relay?: RelaySettings,
+  deps?: RuntimeDeps,
+): { readonly command: readonly string[]; readonly environment: Record<string, string> } | undefined {
+  const [, ...args] = serverCommand(info)
+  const runtime = resolveScriptRuntime(wrapperPath(), args, deps)
+  if (runtime === undefined) return undefined
+  return {
+    command: runtime.command,
+    environment: { ...serverEnvironment(options, relay), ...runtime.environment },
+  }
+}
 
 /**
  * Environment switches that weaken cookie, storage, or file-URL isolation in `browse` (Decision 0062 / Gate A7).
