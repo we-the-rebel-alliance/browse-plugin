@@ -492,10 +492,10 @@ describe("shipped managed-extension/background.js fail-closed CDP security (Gate
     globalThis.setTimeout = saved.setTimeout
   })
 
-  test("the shipped managed-extension matches manifest/extension.json v0.1.1 pin", () => {
+  test("the shipped managed-extension matches manifest/extension.json v0.1.3 pin", () => {
     const pin = readExtensionPin(manifestDir)
-    expect(pin.version).toBe("0.1.1")
-    expect(shippedManifest.version).toBe("0.1.1")
+    expect(pin.version).toBe("0.1.3")
+    expect(shippedManifest.version).toBe("0.1.3")
     expect(verifyExtension(extensionDir, pin)).toBeUndefined()
   })
 

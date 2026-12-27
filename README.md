@@ -100,30 +100,29 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   plugin applies; or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each beta release tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 2 against
-  plugin-contract v0.0.0-beta.2), `conformance.json` (plugin-contract v0.0.0-beta.2), `SHA256SUMS` (sha256sum format), the
+  plugin-contract v0.0.0-beta.3), `conformance.json` (plugin-contract v0.0.0-beta.3), `SHA256SUMS` (sha256sum format), the
   four `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.2, at commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd` (plugin-contract v0.0.0-beta.2); the browse MCP server 0.4.0 (mirrored by
-  `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.1 (from
-  `we-the-rebel-alliance/browser-extension` v0.1.1) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.3, at commit `adf52f959f68bab604d8a28c457f7d60a1517986` (plugin-contract v0.0.0-beta.3); the browse MCP server 0.4.0 (mirrored by
+  `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.3 (from
+  `we-the-rebel-alliance/browser-extension` v0.1.3) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
   size and SHA-256; and OpenCode's public plugin API 2.6.7 (the beta targets `2.6.7`, other releases start and report
   untested status, and `tested` stays empty until stock binary verification). Real and managed modes select separate
   relays by default (ports 19988 and 19991, with separate data roots); managed never reuses an existing relay and
   verifies relay identity before sending a token or stopping it.
-- **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
-  in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.11 line.
+- **Run by:** a person's own OpenCode, from a release tag, and managed hosts that pin a release.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.2/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.3/docs/reference/presentation.md).
 This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
 
 - The person's real profile, with no separate automation account.
 - One pinned binary, checked against its release SHA-256 at startup and at every use.
-- Fail-closed CDP deny-list and explicit tab grants in the pinned extension (`0.1.1`), blocking bulk cookie/storage extraction (`Network.getAllCookies`, `Storage.getCookies`, `Browser.*`, cross-origin `Target.*`) and redacting cookie/auth headers on network events.
+- Fail-closed CDP deny-list and explicit tab grants in the pinned extension (`0.1.3`), blocking bulk cookie/storage extraction (`Network.getAllCookies`, `Storage.getCookies`, `Browser.*`, cross-origin `Target.*`) and redacting cookie/auth headers on network events.
 - Tabs with an allowed-origin list and read-only input, per call.
 - Managed mode with a pinned Chrome for Testing, checked the same way.
 - Three access levels: `all`, `ask-changes` and `read-only`.
@@ -137,11 +136,14 @@ This plugin declares no separate account flow. Check service and local prerequis
   provider connection step.
 - Interactive actions can change pages under the person's rules; forced fresh questions guard uploads, deletions,
   admin tools and the plugin's own exports.
+- Clicking, typing, and opening pages (`click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`,
+  `dialog`, `emulate`, `navigate`, `tabs` new with `url`, and `handoff`) follow the access level and do not ask
+  separately every time.
 
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2
 opencode
 ```
 

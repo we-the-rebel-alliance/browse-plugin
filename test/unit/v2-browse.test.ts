@@ -46,7 +46,7 @@ describe("the v2 manifest and its access rules", () => {
     }
     const checked = checkManifest(pkg.capabilities)
     expect(checked.ok ? [] : checked.problems).toEqual([])
-    expect(pkg.version).toBe("0.0.0-beta.1")
+    expect(pkg.version).toBe("0.0.0-beta.2")
     expect(manifest.version).toBe(2)
     expect(manifest.plugin.name).toBe("browse")
     expect(manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
@@ -557,7 +557,7 @@ describe("separate managed and personal modes and pinned bytes", () => {
       expect(status.state).toBe("stopped")
       expect(status.pid).toBeNull()
       expect(status.headless).toBe(true)
-      expect(status.extension.version).toBe("0.1.1")
+      expect(status.extension.version).toBe("0.1.3")
       expect(status.profile).toContain(join("browse-plugin", "managed", "profile"))
     } finally {
       if (before.data === undefined) delete process.env.XDG_DATA_HOME
@@ -586,7 +586,7 @@ describe("separate managed and personal modes and pinned bytes", () => {
       expect(target.sha256).toMatch(/^[0-9a-f]{64}$/)
       expect(target.bytes).toBeGreaterThan(0)
     }
-    expect(extension.version).toBe("0.1.1")
+    expect(extension.version).toBe("0.1.3")
     expect(extension.extensionId).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
     expect(extension.files.length).toBeGreaterThan(10)
     expect(chromium.version).toMatch(/^\d+\.\d+\.\d+\.\d+$/)

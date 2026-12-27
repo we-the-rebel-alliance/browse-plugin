@@ -61,7 +61,7 @@ describe("the tools and safe remote allowlist", () => {
   })
 
   test("refuses a screenshot that would save a file on the person's computer (fail closed)", () => {
-    expect(() => assertNoDeviceLocalPath("screenshot", { tab: 1, path: "/Users/joe/shot.png" })).toThrow(
+    expect(() => assertNoDeviceLocalPath("screenshot", { tab: 1, path: "/Users/you/shot.png" })).toThrow(
       /^DEVICE_TOOL_REFUSED: Tool "screenshot" does not take "path" in device mode on a remote browser: .* Next step: Call screenshot without "path"/,
     )
     expect(() => assertDeviceToolCall("screenshot", { tab: 1, path: "" })).toThrow(/^DEVICE_TOOL_REFUSED: /)

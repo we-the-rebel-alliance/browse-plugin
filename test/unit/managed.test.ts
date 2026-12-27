@@ -89,13 +89,41 @@ describe("the pinned extension", () => {
   const pin = readExtensionPin(join(root, "manifest"))
 
   test("is the pinned browser-extension release, and every shipped file matches its digest", () => {
-    expect(pin.version).toBe("0.1.1")
+    expect(pin.version).toBe("0.1.3")
     expect(pin.upstreamTag).toBe("v0.4.0")
     expect(pin.extensionId).toBe("nlcijaokigjjfdofpodlpjfbkhhdkelm")
     expect(pin.files.length).toBeGreaterThan(10)
     expect(verifyExtension(join(root, "managed-extension"), pin)).toBeUndefined()
     const shipped = JSON.parse(readFileSync(join(root, "managed-extension", "manifest.json"), "utf8")) as { version?: string }
     expect(shipped.version).toBe(pin.version)
+  })
+
+  test("is the neutral browse brand without external installer commands", () => {
+    const rawPin = JSON.parse(readFileSync(join(root, "manifest", "extension.json"), "utf8")) as { app?: string; zip?: { url?: string } }
+    expect(rawPin.app).toBe("browse")
+    expect(rawPin.zip?.url).toContain("/browse-browser-extension-0.1.3.zip")
+    const shipped = JSON.parse(readFileSync(join(root, "managed-extension", "manifest.json"), "utf8")) as {
+      name?: string
+      short_name?: string
+      action?: { default_title?: string }
+    }
+    expect(shipped.name).toBe("Browse Extension")
+    expect(shipped.short_name).toBe("Browse")
+    expect(shipped.action?.default_title).toContain("Browse Extension")
+    const forbidden = new RegExp(`${"its"}${"normal"}|${"normal"} ${"browser"}|@${"its"}${"normal"}/browse`, "i")
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory() ? walk(join(dir, entry.name)) : entry.isFile() ? [join(dir, entry.name)] : [],
+      )
+    for (const file of walk(join(root, "managed-extension"))) {
+      if (!/\.(?:js|json|html|css|svg)$/.test(file)) continue
+      const text = readFileSync(file, "utf8")
+      expect(text, file).not.toMatch(forbidden)
+    }
+    const contentJs = readFileSync(join(root, "managed-extension", "content.js"), "utf8")
+    expect(contentJs).toContain("https://github.com/we-the-rebel-alliance/browse-plugin")
+    expect(contentJs).not.toContain("curl -fsSL")
+    expect(contentJs).not.toContain("install.ps1")
   })
 
   test("derives the unpacked extension id and origin from manifest.json's key", () => {

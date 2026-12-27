@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Normal Browser",
+  "name": "Browse Extension",
   "description": "Lets your AI agent use your real browser: open and drive tabs, take screenshots, and hand logins back to you.",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "minimum_chrome_version": "125",
   "icons": {
     "16": "icons/icon-16.png",
@@ -11,7 +11,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Normal Browser · Click to let agents use this tab",
+    "default_title": "Browse Extension · Click to let agents use this tab",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -39,6 +39,6 @@
   "host_permissions": [
     "<all_urls>"
   ],
-  "short_name": "Normal",
+  "short_name": "Browse",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8SBpKPNr/p1DwG0sN8jt+HjXQg6QKlYy98cQpYVxBeQKn1/5A8EBK31cBAzgK62rAyqtGilNOvBektWd4DUKH2c/8/kCWA+j5K79XsfGKmhDsEqrWL+fVQvpjg79ZFkZwTKT8DiB0pSpoBYWVtJJPHA7wPIPklwlGbhUTkEOXQOakCZ6p8f4faZJOnEGZjVvtWr2LSyYeOhavT5Jlx+uvtb5Xik2I8S8vXo86SbsoXXpXHNMk/O/J/3ytQs+4mJccQi0sYSS7ltPfFLdQn95rbECbHbAElQdd91vdXykOJKowpBFn5KFxa9c7EfruIh3LP8eldAgkdbrArSDTwmpXQIDAQAB"
 }

@@ -18,7 +18,7 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 const ARTIFACTS = join(root, "manifest")
 const EXTENSION_DIR = join(root, "managed-extension")
 const EXTENSION_REPO = process.env.BROWSER_EXTENSION_REPO ?? "we-the-rebel-alliance/browser-extension"
-const EXTENSION_BRAND = process.env.BROWSER_EXTENSION_BRAND ?? "normal"
+const EXTENSION_BRAND = process.env.BROWSER_EXTENSION_BRAND ?? "browse"
 const EXTENSION_TAG = process.env.BROWSER_EXTENSION_TAG
 const CFT_API = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
 

@@ -1,0 +1,1 @@
+import{t as e}from"./brand-FeWH3jy3.js";document.title=e.copy.welcomeTitle,location.replace(`onboarding.html${location.search}${location.hash}`);

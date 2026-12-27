@@ -13,7 +13,7 @@ import { brandFindings } from "../../scripts/brand-guard.mjs"
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8")
 // The `.github` commit that adds `extra-artifact` to the reusable plugin release (we-the-rebel-alliance/.github#9).
-const RELEASE_PIN = "e24594b2ad39df429ae199c3b2afb4ba00d0c217"
+const RELEASE_PIN = "676c58ee37ae4d3661ffca68150f37bfe84adabc"
 
 const OPENMONO = ["OpenMono-Regular.woff2", "OpenMono-Italic.woff2", "OpenMono-SemiBold.woff2", "OpenMono-Bold.woff2"]
 const INTER = ["InterVariable.woff2", "InterVariable-Italic.woff2"]
@@ -99,10 +99,10 @@ describe("the v0.0.0 wave", () => {
 
   test("the package is private and names the beta version", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string; private?: boolean; publishConfig?: unknown }
-    expect(pkg.version).toBe("0.0.0-beta.1")
+    expect(pkg.version).toBe("0.0.0-beta.2")
     expect(pkg.private).toBe(true)
     expect(pkg.publishConfig).toBeUndefined()
-    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.0-beta\.1 \(/m)
+    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.0-beta\.2 \(/m)
     const fixture = JSON.parse(read("fixtures/conformance.json")) as { events: { status: { version: string } } }
     expect(fixture.events.status.version).toBe(pkg.version)
   })

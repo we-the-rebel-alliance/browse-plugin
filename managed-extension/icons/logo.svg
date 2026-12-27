@@ -1,19 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs>
-    <radialGradient id="normal-orb" cx="36%" cy="30%" r="68%">
-      <stop offset="0%" stop-color="#f5ebff"/>
-      <stop offset="28%" stop-color="#c08cff"/>
-      <stop offset="62%" stop-color="#7b61ff"/>
-      <stop offset="88%" stop-color="#4a2aa8"/>
-      <stop offset="100%" stop-color="#240e58"/>
-    </radialGradient>
-    <radialGradient id="normal-halo" cx="50%" cy="50%" r="50%">
-      <stop offset="65%" stop-color="#8b5cf6" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#06060a" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="128" height="128" rx="28" fill="#06060a"/>
-  <circle cx="64" cy="64" r="52" fill="url(#normal-halo)"/>
-  <circle cx="64" cy="64" r="40" fill="url(#normal-orb)"/>
-  <ellipse cx="50" cy="48" rx="9" ry="6" transform="rotate(-24 50 48)" fill="#ffffff" fill-opacity="0.45"/>
+  <rect width="128" height="128" rx="28" fill="#18181b"/>
+  <rect x="26" y="26" width="76" height="76" rx="12" fill="none" stroke="#e4e4e7" stroke-width="10"/>
+  <line x1="26" y1="48" x2="102" y2="48" stroke="#e4e4e7" stroke-width="10"/>
 </svg>

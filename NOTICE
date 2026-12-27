@@ -10,11 +10,11 @@ npm package does not contain it: each release carries the pinned binary (gzipped
 `manifest/browse.json` records the release, the target, the binary's SHA-256 and its size, with the mirrored tarball's
 URL, SHA-256 and size.
 
-The package ships the pinned browser extension in `managed-extension/`, unpacked from the verified `v0.1.1` release of
+The package ships the pinned browser extension in `managed-extension/`, unpacked from the verified `v0.1.3` release of
 **we-the-rebel-alliance/browser-extension** (https://github.com/we-the-rebel-alliance/browser-extension), which adapts
 **anomalyco/browse** (`v0.4.0`, commit `9f66c2429fec2f9b2b7ccc6186b816934db5d6de`, Copyright (c) 2025 opencode;
 modifications Copyright (c) 2026 we-the-rebel-alliance) under the MIT licence (`vendor/LICENSE.browse`). The unpacked
-tree ships directly from `normal-browser-unpacked-0.1.1.tar.gz` with its public manifest key intact so Chrome derives
+tree ships directly from `browse-browser-unpacked-0.1.3.tar.gz` with its public manifest key intact so Chrome derives
 its pinned extension id; the key is public and is not reproduced here. `manifest/extension.json` records the release
 ZIP's SHA-256, `extensionId` and every shipped file's SHA-256.
 
@@ -75,7 +75,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @we-the-rebel-alliance/plugin-contract 0.0.0-beta.2 (MIT), in dist/index.js
+## @we-the-rebel-alliance/plugin-contract 0.0.0-beta.3 (MIT), in dist/index.js
 
 `dist/index.js` bundles **@we-the-rebel-alliance/plugin-contract**
 (https://github.com/we-the-rebel-alliance/plugin-contract), the register, manifest and access rules every method goes

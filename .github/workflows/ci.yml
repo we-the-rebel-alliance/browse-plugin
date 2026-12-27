@@ -90,8 +90,7 @@ jobs:
       # check` would have fetched.
       - run: npm run bin:ensure
       - run: npm run test:pack
-      - run: npm run test:skills
-      - run: npm run test:parity
+      - run: npm run test:host
 
   # The brand guard reads the repository's own text and its paths, and fails on a platform product name
   # (principle 4.5). `dist/`, `vendor/` and `managed-extension/` are generated or vendored output and are out of its
