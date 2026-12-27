@@ -117,7 +117,7 @@ address and accounts. If a result carries a `challenge`, hand off when it says h
 
 ## Security boundary and residual risk
 
-- **Fail-closed CDP deny-list:** The pinned extension (`browser-extension` `0.1.1`) blocks raw cookie and storage
+- **Fail-closed CDP deny-list:** The pinned extension (`browser-extension` `0.1.3`) blocks raw cookie and storage
   extraction and interception at the `chrome.debugger` boundary with `CDP_METHOD_DENIED`: `Network.getAllCookies`,
   `Network.getCookies`, `Storage.getCookies`, `Page.getCookies`, cookie and storage mutations, `Fetch.*`, `Browser.*`,
   and `Target.*` outside tab-scoped `Target.setAutoAttach`, `Target.detachFromTarget`, and self

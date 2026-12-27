@@ -28,13 +28,13 @@ that work.
 A signed-in browser where reads, interactive actions and human handoff follow the person's rules; uploads, deletions and the plugin's own exports ask every time. A download that a page starts after a click follows your rules for clicking:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.1" }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2" }] }
 ```
 
 Ask before every change:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.1", "options": { "access": "ask-changes" } }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2", "options": { "access": "ask-changes" } }] }
 ```
 
 Managed mode, headed, with a Chromium you built yourself:
@@ -43,7 +43,7 @@ Managed mode, headed, with a Chromium you built yourself:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.1",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2",
       "options": { "browser": "managed", "chromiumPath": "/Applications/Chromium.app/Contents/MacOS/Chromium" }
     }
   ]

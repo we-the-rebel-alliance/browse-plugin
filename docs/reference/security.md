@@ -32,7 +32,7 @@ and never reaches a log, report or error.
 
 ## Extension CDP boundary and tab grants
 
-The bundled extension (`managed-extension/`, pinned from `we-the-rebel-alliance/browser-extension` `v0.1.1`) enforces
+The bundled extension (`managed-extension/`, pinned from `we-the-rebel-alliance/browser-extension` `v0.1.3`) enforces
 a fail-closed security boundary in front of `chrome.debugger` (Decision `0062` / Gate A7):
 
 - **Fail-closed CDP deny-list (`CDP_METHOD_DENIED`):** Blocks `Network.getAllCookies`, `Network.getCookies`,

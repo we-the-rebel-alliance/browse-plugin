@@ -3,7 +3,7 @@
 Every job runs on the organisation's public self-hosted runner, `boxd-public`, and every action is pinned to a full
 commit. The reusable workflows come from `we-the-rebel-alliance/.github`, each pinned to the commit this repository
 reviewed: `reusable-plugin-ci.yml` at `9845d9676dc7424f09171cec82ebefa97e77b88a`, and `reusable-plugin-release.yml` at
-`e24594b2ad39df429ae199c3b2afb4ba00d0c217`, the commit that adds its `extra-artifact` input.
+`676c58ee37ae4d3661ffca68150f37bfe84adabc`, the commit that adds its `extra-artifact` input.
 
 ## The `ci` workflow
 
@@ -18,8 +18,8 @@ jobs:
   `plugin / docs`, `plugin / actionlint` and `plugin / install`.
 - `suite` installs Node 24, takes Bun from the runner (see below), restores the MCP wrapper's executable bit, fetches
   the pinned browse binary
-  with `npm run bin:ensure`, and runs the suites the reusable does not: `npm run test:pack`, `npm run test:skills` and
-  `npm run test:parity`. They need Bun and the binary, which the reusable's code gate does not install.
+  with `npm run bin:ensure`, and runs the suites the reusable does not: `npm run test:pack` and `npm run test:host`.
+  They need Bun and the binary, which the reusable's code gate does not install.
 - `brand` runs `node scripts/brand-guard.mjs`, which reads the repository's own text and its paths and fails on a
   platform product name (principle 4.5). Generated and vendored output is out of its scope, as it is for the
   organisation's own brand rule.

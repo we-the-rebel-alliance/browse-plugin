@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-beta.2 (2026-12-27)
+
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986`.
+- Ship the neutral `Browse Extension` build from `we-the-rebel-alliance/browser-extension` `v0.1.3` (`browse-browser-unpacked-0.1.3.tar.gz`, commit `068f74231715dab4cd44a5aa6913e34cac260071`) in `managed-extension/` and `manifest/extension.json`, keeping extension id `nlcijaokigjjfdofpodlpjfbkhhdkelm` and pointing links and setup text at this repository.
+- Run the full `test:host` suite in CI.
+- Update the reusable release workflow pin to `676c58ee37ae4d3661ffca68150f37bfe84adabc`.
+
 ## 0.0.0-beta.1 (2026-12-27)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.2, commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`.
