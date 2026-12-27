@@ -17,7 +17,7 @@ import { relaySettingsOf, type RelaySettings } from "./paths.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
 import { ScreenClient, screenConfigOf } from "./screens.js"
 import { createSensitiveTracker } from "./sensitive.js"
-import { registerServer, serverCommand, serverEnvironment, type ServerSource } from "./server.js"
+import { registerServer, resolveServerEntry, type ServerSource } from "./server.js"
 
 /** A small cache so a status read and a doctor run close together do not shell out twice. */
 function cachedLive(bin: string | undefined, timeoutMs: number, env?: NodeJS.ProcessEnv) {
@@ -193,12 +193,31 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     const managedOrigins = options.browser === "managed" ? mergeExtensionOrigins(options.extensionOrigins, unpackedExtensionOrigin(packageRoot)) : options.extensionOrigins
     const serverOptions = managedOrigins === undefined ? options : { ...options, extensionOrigins: managedOrigins }
 
+    let entry: { readonly command: readonly string[]; readonly environment: Record<string, string> } | undefined
+    if (binary !== undefined) {
+      entry = resolveServerEntry(binary, serverOptions, localRelay)
+    }
+    const runtimeMissing = binary !== undefined && entry === undefined
+
     await registerServer(
       ctx.mcp,
-      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(serverOptions, localRelay) },
+      entry,
       (next, problem) => {
         source = next
         report("server")(problem)
+        // A person's own entry starts without this runtime.
+        if (runtimeMissing && next === undefined) {
+          problems.set(
+            "runtime",
+            errorText(
+              "SERVER_NOT_REGISTERED",
+              "Node is missing and OpenCode's runtime is unavailable, so the browse MCP server cannot start.",
+              "Install Node.js 20 or newer, or restart OpenCode.",
+            ),
+          )
+        } else {
+          problems.delete("runtime")
+        }
       },
     )
 

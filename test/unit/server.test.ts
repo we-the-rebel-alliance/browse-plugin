@@ -1,7 +1,11 @@
 // The `browse` MCP server registration: the plugin's own entry, the adoption of a person's browse entry, the conflict
 // that denies a stranger's entry, and the older vendor server name that is denied rather than run alongside.
 import { describe, expect, test } from "vitest"
-import { registerServer, serverEnvironment, STRIPPED_BROWSER_ENV, stripDangerousBrowserEnv, type ServerSource } from "../../src/provider/server.js"
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { devNull, tmpdir } from "node:os"
+import { join } from "node:path"
+import { resolveScriptRuntime } from "../../src/provider/runtime.js"
+import { registerServer, resolveServerEntry, serverEnvironment, STRIPPED_BROWSER_ENV, stripDangerousBrowserEnv, type ServerSource } from "../../src/provider/server.js"
 
 interface Entry {
   type?: string
@@ -143,4 +147,79 @@ describe("registerServer", () => {
     expect(seen.source).toBeUndefined()
     expect(seen.problem?.startsWith("SERVER_LEGACY: ")).toBe(true)
   })
+
+  test("selects PATH node when usable, falls back to execPath, and refuses when neither works", () => {
+    const bunFlags = [`--config=${devNull}`, "--no-env-file", "--no-install"]
+    const noPathNode = () => ({ status: null, stdout: "" })
+
+    expect(
+      resolveScriptRuntime("/pkg/bin/mcp.mjs", ["/bin/browse", "mcp"], {
+        probe: (cmd) => (cmd === "node" ? { status: 0, stdout: "22.12.0\n" } : { status: 1, stdout: "" }),
+      }),
+    ).toEqual({ command: ["/pkg/bin/mcp.mjs", "/bin/browse", "mcp"], environment: {} })
+
+    expect(
+      resolveScriptRuntime("/pkg/bin/mcp.mjs", ["/bin/browse", "mcp"], {
+        execPath: "/opt/node/bin/node",
+        probe: noPathNode,
+      }),
+    ).toEqual({ command: ["/opt/node/bin/node", "/pkg/bin/mcp.mjs", "/bin/browse", "mcp"], environment: {} })
+
+    expect(
+      resolveScriptRuntime("/pkg/bin/mcp.mjs", ["/bin/browse", "mcp"], {
+        execPath: "/opt/bun/bin/bun",
+        probe: noPathNode,
+      }),
+    ).toEqual({ command: ["/opt/bun/bin/bun", ...bunFlags, "/pkg/bin/mcp.mjs", "/bin/browse", "mcp"], environment: {} })
+
+    expect(
+      resolveScriptRuntime("/pkg/bin/mcp.mjs", ["/bin/browse", "mcp"], {
+        execPath: "/usr/local/bin/opencode",
+        probe: noPathNode,
+      }),
+    ).toEqual({
+      command: ["/usr/local/bin/opencode", ...bunFlags, "/pkg/bin/mcp.mjs", "/bin/browse", "mcp"],
+      environment: { BUN_BE_BUN: "1" },
+    })
+
+    // After an update in place the new program at the same path is used.
+    expect(
+      resolveScriptRuntime("/pkg/bin/mcp.mjs", [], { execPath: "/usr/local/bin/opencode (deleted)", probe: noPathNode })?.command[0],
+    ).toBe("/usr/local/bin/opencode")
+
+    expect(
+      resolveScriptRuntime("/pkg/bin/mcp.mjs", ["/bin/browse", "mcp"], {
+        execPath: "/usr/bin/false",
+        probe: noPathNode,
+      }),
+    ).toBeUndefined()
+
+    const entry = resolveServerEntry(
+      { path: "/bin/browse", version: "0.4.0", source: "package", verified: true, platform: "linux-x64", supported: true, tested: true, pinnedSha256: "a".repeat(64) },
+      { browser: "real", headless: false, verifyBinary: true, allowUntestedHost: false, access: "all", humanInput: false },
+      undefined,
+      { execPath: "/usr/local/bin/opencode", probe: noPathNode },
+    )
+    expect(entry?.environment.BUN_BE_BUN).toBe("1")
+    expect(entry?.command.slice(0, 4)).toEqual(["/usr/local/bin/opencode", ...bunFlags])
+  })
+
+  test.skipIf(process.platform === "win32")("a node that hangs does not hold OpenCode, and a project's node is not probed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "browse-shim-"))
+    const cwd = process.cwd()
+    try {
+      writeFileSync(join(dir, "node"), `#!/bin/sh\ntouch "${join(dir, "ran")}"\ntrap "" TERM\nfor i in 1 2 3 4 5 6 7 8; do sleep 1; done\n`)
+      chmodSync(join(dir, "node"), 0o755)
+      const started = Date.now()
+      expect(resolveScriptRuntime("/s.mjs", [], { env: { PATH: `${dir}:/usr/bin:/bin` }, execPath: "/x/opencode" })?.command[0]).toBe("/x/opencode")
+      expect(Date.now() - started).toBeLessThan(4_000)
+      rmSync(join(dir, "ran"))
+      process.chdir(dir)
+      resolveScriptRuntime("/s.mjs", [], { env: { PATH: ".:/nonexistent" }, execPath: "/x/opencode" })
+      expect(existsSync(join(dir, "ran"))).toBe(false)
+    } finally {
+      process.chdir(cwd)
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 10_000)
 })

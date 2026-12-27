@@ -32,7 +32,7 @@ profile). Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.1",
       "options": { "browser": "managed" }
     }
   ]
