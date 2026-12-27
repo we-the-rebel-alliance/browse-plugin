@@ -1,12 +1,13 @@
 // The plugin's entry: one `register` call wires every method through the contract's doors (contract §9); the browse
 // provider registers the MCP server, resolves the pinned binary and starts the managed browser; the commands and the
-// skills are host surfaces, not methods. `assertHost` runs first, so an untested release leaves nothing half-wired.
+// skills are host surfaces, not methods. `assertHost` runs first and refuses only a missing required host API.
 import { Plugin } from "@opencode/plugin"
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { registerDoctorCommand, registerInstallCommands, registerStatusCommand, registerStopRelayCommand } from "./commands.js"
 import { createHandlers } from "./handlers/index.js"
 import { manifest, packageVersion } from "./manifest.js"
 import { parseOptions } from "./options.js"
+import { classifyBrowseMcpCall, installWebMcpQuestionGuard } from "./provider/computer.js"
 import { createProvider } from "./provider/index.js"
 import { readSkills, registerSkills } from "./skills.js"
 
@@ -29,9 +30,21 @@ export default Plugin.define({
       // The level is written out here, never read back from the parse: the default for a lent Chrome is this one line.
       const registerCtx =
         parsed.ok && provider.deviceMode && rawOptions?.access === undefined
-          ? ({ ...ctx, options: { ...(rawOptions ?? {}), access: "ask-changes" } } as typeof ctx)
+          ? (new Proxy(ctx, {
+              get(target, property) {
+                if (property === "options") return { ...(rawOptions ?? {}), access: "ask-changes" }
+                return Reflect.get(target, property, target)
+              },
+            }) as typeof ctx)
           : ctx
-      const registration = await register(registerCtx, manifest, handlers, { telemetry: { version: packageVersion } })
+      const registration = await register(registerCtx, manifest, handlers, { classifyMcpCall: classifyBrowseMcpCall, telemetry: { version: packageVersion } })
+      const webMcpGuard =
+        provider.options === undefined
+          ? undefined
+          : await installWebMcpQuestionGuard(ctx, manifest.plugin.name, provider.tabReader, {
+              access: provider.options.access,
+              deviceMode: provider.deviceMode,
+            })
 
       const skillRegistration = await registerSkills(ctx, skills)
       await registerStatusCommand(ctx, manifest, provider)
@@ -40,11 +53,12 @@ export default Plugin.define({
       if (!provider.deviceMode) {
         await registerDoctorCommand(ctx, provider)
         if (provider.options !== undefined) await registerInstallCommands(ctx, provider)
-        await registerStopRelayCommand(ctx, { binary: () => provider.binary })
+        await registerStopRelayCommand(ctx, { binary: () => provider.binary, ...(provider.relay === undefined ? {} : { relay: provider.relay }) })
       }
 
       return async () => {
         await skillRegistration.dispose()
+        await webMcpGuard?.dispose()
         await registration.dispose()
         await provider.dispose()
       }

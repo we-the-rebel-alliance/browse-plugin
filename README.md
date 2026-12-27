@@ -1,7 +1,7 @@
 # Browse
 
 <!-- header:start -->
-<!-- header:meta {"title":"Browse Plugin","tagline_1":"Give an agent your browser, under your rules.","tagline_2":"Pinned browse 0.4 relay, branded extension and /v1/screens leases.","strip":"26 browser tools \u00b7 Managed & real modes \u00b7 /v1/screens leases \u00b7 OpenCode 2.6.4","licence":"MIT","lang":"TypeScript","has_release":true} -->
+<!-- header:meta {"title":"Browse Plugin","tagline_1":"Give an agent your browser, under your rules.","tagline_2":"Pinned browse 0.4 relay, branded extension and /v1/screens leases.","strip":"26 browser tools \u00b7 Managed & real modes \u00b7 /v1/screens leases \u00b7 OpenCode 2.6.7","licence":"MIT","lang":"TypeScript","has_release":true} -->
 
 <div align="center">
 
@@ -28,7 +28,7 @@
 <div align="center">
 
 **Give an agent your browser, under your rules. Pinned browse 0.4 relay, branded extension and /v1/screens leases.**
-26 browser tools · Managed & real modes · /v1/screens leases · OpenCode 2.6.4
+26 browser tools · Managed & real modes · /v1/screens leases · OpenCode 2.6.7
 
 [Docs](https://we-the-rebel-alliance.github.io/browse-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/browse-plugin/security/policy)
 
@@ -37,8 +37,20 @@
 <!-- header:end -->
 
 Browse gives an OpenCode agent the person's own Chromium browser through the browse extension: their tabs, logins and
-2FA. The plugin pins the `browse` MCP server, verifies its binary, and can run a separate Chromium with its own profile
-when the person wants isolation.
+2FA. The plugin pins the `browse` MCP server, verifies its binary, and can run a separate Chromium with its own
+persistent profile when the person wants separation.
+
+**Stock OpenCode behaviour:** reads (`snapshot`, `wait_for`, `console` in real and managed modes; `screenshot` without
+`path`, `tabs` list or empty new, `webmcp` list, and `recording` status or stop), human `handoff` and ordinary
+interactive browser actions (navigate, `tabs` new with `url`, click, fill, type, press, select, hover, drag, scroll,
+dialogue, settings and emulate) follow the person's own OpenCode permission rules. Uploads, deletions and the plugin's own
+exports ask every time. A download that a page starts after a click follows your rules for clicking. Forced fresh
+questions (metadata `required: true`, the call input summary, and no saved answer) apply to `upload`, `tabs` close,
+`demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`, `recording` start or cancel, `eval` and
+non-list `webmcp` calls (showing the page tool name, its arguments and the page URL). Unclassified browser tools are
+refused with `DIRECT_ROUTE_REFUSED` before any browser call; `device` mode refuses `console` with
+`DEVICE_TOOL_REFUSED` because it is outside the 13-tool safe remote allowlist. See [Access and tabs](docs/reference/access.md)
+and the `browse` skill.
 
 An unofficial plugin. It is not affiliated with OpenCode or with the browse product's vendor.
 
@@ -46,45 +58,57 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 
 - **Drives the browser the person already uses.** Their tabs, their logins and their extensions, through the browse
   extension. They can watch or take over at any time.
-- **Runs a separate Chromium when asked.** Managed mode starts its own Chromium with its own profile, signed out of
-  every site, and stops it when the plugin unloads.
-- **Keeps a task in its own tabs.** A tab can be read-only and limited to named origins, and a group label closes a
-  whole task at once.
-- **Captures what happened.** Network traffic, video, the tab's console and screenshots are available as the browse
-  server's own tools.
-- **Stops at the private steps.** The agent hands logins, 2FA and payments to the person.
-- **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension and
-  the one next step.
+- **Runs a separate Chromium when asked.** Managed mode starts its own Chromium with its own persistent profile. The
+  profile starts signed out, but it persists between runs and can gain sign-ins if the person signs in there; the
+  plugin stops the browser when it unloads and uses its own separate relay.
+- **Reads, interactive actions and handoff.** Reads, human `handoff` and ordinary interactive actions follow the
+  person's own OpenCode permission rules. Uploads, deletions and the plugin's own exports ask every time (including
+  `screenshot` with `path`, closing tabs, starting or cancelling a recording, `eval` and non-list `webmcp` calls),
+  with required metadata and no saved answer. A download that a page starts after a click follows your rules for
+  clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+- **Stops at the private steps.** The agent hands logins, 2FA and payments to the person, and the coordinator pauses
+  captures during a sensitive handoff.
+- **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension,
+  active target, report-only `defaultTarget` label when configured, and the one next step. `defaultTarget` does not
+  select or bind a browser target; the `browser` option does.
 
 ### Choosing the right layer
 
 - **Host app in-app pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`):** shows, focuses, or resizes Artifacts
   and live preview tabs side by side inside the host app's workspace. Not for external web DOM automation.
-- **Live browser automation (`browse` / `browse_*` tools):** structured DOM and Playwright-style automation in live
-  Chromium: `managed` (isolated signed-out Chromium on the host), `real` (the person's browser through the paired
-  extension), or `device` (the person's real Chrome lent by the desktop app over OpenCode `client-mcp` under server name
-  `"browse"`, enforcing the 13-tool safe remote allowlist).
-- **OS desktop automation (`computer` / `computer_*` tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
+- **Live browser tools (`browse_snapshot`, `browse_wait_for`, `browse_console` and `browse_handoff`):** live Chromium
+  work in `managed` (a separate Chromium whose own persistent profile starts signed out), `real` (the person's browser
+  through the paired extension), or `device` (the person's real Chrome lent by the desktop app over OpenCode
+  `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist). Interactive actions follow
+  the person's permission rules; uploads, deletions and the plugin's own exports ask every time, and a download that a
+  page starts after a click follows your rules for clicking; unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+- **OS desktop automation (the Computer plugin's desktop tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
   keyboard/mouse automation outside the browser DOM (native apps, OS dialogues, canvas workflows).
+- **Use another layer instead:** Web search and fetch tools for pages that do not need the person's signed-in browser,
+  PDF tools for PDF documents, and Computer for native desktop apps outside Chromium.
 - **Screen coordination (`/v1/screens`):** resolves `options.screenId` > `METAL_BROWSER_SCREEN_ID` > automatic
   `kind: "cdp"` screen discovery via `GET /v1/screens` > `METAL_SCREEN_ID` > `"default"`, avoiding lease contention
-  with peer X11 agent leases while still failing captures closed and blocking writes on any cross-screen `person`
-  takeover or `sensitive` hand-off.
+  with peer X11 agent leases while still blocking reads and handoff on any cross-screen `person` takeover or
+  `sensitive` hand-off.
 
 ## Contract
 
 - **For:** giving an OpenCode agent the person's own Chromium browser through the browse extension, with their tabs,
-  logins and 2FA, or a separate managed Chromium with its own profile when they want isolation.
-- **Not for:** reading a page fetched over HTTP, which `tavily-plugin` does with web search, page reading and citations,
-  or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
-- **Publishes:** on each `v*` tag, a GitHub Release with the package tarball
-  `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 1 against
-  plugin-contract v0.0.0-beta), `conformance.json` (plugin-contract v0.0.0-beta), `SHA256SUMS` (sha256sum format), the four
-  `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** plugin-contract v0.0.0-beta at commit `06404083`; the browse MCP server 0.4.0 (mirrored by
+  logins and 2FA, or a separate managed Chromium with its own persistent profile when they want a separate browser.
+- **Not for:** reading a page fetched over HTTP, which `tavily-plugin` does with web search, page reading and citations;
+  working on PDF documents, where PDF tools apply; native desktop apps outside the browser DOM, where the Computer
+  plugin applies; or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
+- **Publishes:** on each beta release tag, a GitHub Release with the package tarball
+  `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 2 against
+  plugin-contract v0.0.0-beta.1), `conformance.json` (plugin-contract v0.0.0-beta.1), `SHA256SUMS` (sha256sum format), the
+  four `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.1, at commit `db6f0b6c3d407022e0ec8527df9063589a33fc10` (plugin-contract v0.0.0-beta.1); the browse MCP server 0.4.0 (mirrored by
   `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.1 (from
   `we-the-rebel-alliance/browser-extension` v0.1.1) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
-  size and SHA-256; and OpenCode's public plugin API 2.6.4 (`>=2.5.1 <2.7.0`).
+  size and SHA-256; and OpenCode's public plugin API 2.6.7 (the beta targets `2.6.7`, other releases start and report
+  untested status, and `tested` stays empty until stock binary verification). Real and managed modes select separate
+  relays by default (ports 19988 and 19991, with separate data roots); managed never reuses an existing relay and
+  verifies relay identity before sending a token or stopping it.
 - **Run by:** a person's own OpenCode, from a release tag; and the managed host, at the release `deploy` pins, v0.0.5
   in `envs/prod.yaml` and `envs/staging.yaml`, until the hosted pin moves to this repository's 0.0.11 line.
 
@@ -92,7 +116,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
 This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
@@ -103,20 +127,28 @@ This plugin declares no separate account flow. Check service and local prerequis
 - Tabs with an allowed-origin list and read-only input, per call.
 - Managed mode with a pinned Chrome for Testing, checked the same way.
 - Three access levels: `all`, `ask-changes` and `read-only`.
-- The browse server's 26 plain tools are classified in the manifest, so each agent's rules ask or deny truthfully.
-- No accounts, no OAuth and no credential held by the plugin.
-- The plugin reads and reports; the browse server writes.
+- The browse server's 26 plain tools are classified in the manifest and per call by `classifyMcpCall`, so each agent's
+  rules ask or deny truthfully. Reads, human `handoff` and interactive writes (including `tabs` new with `url`) follow
+  the access level and the person's own rules. Uploads, deletions and the plugin's own exports ask every time, with
+  metadata `required: true` and no saved answer (`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`,
+  `screenshot_diff`, `network`, `recording` start or cancel, `eval` and non-list `webmcp` calls). A download that a page
+  starts after a click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+- No accounts, no sign-in, no OAuth and no credential held by the plugin. An account-free installation presents no
+  provider connection step.
+- Interactive actions can change pages under the person's rules; forced fresh questions guard uploads, deletions,
+  admin tools and the plugin's own exports.
 
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta
 opencode
 ```
 
-On first use, `/browse-status` names the one next step. `/browse-doctor` says whether the extension is paired; run
-`browse pair`, enter the code on the extension's options page, then ask the agent to open a page. The binary is
-downloaded and verified on first use at `access: "all"`, or with `/browse-install` at any level (about 5 to 7 MB).
+This beta release targets OpenCode `2.6.7`; other releases start and report untested status, and it presents no provider sign-in. On first use, `/browse-status` names the one next step. `/browse-doctor` says whether the extension is paired; run
+`browse pair`, enter the code on the extension's options page, then ask the agent to read a page with `snapshot` or
+hand off a person-only step. The binary is downloaded and verified on first use at `access: "all"`, or with
+`/browse-install` at any level (about 5 to 7 MB).
 Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (about 195 to 210 MB).
 
 ## Documentation
@@ -144,8 +176,7 @@ Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (
 
 ## Development
 
-Node 24, and Bun for the host suites: 1.4.4, the Bun inside stock OpenCode 2.6.4, or newer. CI uses the runner's own
-Bun, 1.4.5 or newer.
+Node 24, and Bun for the host suites: 1.4.4 or newer. CI uses the runner's own Bun, 1.4.5 or newer.
 
 ```sh
 npm ci --ignore-scripts
@@ -155,7 +186,8 @@ npm run test:host
 
 `npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
 suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
-the plugin in a real OpenCode 2.6.4 host and is slower. `npm run bundle` writes the committed `dist/`, so commit it with
+the plugin in an OpenCode 2.6.7 host and is slower; untested host releases start and report untested status. `npm run
+bundle` writes the committed `dist/`, so commit it with
 a source change.
 
 Build the documentation site the way CI does:
@@ -170,7 +202,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Release
 
-The lead cuts a tag with `npx plugin-kit release <version>` on a master commit that CI passed. The organisation's
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. The organisation's
 reusable release workflow creates the Release from the committed `dist/` with the package tarball, the conformance
 report, the four `browse-<platform>.gz` files, `LICENSE.browse` and a tag-time `native.json`, all named by one
 bare-name `SHA256SUMS`, on [GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The
@@ -192,7 +224,7 @@ MIT. See [LICENSE](LICENSE).
 | `status` | read | none | none |
 | `report` | read | none | none |
 | `mcp:status` | read | none | none |
-| `mcp:tabs` | delete | none | none |
+| `mcp:tabs` | read | none | none |
 | `mcp:handoff` | write | none | none |
 | `mcp:demonstrate` | export | none | none |
 | `mcp:settings` | write | none | none |
@@ -212,16 +244,16 @@ MIT. See [LICENSE](LICENSE).
 | `mcp:upload` | write | none | none |
 | `mcp:emulate` | write | none | none |
 | `mcp:webmcp` | write | none | none |
-| `mcp:screenshot` | export | none | none |
+| `mcp:screenshot` | read | none | none |
 | `mcp:screenshot_diff` | export | none | none |
 | `mcp:network` | export | none | none |
 | `mcp:console` | read | none | none |
-| `mcp:recording` | export | none | none |
+| `mcp:recording` | read | none | none |
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
 
 ### Actions
 
@@ -284,7 +316,8 @@ None.
 | `CHROMIUM_INSTALL_FAILED` | managed mode's browser could not be installed; run `/browse-doctor` |
 | `EXTENSION_UNVERIFIED` | the managed extension copy does not match its pin; reinstall the plugin |
 | `DEVICE_TOOL_REFUSED` | a browser tool is outside the 13-tool safe remote allowlist in device mode and cannot run on a remote browser, or an allowed tool was asked to save a file on the person's computer (`screenshot` with `path`) |
-| `CAPTURE_REFUSED` | a capture tool (`screenshot`, `screenshot_diff`, starting a `recording`, or `pdf`) was refused because a hand-off is in flight or ended without an answer, the page was seen to hold password, one-time-code or payment fields, or screen state could not be verified; or a hand-off was refused because a recording is still running |
-| `SCREEN_UNAVAILABLE` | the host's `/v1/screens` coordinator did not answer, answered a screen state this plugin cannot read, or refused the request; check that the coordinator is running and `screenUrl` (or `METAL_SCREEN_URL`) points at it |
+| `DIRECT_ROUTE_REFUSED` | an unclassified browser tool was refused before any lease or browser call |
+| `CAPTURE_REFUSED` | a capture tool (`screenshot`, `screenshot_diff`, starting a `recording`, or `pdf`) was refused because a hand-off is in flight or ended without an answer, the page was seen to hold password, one-time-code or payment fields, or screen state could not be verified; or a hand-off was refused because a person holds a screen, a sensitive hand-off is active, screen state could not be verified, or a recording is still running |
+| `SCREEN_UNAVAILABLE` | the host's `/v1/screens` coordinator did not answer, answered a screen state this plugin cannot read, or refused the request; a hand-off wait or lease release failed after an action may have run, so the outcome or cleanup is uncertain and the agent must not retry automatically; check that the coordinator is running and `screenUrl` (or `METAL_SCREEN_URL`) points at it |
 | `CONTROL_HELD_BY_PERSON` | a person holds the screen's control lease, so the agent did not take control, or a wait ended while they still held it; wait for them to hand back, or call `handoff` |
 | `SENSITIVE_HANDOFF_ACTIVE` | a sensitive hand-off is open on the screen, so the agent did not take control; wait for the person to finish the sensitive step |

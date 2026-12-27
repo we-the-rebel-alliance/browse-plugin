@@ -3,7 +3,7 @@
 1. Install the plugin and start OpenCode:
 
    ```sh
-   opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.13
+   opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta
    opencode
    ```
 
@@ -12,9 +12,12 @@
 3. Pair the extension once: run `/browse-doctor` for the next step, run `browse pair` in a terminal, and enter the code
    on the extension's options page.
 
-4. Ask the agent to open a page. The first browser call starts the relay.
+4. The plugin registers the browse server. Reads, human `handoff` and interactive browser actions follow your OpenCode
+   permission rules. Uploads, deletions and the plugin's own exports ask every time. A download that a page starts
+   after a click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 
-5. Watch the browser, or take over for a login, 2FA or a payment. The agent hands those steps to the person.
+5. Watch the browser, or take over for a login, 2FA or a payment. The agent hands those steps to the person, who
+   finishes them and hands control back.
 
 ## What to read next
 

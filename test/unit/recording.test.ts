@@ -10,7 +10,7 @@ import { manifest } from "../../src/manifest.js"
 const root = realpathSync(mkdtempSync(join(realpathSync("/tmp"), "browse-recording-")))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-const host = { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: true }
+const host = { version: "2.6.7", range: "2.6.7", tested: false }
 const level = "all" as const
 const binary = { path: "/opt/browse", version: "0.3.1", source: "package" as const, verified: true, tested: true, supported: true, platform: "darwin-arm64" }
 

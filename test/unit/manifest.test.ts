@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkManifest, readInstalledManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { assertHost, missingHostApis } from "@we-the-rebel-alliance/plugin-contract/register"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const read = (path: string) => readFileSync(join(root, path), "utf8")
@@ -13,11 +14,12 @@ const live = JSON.parse(read("test/fixtures/live-tools.json")) as { tools: { nam
 
 /**
  * The class each pass-through tool has. The pinned browse's plain surface: reads, the input tools, the captures, and
- * `eval`, which runs page JavaScript and is therefore admin. `tabs` is delete because it closes agent tabs.
+ * `eval`, which runs page JavaScript and is therefore admin. `tabs`, `screenshot` and `recording` are read in the
+ * manifest because their mutating actions are classified per call by `classifyBrowseMcpCall`.
  */
 const CLASSES: Readonly<Record<string, string>> = {
   status: "read",
-  tabs: "delete",
+  tabs: "read",
   handoff: "write",
   demonstrate: "export",
   settings: "write",
@@ -37,11 +39,11 @@ const CLASSES: Readonly<Record<string, string>> = {
   upload: "write",
   emulate: "write",
   webmcp: "write",
-  screenshot: "export",
+  screenshot: "read",
   screenshot_diff: "export",
   network: "export",
   console: "read",
-  recording: "export",
+  recording: "read",
 }
 
 const methods = () => pkg.capabilities.methods as Record<string, { class: string; accounts?: string }>
@@ -109,8 +111,8 @@ describe("the capabilities manifest", () => {
   })
 
   test("declares its own two methods as reads, with no account", () => {
-    expect(methods().status).toEqual({ class: "read", accounts: "none" })
-    expect(methods().report).toEqual({ class: "read", accounts: "none" })
+    expect(methods().status).toMatchObject({ class: "read", accounts: "none" })
+    expect(methods().report).toMatchObject({ class: "read", accounts: "none" })
   })
 
   test("declares the same tool names the pinned fixture recorded", () => {
@@ -134,5 +136,22 @@ describe("the capabilities manifest", () => {
     expect(Object.keys(options.properties)).not.toContain("accounts")
     // The pinned browse has no sessions, so nothing pins the server to one.
     expect(Object.keys(options.properties)).not.toContain("scope")
+  })
+})
+
+describe("the host gate", () => {
+  test("starts on every release, reports untested status and refuses only a missing required API", () => {
+    const exact = assertHost({ app: { version: "2.6.7" }, options: { allowUntestedHost: false } }, pkg.capabilities as never)
+    expect(exact.tested).toBe(false)
+    expect(exact.note).toContain("has not been recorded as tested yet")
+    for (const version of ["2.6.4", "2.7.0", "3.0.0"]) {
+      const status = assertHost({ app: { version }, options: { allowUntestedHost: true } }, pkg.capabilities as never)
+      expect(status.version).toBe(version)
+      expect(status.tested).toBe(false)
+      expect(status.note).toContain("untested")
+    }
+    const missing = { app: { version: "2.7.0" }, options: { allowUntestedHost: true }, agent: {} }
+    expect(missingHostApis(missing)).toContain("ctx.permission.assert")
+    expect(() => assertHost(missing, pkg.capabilities as never)).toThrow(/^UNAVAILABLE: browse needs .*ctx\.rpc\.register/)
   })
 })

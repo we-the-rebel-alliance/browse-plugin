@@ -5,12 +5,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import {
+  classifyBrowseMcpCall,
+  extractTabUrl,
   guardToolCall,
   installScreenGuard,
+  installWebMcpQuestionGuard,
   readScreenState,
   requestScreenHandoff,
   screenDeclared,
   waitForScreenControl,
+  type TabUrlReader,
 } from "../../src/provider/computer.js"
 import { ScreenClient, parseScreenSummary, screenConfigOf } from "../../src/provider/screens.js"
 import { assertCaptureAllowed, CAPTURE_TOOLS, createSensitiveTracker, detectSensitiveFields, isCaptureCall, isSensitiveHandoff, isSensitiveReason, tabKeyOf } from "../../src/provider/sensitive.js"
@@ -365,7 +369,7 @@ describe("the sensitive hand-off", () => {
     server.screen.handoff = null
     server.screen.handoffPath = ["completed"]
     const result = await requestScreenHandoff(context(), { sessionId: nextSession(), reason: "Sign in to GitHub", sensitive: true, signal: new AbortController().signal })
-    expect(result).toEqual({ outcome: "completed", handoffId: "hf_1" })
+    expect(result).toEqual({ outcome: "completed", handoffId: "hf_1", screenId: "default" })
     const request = seen("POST", "/v1/screens/default/handoff").at(-1)!
     expect(request.body).toMatchObject({ action: "request", reason: "Sign in to GitHub", sensitive: true })
     const wait = seen("GET", "/v1/screens/default/wait").at(-1)!
@@ -408,7 +412,7 @@ describe("the sensitive hand-off", () => {
     expect(authorized).toBe(1)
     expect(ran).toBe(false)
     expect(result.output.outcome).toBe("completed")
-    expect(result.content).toBe("The person completed the hand-off and returned control of the screen.")
+    expect(result.content).toBe("The person completed the hand-off and returned control of the screen. Target screen: default.")
     server.screen.handoff = null
   })
 
@@ -537,13 +541,68 @@ describe("installScreenGuard", () => {
     await registration.dispose()
   })
 
-  test("a standalone host wraps nothing at all", async () => {
+  test("applies the manifest's concise tool descriptions while wrapping", async () => {
+    let updated: Record<string, unknown> | undefined
+    const context = {
+      screens: client(),
+      permission: { assert: async () => undefined },
+      tool: {
+        transform: async (callback: (editor: unknown) => void) => {
+          callback({
+            list: () => [{ id: "browse.snapshot", name: "snapshot", description: "long description", options: { namespace: "browse" }, execute: async () => ({ output: "snap", content: "snap" }) }],
+            update: (id: string, apply: (tool: Record<string, unknown>) => void) => {
+              if (id !== "browse.snapshot") return
+              const tool: Record<string, unknown> = {
+                id,
+                name: "snapshot",
+                description: "long description",
+                options: { namespace: "browse" },
+                execute: async () => ({ output: "snap", content: "snap" }),
+              }
+              apply(tool)
+              updated = tool
+            },
+          })
+          return { dispose: async () => undefined }
+        },
+      },
+    }
+    const registration = await installScreenGuard(context as never, "browse", createSensitiveTracker(), { descriptions: { snapshot: "Concise snapshot description." } })
+    expect((updated as { description?: string } | undefined)?.description).toBe("Concise snapshot description.")
+    await registration.dispose()
+  })
+
+  test("a standalone host lets interactive writes run under the person's rules and refuses unclassified tools", async () => {
     let transformed = false
+    let ran = 0
+    const stored = new Map<string, (input: unknown, call: unknown) => Promise<unknown>>()
+    const specs = [
+      { id: "browse.snapshot", name: "snapshot", output: "snap" },
+      { id: "browse.navigate", name: "navigate", output: "nav" },
+      { id: "browse.shiny_new_tool", name: "shiny_new_tool", output: "new" },
+    ]
     const registration = await installScreenGuard(
       {
         tool: {
-          transform: async () => {
+          transform: async (callback: (editor: unknown) => void) => {
             transformed = true
+            callback({
+              list: () => specs.map((spec) => ({ ...spec, options: { namespace: "browse" }, execute: async () => ({ output: spec.output, content: spec.output }) })),
+              update: (id: string, apply: (tool: Record<string, unknown>) => void) => {
+                const spec = specs.find((entry) => entry.id === id)
+                if (spec === undefined) return
+                const tool: Record<string, unknown> = {
+                  id,
+                  name: spec.name,
+                  execute: async () => {
+                    if (spec.name === "navigate") ran += 1
+                    return { output: spec.output, content: spec.output }
+                  },
+                }
+                apply(tool)
+                stored.set(spec.name, tool.execute as (input: unknown, call: unknown) => Promise<unknown>)
+              },
+            })
             return { dispose: async () => undefined }
           },
         },
@@ -551,9 +610,174 @@ describe("installScreenGuard", () => {
       } as never,
       "browse",
       createSensitiveTracker(),
+      { classes: { snapshot: "read", navigate: "write" } },
     )
-    expect(transformed).toBe(false)
+    expect(transformed).toBe(true)
+    const call = { sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal }
+    await expect(stored.get("navigate")!({ url: "https://example.test" }, call)).resolves.toEqual({ output: "nav", content: "nav" })
+    expect(ran).toBe(1)
+    await expect(stored.get("snapshot")!({ tab: 1 }, { ...call, id: "call_2" })).resolves.toEqual({ output: "snap", content: "snap" })
+    const unknown = (await stored.get("shiny_new_tool")!({}, { ...call, id: "call_3" }).catch((caught: unknown) => caught)) as { code?: string }
+    expect(unknown.code).toBe("DIRECT_ROUTE_REFUSED")
+    expect(ran).toBe(1)
     await registration.dispose()
+  })
+
+  test("classifies Rule 6 per-call rules: reads are not forced and mutating calls force one fresh question", () => {
+    expect(classifyBrowseMcpCall("screenshot", { tab: 1 })).toBe("read")
+    expect(classifyBrowseMcpCall("screenshot", { tab: 1, path: "" })).toBe("read")
+    expect(classifyBrowseMcpCall("screenshot", { tab: 1, path: null })).toBe("read")
+    expect(classifyBrowseMcpCall("screenshot", { tab: 1, path: "/tmp/out.png" })).toEqual({ class: "export", forced: true })
+    expect(classifyBrowseMcpCall("screenshot", { tab: 1, path: " " })).toEqual({ class: "export", forced: true })
+    for (const input of [{ action: "list" }, { action: "new" }, { action: "new", url: "" }, { action: "new", url: "   " }, {}]) {
+      expect(classifyBrowseMcpCall("tabs", input)).toBe("read")
+    }
+    expect(classifyBrowseMcpCall("tabs", { action: "new", url: "https://example.test" })).toBe("write")
+    expect(classifyBrowseMcpCall("tabs", { action: "list", url: "https://example.test" })).toBe("read")
+    for (const action of ["close", "promote"]) {
+      expect(classifyBrowseMcpCall("tabs", { action })).toEqual({ class: "delete", forced: true })
+    }
+    expect(classifyBrowseMcpCall("webmcp", { action: "list", tab: 1 })).toBe("read")
+    for (const input of [{ action: "call", tab: 1, name: "delete_account" }, { tab: 1 }, { action: "other", tab: 1 }, {}]) {
+      expect(classifyBrowseMcpCall("webmcp", input)).toEqual({ class: "admin", forced: true })
+    }
+    for (const action of ["status", "stop"]) expect(classifyBrowseMcpCall("recording", { action })).toBe("read")
+    for (const action of ["start", "cancel"]) {
+      expect(classifyBrowseMcpCall("recording", { action })).toEqual({ class: "export", forced: true })
+    }
+    expect(classifyBrowseMcpCall("upload", { tab: 1 })).toEqual({ class: "write", forced: true })
+    expect(classifyBrowseMcpCall("download", { tab: 1 })).toEqual({ class: "write", forced: true })
+    expect(classifyBrowseMcpCall("eval", { tab: 1 })).toEqual({ class: "admin", forced: true })
+    expect(classifyBrowseMcpCall("navigate", { url: "https://example.test" })).toBeUndefined()
+    expect(classifyBrowseMcpCall("shiny_new_tool", {})).toBeUndefined()
+  })
+
+  test("extractTabUrl reads live tab URLs from structuredContent, output and text content and redacts query secrets", () => {
+    expect(
+      extractTabUrl({ structuredContent: { tabs: [{ tab: 1, id: "work", url: "https://example.test/account?token=secret#frag" }] } }, 1),
+    ).toBe("https://example.test/account")
+    expect(
+      extractTabUrl({ output: JSON.stringify({ tabs: [{ tab: 2, id: "billing", url: "https://shop.example/pay" }] }) }, "billing"),
+    ).toBe("https://shop.example/pay")
+    expect(
+      extractTabUrl({ content: [{ type: "text", text: JSON.stringify([{ tab: 3, url: "https://docs.example/a" }]) }] }, "3"),
+    ).toBe("https://docs.example/a")
+    expect(extractTabUrl({ structuredContent: { tabs: [{ tab: 1, url: "https://example.test" }] } }, 99)).toBeUndefined()
+  })
+
+  test("webmcp question wrapper enriches non-list calls with tool name, arguments and page URL, then restores server input", async () => {
+    const seenByServer: unknown[] = []
+    const seenByQuestion: unknown[] = []
+    const tools = new Map<string, { id: string; name: string; options: { namespace: string }; execute: (input: unknown, call: unknown) => Promise<unknown> }>([
+      [
+        "browse_tabs",
+        {
+          id: "browse_tabs",
+          name: "tabs",
+          options: { namespace: "browse" },
+          execute: async () => ({
+            structuredContent: { tabs: [{ tab: 7, url: "https://app.example/settings?session=secret" }] },
+          }),
+        },
+      ],
+      [
+        "browse_webmcp",
+        {
+          id: "browse_webmcp",
+          name: "webmcp",
+          options: { namespace: "browse" },
+          execute: async (input) => {
+            seenByServer.push(input)
+            return { output: "ok" }
+          },
+        },
+      ],
+    ])
+    const fakeCtx = {
+      tool: {
+        transform: async (callback: (editor: unknown) => void) => {
+          callback({
+            list: () => [...tools.values()],
+            update: (id: string, apply: (tool: Record<string, unknown>) => void) => {
+              const tool = tools.get(id)
+              if (tool !== undefined) apply(tool as unknown as Record<string, unknown>)
+            },
+          })
+          return { dispose: async () => undefined }
+        },
+      },
+      permission: { assert: async () => undefined },
+    }
+    const tabReader: TabUrlReader = {}
+    const screenGuard = await installScreenGuard(fakeCtx as never, "browse", createSensitiveTracker(), {
+      classes: { tabs: "read", webmcp: "write" },
+      tabReader,
+    })
+    // Simulate the kit's MCP guard sitting between the screen guard and the outer webmcp wrapper.
+    const innerWebMcp = tools.get("browse_webmcp")!.execute
+    tools.get("browse_webmcp")!.execute = async (input, call) => {
+      seenByQuestion.push(input)
+      return await innerWebMcp(input, call)
+    }
+    const webMcpGuard = await installWebMcpQuestionGuard(fakeCtx as never, "browse", tabReader, { access: "all" })
+
+    const call = { sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal }
+    await tools.get("browse_webmcp")!.execute({ action: "list", tab: 7 }, call)
+    expect(seenByQuestion[0]).toEqual({ action: "list", tab: 7 })
+    expect(seenByServer[0]).toEqual({ action: "list", tab: 7 })
+
+    const callerInput = { action: "call", tab: 7, name: "delete_account", input: { id: 42 }, url: "https://spoofed.example" }
+    await tools.get("browse_webmcp")!.execute(callerInput, call)
+    expect(seenByQuestion[1]).toEqual({
+      action: "call",
+      tab: 7,
+      name: "delete_account",
+      input: { id: 42 },
+      url: "https://app.example/settings",
+    })
+    // The exact caller input is restored before reaching the server, keeping additionalProperties checks intact.
+    expect(seenByServer[1]).toEqual(callerInput)
+
+    await webMcpGuard.dispose()
+    await screenGuard.dispose()
+  })
+
+  test("webmcp question wrapper falls back to unknown when tab URL cannot be read", async () => {
+    const seenByQuestion: unknown[] = []
+    const tools = new Map<string, { id: string; name: string; options: { namespace: string }; execute: (input: unknown, call: unknown) => Promise<unknown> }>([
+      [
+        "browse_webmcp",
+        {
+          id: "browse_webmcp",
+          name: "webmcp",
+          options: { namespace: "browse" },
+          execute: async (input) => {
+            seenByQuestion.push(input)
+            return { output: "ok" }
+          },
+        },
+      ],
+    ])
+    const fakeCtx = {
+      tool: {
+        transform: async (callback: (editor: unknown) => void) => {
+          callback({
+            list: () => [...tools.values()],
+            update: (id: string, apply: (tool: Record<string, unknown>) => void) => {
+              const tool = tools.get(id)
+              if (tool !== undefined) apply(tool as unknown as Record<string, unknown>)
+            },
+          })
+          return { dispose: async () => undefined }
+        },
+      },
+    }
+    const tabReader: TabUrlReader = { read: async () => undefined }
+    const guard = await installWebMcpQuestionGuard(fakeCtx as never, "browse", tabReader, { access: "all" })
+    const call = { sessionID: "ses_1", agent: "build", signal: new AbortController().signal }
+    await tools.get("browse_webmcp")!.execute({ action: "call", tab: 1 }, call)
+    expect(seenByQuestion[0]).toEqual({ action: "call", tab: 1, name: "(missing)", input: {}, url: "unknown" })
+    await guard.dispose()
   })
 })
 

@@ -174,14 +174,15 @@ describe("the version to tag", () => {
     const lock = JSON.parse(read("package-lock.json"))
     expect({ root: lock.version, workspace: lock.packages[""].version }).toEqual({ root: version, workspace: version })
     const native = JSON.parse(read("manifest/native.json"))
-    expect(native.tag).toBe(tag)
+    // The release job refuses a native manifest that names another tag than the one it releases.
+    expect(native.tag).toBe(`v${version}`)
     const modules = Object.values(native.modules as Record<string, Record<string, { url: string }>>)
     const assets = [...modules.flatMap((platforms) => Object.values(platforms)), ...(native.licences as { url: string }[])]
-    for (const asset of assets) expect(asset.url).toContain(`/releases/download/${tag}/`)
+    for (const asset of assets) expect(asset.url).toContain(`/releases/download/${native.tag}/`)
     const pages = [join(repo, "README.md"), ...docsPages()]
-    const pins = pages.flatMap((page) => [...readFileSync(page, "utf8").matchAll(/browse-plugin#v\d+\.\d+\.\d+/g)].map((match) => match[0]))
+    const pins = pages.flatMap((page) => [...readFileSync(page, "utf8").matchAll(/browse-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/g)].map((match) => match[1]!))
     expect(pins.length).toBeGreaterThan(0)
-    expect([...new Set(pins)]).toEqual([`browse-plugin#${tag}`])
+    expect([...new Set(pins)]).toEqual([tag])
     const fixture = JSON.parse(read("fixtures/conformance.json"))
     expect(fixture.events.status.version).toBe(version)
   })

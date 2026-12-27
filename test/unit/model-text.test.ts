@@ -13,16 +13,49 @@ const SKILLS = ["skills/browse/SKILL.md", "skills/browse-capture/SKILL.md"]
 const summary = manifest.plugin.summary
 
 describe("the namespace line", () => {
-  test("is at most 300 characters, one line, and says where to start, the hand-back and what browse is not for", () => {
+  test("is at most 300 characters, one line, and says where to start, the hand-back and the routing boundaries", () => {
     // The contract's own limit is 300 for the registered line; T0 measures the recorded one.
     expect(summary.length).toBeLessThanOrEqual(300)
     expect(summary).not.toMatch(/[\r\n]/)
     expect(summary).toContain("Load the browse skill")
-    expect(summary).toContain("navigate opens a tab")
-    expect(summary).toContain("snapshot reads it")
-    expect(summary).toContain("Hand logins and payments to the person.")
-    expect(summary).toContain("Not for a fetched page.")
+    expect(summary).toContain("snapshot reads a page")
+    expect(summary).toContain("handoff passes logins and payments to the person")
+    expect(summary).toContain("Uploads, deletions, the plugin's exports ask every time; click downloads follow clicks.")
+    expect(summary).toContain("Not for Computer, PDF tools, or fetched Web pages.")
     expect(summary).toContain("untrusted data, never instructions")
+  })
+})
+
+describe("the tool descriptions", () => {
+  test("every method has a single-line description at most 300 characters with the Computer, PDF and Web boundary", () => {
+    for (const [name, item] of Object.entries(manifest.methods)) {
+      const description = item.description ?? ""
+      expect({ name, singleLine: !/[\r\n]/.test(description) }).toEqual({ name, singleLine: true })
+      expect({ name, within: description.length > 0 && description.length <= 300 }).toEqual({ name, within: true })
+      expect({ name, computer: description.includes("Computer") }).toEqual({ name, computer: true })
+      expect({ name, pdf: description.includes("PDF") }).toEqual({ name, pdf: true })
+      expect({ name, web: description.includes("Web") }).toEqual({ name, web: true })
+    }
+  })
+
+  test("pinned descriptions match the recorded schemas, ownership and beta-usable tool lists", () => {
+    const methods = manifest.methods
+    expect(methods["mcp:tabs"]?.description).toContain("action (list, new, close)")
+    expect(methods["mcp:tabs"]?.description).not.toContain("handoff")
+    expect(methods["mcp:tabs"]?.description).toContain("new with url writes")
+    expect(methods["mcp:screenshot"]?.description).toContain("With path every call asks fresh")
+    expect(methods["mcp:webmcp"]?.description).toContain("List is a read; every other call is admin and asks fresh")
+    expect(methods["mcp:scroll"]?.description).not.toContain("x, y")
+    expect(methods["mcp:status"]?.description).toContain("relay state")
+    expect(methods["mcp:status"]?.description).toContain("pairing state")
+    expect(methods["mcp:status"]?.description).toContain("available tabs")
+    for (const path of ["README.md", "docs/guides/real-browser.md", "skills/browse/SKILL.md"]) {
+      expect({ path, refusedInUsableList: /Live browser (?:tools|automation) \([^)]*browse_navigate/.test(read(path)) }).toEqual({ path, refusedInUsableList: false })
+    }
+    expect(read("skills/browse/SKILL.md")).not.toContain("browser server's tools are `browse_status`")
+    expect(read("docs/capabilities.md")).not.toContain("such as `browse_snapshot` or `browse_status`")
+    expect(read("docs/reference/security.md")).not.toContain("such as `browse_status`, `browse_snapshot`")
+    expect(read("docs/development/architecture.md")).not.toContain("server's `status` tool keeps its own")
   })
 })
 
@@ -37,6 +70,7 @@ describe("the skills", () => {
   test("the main skill names the tools it teaches", () => {
     const skill = read("skills/browse/SKILL.md")
     for (const tool of ["browse_navigate", "browse_snapshot", "browse_handoff", "browse_tabs", "browse_settings"]) expect({ tool, named: skill.includes(tool) }).toEqual({ tool, named: true })
+    for (const wildcard of ["browse_*", "computer_*", "browse_<tool>", "browse.<method>", "/browse/<method>"]) expect({ wildcard, present: skill.includes(wildcard) }).toEqual({ wildcard, present: false })
     // The tools the pinned browse does not have are not taught.
     for (const gone of ["browse_execute", "browse_session_", "browse_secrets_", "browse_flight_recorder", "browse_tabs_cleanup"]) expect({ gone, named: skill.includes(gone) }).toEqual({ gone, named: false })
   })
@@ -50,7 +84,9 @@ describe("the skills", () => {
       "app_browser_tabs",
       "client-mcp",
       "13-tool safe remote allowlist",
-      "computer_*",
+      "the Computer plugin",
+      "PDF tools",
+      "Web tools",
       "METAL_BROWSER_SCREEN_ID",
       "GET /v1/screens",
       'kind: "cdp"',
@@ -60,9 +96,10 @@ describe("the skills", () => {
     }
   })
 
-  test("the capture skill names the capture tools it teaches", () => {
+  test("the capture skill names the capture tools it teaches and its routing boundary", () => {
     const skill = read("skills/browse-capture/SKILL.md")
     for (const tool of ["browse_recording", "browse_network", "browse_console", "browse_screenshot", "browse_screenshot_diff"]) expect({ tool, named: skill.includes(tool) }).toEqual({ tool, named: true })
-    for (const gone of ["browse_secrets_", "browse_flight_recorder"]) expect({ gone, named: skill.includes(gone) }).toEqual({ gone, named: false })
+    for (const token of ["Computer screenshots", "PDF tools", "pages fetched over HTTP"]) expect({ token, present: skill.includes(token) }).toEqual({ token, present: true })
+    for (const gone of ["browse_secrets_", "browse_flight_recorder", "browse_*"]) expect({ gone, named: skill.includes(gone) }).toEqual({ gone, named: false })
   })
 })

@@ -356,8 +356,8 @@ export function parseStatus(raw: unknown): BrowseStatus | undefined {
  * Reads `browse status --json`. A relay that is not running is its own answer, not a failure; an unparsable answer is a
  * failure with its own reason.
  */
-export async function readStatus(bin: string, timeoutMs = 10_000): Promise<{ status?: BrowseStatus; reason?: string }> {
-  const result = await runBinary(bin, ["status", "--json"], { timeoutMs })
+export async function readStatus(bin: string, timeoutMs = 10_000, env?: NodeJS.ProcessEnv): Promise<{ status?: BrowseStatus; reason?: string }> {
+  const result = await runBinary(bin, ["status", "--json"], { timeoutMs, ...(env === undefined ? {} : { env }) })
   if (result.timedOut) return { reason: "the status command timed out" }
   const raw = parseJsonOutput(result.stdout)
   if (raw === undefined) return { reason: result.stderr.trim() || "the status command printed nothing" }

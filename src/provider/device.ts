@@ -1,17 +1,18 @@
-// The remote device contract for OpenCode 2.6.4 (Decision 0054): when `browser: "device"` is configured, a desktop
+// The remote device contract for OpenCode 2.6.7 (Decision 0054): when `browser: "device"` is configured, a desktop
 // app lends the person's Chrome directly over OpenCode's `/api/experimental/client-mcp` WebSocket transport
 // (`name: "browse"`). No local relay, binary or managed browser runs beside the engine.
 //
 // Only the 13-tool safe remote allowlist may cross `/api/experimental/client-mcp` to the person's Chrome; high-risk
-// tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`)
-// and local-path arguments (`screenshot` with `path`) are refused remotely (fail closed with `DEVICE_TOOL_REFUSED`).
+// tools (`execute`, `eval`, `upload`, `network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`),
+// tools outside the allowlist such as `console`, and local-path arguments (`screenshot` with `path`) are refused
+// remotely (fail closed with `DEVICE_TOOL_REFUSED`).
 import { browseError } from "../constants.js"
 import definitions from "./device-tools.json" with { type: "json" }
 
 /**
- * The safe remote tool allowlist for `device` mode over OpenCode 2.6.4 `/api/experimental/client-mcp` (Decision 0054).
- * Only these 13 tools may be exposed or called on a remote desktop browser; every other tool fails closed with
- * `DEVICE_TOOL_REFUSED`.
+ * The safe remote tool allowlist for `device` mode over OpenCode 2.6.7 `/api/experimental/client-mcp` (Decision 0054).
+ * Only these 13 tools may be exposed or called on a remote desktop browser; every other tool, including `console`,
+ * fails closed with `DEVICE_TOOL_REFUSED`.
  */
 export const DEVICE_ALLOWED_TOOLS: readonly string[] = [
   "navigate",
@@ -87,7 +88,7 @@ interface BrowseToolDefinition {
 export const browseToolDefinitions = definitions as readonly BrowseToolDefinition[]
 
 /**
- * The 13 allowlisted tool definitions that a remote desktop browser exposes over OpenCode 2.6.4
+ * The 13 allowlisted tool definitions that a remote desktop browser exposes over OpenCode 2.6.7
  * `/api/experimental/client-mcp` (`name: "browse"`). Disallowed high-risk tools (`execute`, `eval`, `upload`,
  * `network`, `settings`, `webmcp`, `recording`, `pdf`, `emulate`, `demonstrate`) and `status` are excluded.
  */

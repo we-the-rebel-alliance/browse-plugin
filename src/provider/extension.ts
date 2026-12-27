@@ -104,10 +104,10 @@ export function verifyExtension(directory: string, pin: ExtensionPin): string | 
 const DEFAULT_RELAY_PORTS = /\b(?:19988|19991)\b/g
 
 /**
- * Copies the pinned extension into the managed folder and points its hard-coded relay port at this relay. The copy is
- * what Chromium loads unpacked; the package's own copy is never modified.
+ * Copies the pinned extension into the managed folder and points its hard-coded relay port at the relay explicitly
+ * selected for managed mode. The copy is what Chromium loads unpacked; the package's own copy is never modified.
  */
-export function prepareExtension(packageRoot: string, pin: ExtensionPin): string {
+export function prepareExtension(packageRoot: string, pin: ExtensionPin, relayPortNumber: number = relayPort("managed")): string {
   const source = join(packageRoot, "managed-extension")
   const problem = verifyExtension(source, pin)
   if (problem !== undefined) {
@@ -117,7 +117,7 @@ export function prepareExtension(packageRoot: string, pin: ExtensionPin): string
   rmSync(destination, { recursive: true, force: true })
   mkdirSync(dirname(destination), { recursive: true })
   cpSync(source, destination, { recursive: true })
-  const port = String(relayPort())
+  const port = String(relayPortNumber)
   for (const entry of readdirSync(destination, { recursive: true })) {
     const file = join(destination, String(entry))
     if (!/\.(js|json)$/.test(file) || !existsSync(file)) continue

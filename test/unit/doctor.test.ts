@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { renderDoctor } from "../../src/commands.js"
 
-const host = { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: true }
+const host = { version: "2.6.7", range: "2.6.7", tested: false }
 const binary = { path: "/opt/browse", version: "0.4.0", source: "package" as const, verified: true, tested: true, supported: true, platform: "darwin-arm64" }
 const relay = { version: "0.4.0", buildId: "2026-12-05T04:04:40.000Z", managed: true }
 const live = {
@@ -73,7 +73,7 @@ describe("renderDoctor", () => {
     })
     expect(text).toContain("- Relay: stopped")
     expect(text).toContain("- Extension: not connected (not-seen)")
-    expect(text).toContain("Next step: Ask the agent to open a page")
+    expect(text).toContain("Next step: Ask the agent to read a page with snapshot")
   })
 
   test("a relay that is running but not answering as browse asks for another port", () => {

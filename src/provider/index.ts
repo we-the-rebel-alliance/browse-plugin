@@ -9,22 +9,23 @@ import { packageRoot } from "../package.js"
 import { hostOf, type HostCheck, type Report } from "../report.js"
 import { buildReport, readReport } from "../report-build.js"
 import { probeVersion, readStatus, resolveBinary, verifyBinaryNow, type BinaryInfo, type BrowseStatus, type Probe } from "./binary.js"
-import { installScreenGuard, type ScreenGuardContext } from "./computer.js"
+import { installScreenGuard, type ScreenGuardContext, type TabUrlReader } from "./computer.js"
 import { deviceToolDefinitions } from "./device.js"
 import { mergeExtensionOrigins, unpackedExtensionOrigin } from "./extension.js"
 import { ManagedBrowser } from "./managed.js"
+import { relaySettingsOf, type RelaySettings } from "./paths.js"
 import { detectRecording, type RecordingReadiness } from "./recording.js"
 import { ScreenClient, screenConfigOf } from "./screens.js"
 import { createSensitiveTracker } from "./sensitive.js"
 import { registerServer, serverCommand, serverEnvironment, type ServerSource } from "./server.js"
 
 /** A small cache so a status read and a doctor run close together do not shell out twice. */
-function cachedLive(bin: string | undefined, timeoutMs: number) {
+function cachedLive(bin: string | undefined, timeoutMs: number, env?: NodeJS.ProcessEnv) {
   let value: { at: number; status?: BrowseStatus; reason?: string } | undefined
   return async (force = false) => {
     if (bin === undefined) return { reason: "there is no browse binary to ask" }
     if (!force && value !== undefined && Date.now() - value.at < 3_000) return value
-    const next = await readStatus(bin, timeoutMs)
+    const next = await readStatus(bin, timeoutMs, env)
     value = { at: Date.now(), ...next }
     return next
   }
@@ -54,10 +55,14 @@ export interface BrowseProvider {
   readonly host: HostCheck
   readonly binary: BinaryInfo | undefined
   readonly managed: ManagedBrowser | undefined
+  /** The mode's resolved relay selection (separate defaults for real and managed); undefined in device mode. */
+  readonly relay: RelaySettings | undefined
   /** Device mode (`browser: "device"`): remote Chrome lent over OpenCode's `/api/experimental/client-mcp`. */
   readonly deviceMode: boolean
   /** The screen coordinator this host published, when it did; a report names it and no request is made without it. */
   readonly screens: ScreenClient | undefined
+  /** Reads a tab's live redacted URL from the `tabs` tool for `webmcp` forced permission questions. */
+  readonly tabReader: TabUrlReader
   readonly recording: RecordingReadiness | undefined
   /** The diagnostic report, with the agents the caller read from its own call. */
   readonly report: (unguardedAgents: readonly string[], extraProblems?: readonly string[]) => Promise<Report>
@@ -75,8 +80,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   const host = hostOf(manifest, ctx.app.version)
   const options = parsed.ok ? parsed.options : undefined
   const deviceMode = options?.browser === "device"
-  // The host's screen coordinator, when its configuration names one. Standalone OpenCode names none, so the guard
-  // wraps nothing and the hand-off stays the server's own tool.
+  // The host's screen coordinator, when its configuration names one. Standalone OpenCode names none, so screen
+  // coordination makes no request and the hand-off stays the server's own tool; the route guard is still installed.
   const screenConfig = screenConfigOf({ ...(options?.screenUrl === undefined ? {} : { screenUrl: options.screenUrl }), ...(options?.screenId === undefined ? {} : { screenId: options.screenId }) })
   const screens = screenConfig === undefined ? undefined : new ScreenClient(screenConfig)
   const level = options?.access ?? (deviceMode ? "ask-changes" : "all")
@@ -90,6 +95,15 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   let managed: ManagedBrowser | undefined
   let probe: Probe | null = null
   let recording: RecordingReadiness | undefined
+  const toolClasses = Object.fromEntries(
+    Object.entries(manifest.methods)
+      .filter(([method]) => method.startsWith("mcp:"))
+      .map(([method, item]) => [method.slice("mcp:".length), item.class]),
+  ) as Record<string, string>
+  const toolDescriptions: Record<string, string> = {}
+  for (const [method, item] of Object.entries(manifest.methods)) {
+    if (method.startsWith("mcp:") && item.description !== undefined) toolDescriptions[method.slice("mcp:".length)] = item.description
+  }
 
   // Re-checks the resolved binary at each use: a released binary must still hash to its pin.
   const verifyBinary = (): BinaryInfo => {
@@ -98,14 +112,16 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     return binary
   }
 
-  // Device mode (`browser: "device"`): a remote desktop browser lends Chrome over OpenCode 2.6.4's
+  // Device mode (`browser: "device"`): a remote desktop browser lends Chrome over OpenCode 2.6.7's
   // `/api/experimental/client-mcp` (`name: "browse"`). No local relay, binary or managed browser is started, and
   // `access` defaults safely to `ask-changes`.
   const sensitiveTracker = createSensitiveTracker()
+  const tabReader: TabUrlReader = {}
   if (deviceMode) {
     let screenGuard: { dispose(): Promise<void> } | undefined
-    if (options !== undefined && screens !== undefined) {
-      screenGuard = await installScreenGuard({ ...(ctx as unknown as Omit<ScreenGuardContext, "screens">), screens }, manifest.plugin.name, sensitiveTracker, { deviceMode: true })
+    if (options !== undefined) {
+      const guardContext = { ...(ctx as unknown as Omit<ScreenGuardContext, "screens">), ...(screens === undefined ? {} : { screens }) }
+      screenGuard = await installScreenGuard(guardContext, manifest.plugin.name, sensitiveTracker, { deviceMode: true, classes: toolClasses, descriptions: toolDescriptions, tabReader })
     }
     const allowedDevice = new Set(["status", "report", ...deviceToolDefinitions().map((tool) => tool.name)])
     const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
@@ -139,8 +155,10 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
       host,
       binary: undefined,
       managed: undefined,
+      relay: undefined,
       deviceMode: true,
       screens,
+      tabReader,
       recording: undefined,
       report: reportOf,
       live: async () => ({}),
@@ -151,6 +169,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     }
   }
 
+  const localMode: "real" | "managed" = options?.browser === "managed" ? "managed" : "real"
+  const localRelay = options === undefined ? undefined : relaySettingsOf(options, localMode)
   if (options !== undefined) {
     const firstUse = (): void => {
       if (options.access !== "all") {
@@ -175,19 +195,21 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
 
     await registerServer(
       ctx.mcp,
-      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(serverOptions) },
+      binary === undefined ? undefined : { command: serverCommand(binary), environment: serverEnvironment(serverOptions, localRelay) },
       (next, problem) => {
         source = next
         report("server")(problem)
       },
     )
 
-    // Managed mode: a separate Chromium and profile, started in the background and stopped on dispose.
-    if (binary !== undefined && options.browser === "managed") {
+    // Managed mode: a separate Chromium and profile, paired with its own separately selected relay, started in the
+    // background and stopped on dispose.
+    if (binary !== undefined && options.browser === "managed" && localRelay !== undefined) {
       managed = new ManagedBrowser({
         packageRoot,
         binary: binary.path,
         headless: options.headless,
+        relay: localRelay,
         ...(options.chromiumPath ? { chromiumPath: options.chromiumPath } : {}),
         ...(managedOrigins ? { extensionOrigins: managedOrigins } : {}),
         verify: () => verifyBinary(),
@@ -198,21 +220,24 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     if (binary !== undefined) void probeVersion(binary.path).then((result) => (probe = result))
   }
 
-  // Screen coordination: when this host configured a `/v1/screens` coordinator, wrap local browser tools so they await
-  // screen control when a person holds it, route `handoff` to the coordinator, and fail closed on capture tools during
-  // sensitive steps. A standalone host configures none, so nothing is wrapped and the server's own tools run unmodified.
+  // Always wrap browser tools for screen coordination, device-mode allowlist checks, capture guardrails, unclassified
+  // tool refusal and concise manifest descriptions; the kit's shared MCP guard enforces the per-call forced questions
+  // through `classifyBrowseMcpCall` passed to `register`. When this host configured a `/v1/screens` coordinator, reads
+  // and handoff also await screen control, route handoff to the coordinator and fail closed on captures during
+  // sensitive steps.
   let screenGuard: { dispose(): Promise<void> } | undefined
-  if (options !== undefined && screens !== undefined) {
-    screenGuard = await installScreenGuard({ ...(ctx as unknown as Omit<ScreenGuardContext, "screens">), screens }, manifest.plugin.name, sensitiveTracker)
+  if (options !== undefined) {
+    const guardContext = { ...(ctx as unknown as Omit<ScreenGuardContext, "screens">), ...(screens === undefined ? {} : { screens }) }
+    screenGuard = await installScreenGuard(guardContext, manifest.plugin.name, sensitiveTracker, { classes: toolClasses, descriptions: toolDescriptions, tabReader })
   }
 
   // Recording readiness: ffmpeg for agent-opened tabs, and the toolbar-click backend that needs nothing.
   void detectRecording().then((result) => (recording = result))
-  const live = cachedLive(binary?.path, 10_000)
+  const liveEnv = localRelay === undefined ? undefined : { ...process.env, OPENCODE_BROWSER_PORT: String(localRelay.port), OPENCODE_BROWSER_HOME: localRelay.home }
+  const live = cachedLive(binary?.path, 10_000, liveEnv)
 
   const reportOf = async (unguardedAgents: readonly string[], extraProblems: readonly string[] = []): Promise<Report> => {
     const all = [...problems.values(), ...extraProblems]
-    const localMode: "real" | "managed" = options?.browser === "managed" ? "managed" : "real"
     const optionsFact = options?.defaultTarget === undefined ? {} : { options: { defaultTarget: options.defaultTarget } }
     const screensFact = screens === undefined ? {} : { screens: await screenFact(screens) }
     if (binary === undefined) {
@@ -252,8 +277,10 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
     host,
     binary,
     managed,
+    relay: localRelay,
     deviceMode: false,
     screens,
+    tabReader,
     recording,
     report: reportOf,
     live: (force = false) => live(force),

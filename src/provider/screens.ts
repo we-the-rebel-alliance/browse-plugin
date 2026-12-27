@@ -163,6 +163,10 @@ export function screenConfigOf(
 /** The one error shape: `CODE: What happened. Next step: What to do.`, with the code the contract names. */
 const screenError = (code: "SCREEN_UNAVAILABLE", message: string, nextStep: string) => browseError(code, message, nextStep)
 
+/** An error after a hand-off request may have been filed: the outcome is uncertain, never a safe retry. */
+const uncertainHandoffError = (message: string) =>
+  Object.assign(screenError("SCREEN_UNAVAILABLE", message, "Check the screen or ask the person what happened before filing a new hand-off request."), { uncertain: true })
+
 /** A refusal the coordinator named, as its error code and text. */
 interface ScreenRefusal {
   readonly status: number
@@ -434,35 +438,76 @@ export class ScreenClient {
    */
   async handoff(
     input: { readonly screenId?: string; readonly sessionId: string; readonly reason: string; readonly sensitive: boolean; readonly signal: AbortSignal; readonly timeoutMs?: number },
-  ): Promise<{ readonly outcome: ScreenHandoffOutcome; readonly handoffId?: string }> {
+  ): Promise<{ readonly outcome: ScreenHandoffOutcome; readonly handoffId?: string; readonly screenId: string }> {
     const id = input.screenId ?? (await this.resolveScreenId(input.signal))
     const timeoutMs = input.timeoutMs ?? HANDOFF_TIMEOUT_MS
     const body = { action: "request", sessionId: input.sessionId, reason: input.reason, sensitive: input.sensitive }
-    const asked = await request(this.config, this.path(id, "/handoff"), { method: "POST", body: JSON.stringify(body) }, input.signal, STATE_TIMEOUT_MS)
-    if (refused(asked)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the hand-off request (${asked.refusal.code}: ${asked.refusal.message}).`, "Check the screen is available, then retry.")
+    let asked: Awaited<ReturnType<typeof request>>
+    try {
+      asked = await request(this.config, this.path(id, "/handoff"), { method: "POST", body: JSON.stringify(body) }, input.signal, STATE_TIMEOUT_MS)
+    } catch (error) {
+      throw uncertainHandoffError(`The hand-off request on screen ${id} could not be confirmed; the outcome is uncertain (${reasonOf(error)}). Do not retry automatically.`)
+    }
+    if (refused(asked)) {
+      throw screenError(
+        "SCREEN_UNAVAILABLE",
+        `The coordinator refused the hand-off request on screen ${id} (${asked.refusal.code}: ${asked.refusal.message}); nothing was filed.`,
+        "Check the screen is available and the person's rules allow the hand-off, then retry.",
+      )
+    }
     const requested = (await asked.json().catch(() => undefined)) as unknown
     const handoff = isRecord(requested) && isRecord(requested.handoff) ? (requested.handoff as Record<string, unknown>) : isRecord(requested) ? (requested as Record<string, unknown>) : undefined
     const handoffId = typeof handoff?.id === "string" && handoff.id !== "" ? handoff.id : undefined
     // A coordinator that already answers the outcome (a declined request, say) needs no wait.
     const immediate = typeof handoff?.status === "string" ? handoff.status : undefined
     const settled = outcomeOf(immediate)
-    if (settled !== undefined) return { outcome: settled, ...(handoffId === undefined ? {} : { handoffId }) }
+    if (settled !== undefined) return { outcome: settled, screenId: id, ...(handoffId === undefined ? {} : { handoffId }) }
     if (handoffId === undefined) {
-      throw screenError("SCREEN_UNAVAILABLE", "The coordinator accepted the hand-off request but named no hand-off to wait on.", "Retry once; if it persists, check the host's screen coordinator.")
+      throw uncertainHandoffError(
+        `The coordinator accepted the hand-off request on screen ${id} but named no hand-off to wait on; the outcome is uncertain. Do not retry automatically.`,
+      )
     }
     const query = `?mode=handoff&handoffId=${encodeURIComponent(handoffId)}&timeoutMs=${Math.max(0, Math.trunc(timeoutMs))}`
-    const waited = await request(this.config, this.path(id, `/wait${query}`), { method: "GET" }, input.signal, timeoutMs + 5_000)
-    if (refused(waited)) throw screenError("SCREEN_UNAVAILABLE", `The coordinator refused the wait for the hand-off (${waited.refusal.code}: ${waited.refusal.message}).`, "Retry once; if it persists, check the host's screen coordinator.")
-    const summary = parseScreenSummary(await waited.json().catch(() => undefined), id)
+    let waited: Awaited<ReturnType<typeof request>>
+    try {
+      waited = await request(this.config, this.path(id, `/wait${query}`), { method: "GET" }, input.signal, timeoutMs + 5_000)
+    } catch (error) {
+      throw uncertainHandoffError(
+        `The hand-off request ${handoffId} on screen ${id} was filed, but its wait failed; the outcome is uncertain (${reasonOf(error)}). Do not retry automatically.`,
+      )
+    }
+    if (refused(waited)) {
+      throw uncertainHandoffError(
+        `The hand-off request ${handoffId} on screen ${id} was filed, but the coordinator refused the wait (${waited.refusal.code}: ${waited.refusal.message}); the outcome is uncertain. Do not retry automatically.`,
+      )
+    }
+    let summary: ScreenSummary
+    try {
+      summary = parseScreenSummary(await waited.json().catch(() => undefined), id)
+    } catch (error) {
+      throw uncertainHandoffError(
+        `The hand-off wait for ${handoffId} on screen ${id} returned a malformed answer (${reasonOf(error)}); the outcome is uncertain. Do not retry automatically.`,
+      )
+    }
     // The person still being at the screen is a completed wait and a hand-off that is not over is a failure to read.
     if (summary.handoff === null) {
-      throw screenError("SCREEN_UNAVAILABLE", "The coordinator ended the hand-off wait without a hand-off state.", "Retry once; if it persists, check the host's screen coordinator.")
+      throw uncertainHandoffError(
+        `The hand-off wait for ${handoffId} on screen ${id} ended without a hand-off state; the outcome is uncertain. Do not retry automatically.`,
+      )
+    }
+    if (summary.handoff.id !== handoffId) {
+      const seen = summary.handoff.id === "" ? "an unidentified hand-off" : `hand-off "${summary.handoff.id}"`
+      throw uncertainHandoffError(
+        `The hand-off wait for ${handoffId} on screen ${id} answered for ${seen}, not the filed request; the outcome is uncertain. Do not retry automatically.`,
+      )
     }
     const outcome = outcomeOf(summary.handoff.status)
     if (outcome === undefined) {
-      throw screenError("SCREEN_UNAVAILABLE", `The coordinator ended the hand-off wait in the state "${summary.handoff.status}".`, "Retry once; if it persists, check the host's screen coordinator.")
+      throw uncertainHandoffError(
+        `The hand-off wait for ${handoffId} on screen ${id} ended in the state "${summary.handoff.status}"; the outcome is uncertain. Do not retry automatically.`,
+      )
     }
-    return { outcome, ...(handoffId === undefined ? {} : { handoffId }) }
+    return { outcome, screenId: id, handoffId }
   }
 }
 

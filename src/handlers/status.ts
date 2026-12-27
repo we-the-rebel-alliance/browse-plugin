@@ -19,7 +19,7 @@ interface StatusParts {
 /** The status handler: a short call to the contract's builder, with browse's next step in place of the first problem. */
 export function statusHandler(parts: StatusParts): MethodHandler {
   return {
-    description: "Read Browse's state, its host range and its account list (empty: browse is local).",
+    description: "Read Browse's state, host range and empty account list; no input. Use before browser work; for binary, relay and extension details use report instead. Not for desktop Computer, PDF, or fetched Web pages.",
     input: EMPTY,
     output: STATUS_SCHEMA,
     async run(_input, call) {

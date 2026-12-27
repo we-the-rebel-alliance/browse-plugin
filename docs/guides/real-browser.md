@@ -10,12 +10,18 @@ layer for the task:
 
 1. **Host app in-app pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`):** shows, focuses, or resizes Artifacts
    and live preview tabs side by side inside the host app's workspace. It is not for external web DOM automation.
-2. **Live browser automation (`browse` / `browse_*` tools):** structured DOM and Playwright-style automation in live
-   Chromium, either in `managed` mode (an isolated, signed-out Chromium on the host), `real` mode (the person's browser
-   through the paired extension), or `device` mode (the person's real Chrome lent by the desktop app over OpenCode
-   `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist).
-3. **OS desktop automation (`computer` / `computer_*` tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
+2. **Live browser tools (`browse_snapshot`, `browse_wait_for`, `browse_console` and `browse_handoff`):** live Chromium
+   in `managed` mode (a separate Chromium whose own persistent profile starts signed out), `real` mode (the person's
+   browser through the paired extension), or `device` mode (the person's real Chrome lent by the desktop app over
+   OpenCode `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist). Interactive actions
+   follow your OpenCode permission rules; uploads, deletions and the plugin's own exports ask every time; a download
+   that a page starts after a click follows your rules for clicking; unclassified tools are refused with
+   `DIRECT_ROUTE_REFUSED`.
+3. **OS desktop automation (the Computer plugin's desktop tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
    keyboard/mouse automation when the task sits outside the browser DOM (native apps, OS dialogues, canvas workflows).
+
+Use Web search and fetch tools for pages that do not need the person's signed-in browser, PDF tools for PDF documents,
+and Computer for native desktop apps outside Chromium.
 
 ## Pair once
 
@@ -27,18 +33,21 @@ An extension that is out of date says so in `status`.
 ## Hand back the private steps
 
 The agent stops when a step needs the person: a login, a 2FA code, a payment or a confirmation. The person finishes it
-in the browser they already have open, then the agent continues.
+in the browser they already have open, then the agent continues. The handoff result names the resolved target screen
+and outcome; if its wait fails, is malformed, or names another handoff after the request was filed, the outcome is
+uncertain and the agent must not retry it automatically.
 
 ## When the extension is not connected
 
-Ask the agent to open a page. The first call starts the relay. If the extension is still not connected, run
-`/browse-doctor` again and pair it with `browse pair`.
+Ask the agent to read a page with `snapshot` (or hand off). The first call starts the relay. If the extension is still
+not connected, run `/browse-doctor` again and pair it with `browse pair`.
 
 ## When a desktop app lends the browser
 
 On a host that runs the agent away from the person's computer, a desktop app on that computer can lend its Chrome over
-OpenCode 2.6.4's `/api/experimental/client-mcp` (`name: "browse"`). Set `"browser": "device"` in this plugin's options:
-no local relay runs beside the engine, nothing is downloaded there, `access` defaults safely to `ask-changes`, only the
+OpenCode 2.6.7's `/api/experimental/client-mcp` (`name: "browse"`). Set `"browser": "device"` in this plugin's options:
+no local relay runs beside the engine, nothing is downloaded there, `console` is outside the allowlist and refused with
+`DEVICE_TOOL_REFUSED`, `access` defaults safely to `ask-changes`, only the
 13-tool safe remote allowlist (`navigate`, `snapshot`, `click`, `fill`, `type`, `press`, `select`, `hover`, `scroll`,
 `wait_for`, `screenshot`, `tabs`, `handoff`) is permitted remotely, and the local commands (`/browse-doctor`,
 `/browse-install`, `/browse-install-browser`, `/browse-stop-relay`) are not offered: there is nothing local to install,
@@ -52,6 +61,8 @@ Without `"browser": "device"` nothing changes: real mode is the default.
 
 ## Limits
 
-Real mode uses the profile's own cookies, so it reaches every site that profile is signed in to. Open a tab with
-`allowedOrigins` to keep it on a few sites, or with `readOnly` to refuse input, and use
-[managed mode](managed-browser.md) when the work should start signed out.
+Real mode uses the profile's own cookies, so it reaches every site that profile is signed in to. Uploads, deletions and
+the plugin's own exports ask every time; a download that a page starts after a click follows your rules for clicking.
+Use tab options such as `allowedOrigins` and `readOnly` to limit navigation and input on a tab, or use
+[managed mode](managed-browser.md) when the work needs a separate persistent profile that starts signed out and can gain
+sign-ins if the person signs in there.

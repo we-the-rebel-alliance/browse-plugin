@@ -1,15 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.0.0-beta (2026-12-27)
 
-- **Contract pin:** the pin moves to `plugin-contract` v0.0.0-beta, commit
-  `06404083bb6a9f201e05c95410afefcbee0ca570`, over `git+https://`. The lock records the same commit and the package
-  version `0.0.0-beta`. The plugin's own version does not change.
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.1, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`.
+- **Beta baseline bump:** the beta host baseline moves from OpenCode `2.6.6` to exact stock OpenCode `2.6.7`, with
+  `tested: []` still empty pending stock binary verification and `@opencode/client`, `@opencode/plugin` and
+  `@opencode/sdk` pinned to exact `2.6.7`.
+- **Contract pin:** the pin moves to `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta, at commit `f69c3b5ae77c52546e5e6c0a2def611dfeb46ec0`, over `git+https://`. The lock records the same commit and the package
+  version `0.0.0-beta`.
 - **Prerelease pins:** the contract pin check accepts a tag that carries a prerelease suffix, so a contract tag such as
   `v0.0.0-beta` passes the assertion that every page carries the same tag and commit.
-- **Docs and notices:** the README, `docs/reference/contract.md` and `NOTICE` name the new tag, commit and package
-  version.
-- **The bundle:** `dist/index.js` carries the new contract and is rebuilt in this change.
+- **v2 beta declaration:** `capabilities.version` is 2, the plugin version is `0.0.0-beta`, the host is exactly
+  OpenCode `2.6.6` with `tested: []` pending stock binary verification, and `@opencode/client`, `@opencode/plugin` and
+  `@opencode/sdk` are pinned to exact `2.6.6`. The manifest declares no accounts, sources, actions or bus events, and
+  presentation stays at v1.
+- **Confirmation effects:** `mcp:eval`, `mcp:upload`, `mcp:demonstrate`, `mcp:screenshot_diff` and `mcp:network` carry
+  `effect: "ask"` so they ask even at `access: "all"`; `mcp:tabs`, `mcp:screenshot`, `mcp:recording` and `mcp:webmcp`
+  are classified per call by `classifyBrowseMcpCall`; `read-only` refuses mutating calls. Skills and docs state this
+  and the account-free install, private-data capture refusal and hand-off rules truthfully.
+- **Host option:** `allowUntestedHost` stays in the options schema as reserved, defaults to false, and is ignored: other
+  OpenCode versions start and are reported as untested. Reports say the supported release and do not claim a tested version.
+- **Docs and notices:** the README, `docs/reference/contract.md` and `NOTICE` name the contract tag, commit and package
+  version; install examples target the `v0.0.0-beta` tag, and host and skill references move to 2.6.7.
+- **The bundle:** `dist/index.js` and `dist/tui.js` carry the new contract and are rebuilt in this change.
+- **Release readiness:** every manifest method description is a single line of at most 300 characters naming its purpose,
+  inputs and the Computer, PDF and Web routing boundary; the namespace line is at most 400 characters; both skills name
+  exact tools with crisp triggers and layer boundaries; generated docs, fixture metadata and `dist/` are refreshed, and
+  the pairing claim marker uses a non-secret variable name so the forbidden-pattern check passes. No permission,
+  consent, security, relay-liveness or error rule is weakened.
+- **Review follow-up:** `defaultTarget` is now report-only metadata and reports the active mode target separately; real
+  and managed modes select separate relay settings by default (ports 19988 and 19991, separate data roots), explicit
+  options select another, and managed mode refuses an existing relay and verifies version, pid, instance id and command
+  line before sending the relay token or stopping it. Docs state that the managed profile starts signed out but persists
+  and can gain sign-ins. Reads, human `handoff` and interactive writes (including `tabs` new with `url`) follow the
+  person's rules; uploads, deletions and the plugin's own exports (`upload`, `tabs` close, `demonstrate`, `screenshot`
+  with `path`, `screenshot_diff`, `network`, `recording` start or cancel, `eval` and non-list `webmcp` calls showing
+  tool name, arguments and page URL) ask fresh every time; click-triggered downloads follow the rules for clicking;
+  unclassified tools are refused with `DIRECT_ROUTE_REFUSED` before any lease or browser call. Handoff
+  results disclose target screen and outcome and an unanswered wait reports an uncertain outcome without automatic
+  retry. Tests cover mid-call pre-emption, concurrent lease claims and release failures, relay ownership dismissal and
+  target/outcome disclosure via offline in-memory doubles.
 
 ## 0.0.13 (2026-12-20)
 
@@ -29,7 +59,7 @@ Reconciles `/v1/screens` screen discovery and cross-screen safety locks with `co
 - **Contract pin (`package.json`, `package-lock.json`, `NOTICE`, `docs/reference/contract.md`, `README.md`):** updates `@we-the-rebel-alliance/plugin-contract` to `plugin-contract` v0.8.0 at commit `97fdf34a7deb0aebacf364b94174312a9ed41eff` over `git+https://` and rebuilds `dist/index.js` and `dist/tui.js`.
 - **Distinct browser `screenId` resolution (`src/provider/screens.ts`, `src/provider/index.ts`, `src/options.ts`):** `screenConfigOf` honours `options.screenId` > `METAL_BROWSER_SCREEN_ID` (`explicitScreenId: true`) > fallback `METAL_SCREEN_ID ?? "default"` (`explicitScreenId: false`). `ScreenClient.list(signal)` queries `GET /v1/screens` (returning `undefined` on `404`/`405`/`501`, throwing `SCREEN_UNAVAILABLE` on network failure or malformed payloads), and `ScreenClient.resolveScreenId(signal)` picks an available `kind: "cdp"` screen (`id: "cdp"`, then `id: "browser"`, then first available `kind: "cdp"`) with a 15-second TTL and clean fallback.
 - **Cross-screen locks with zero peer-agent contention (`src/provider/computer.ts`):** `guardToolCall` inspects both the target screen and peer screens from `GET /v1/screens`. Any screen with `holder: "person"` or an active sensitive hand-off fails captures closed (`CAPTURE_REFUSED`) and blocks or waits before writes, while a peer screen held by `holder: "agent"` (such as `computer-plugin` holding `default`) causes zero contention on `cdp`.
-- **Three-layer agent skill and docs (`skills/browse/SKILL.md`, `README.md`, `docs/guides/real-browser.md`, `docs/configuration.md`, `docs/development/architecture.md`):** clearly separates the host app's in-app browser pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`), live browser automation (`browse_*` and `"browse"` `client-mcp` 13-tool allowlist), and OS desktop automation (`computer_*`).
+- **Three-layer agent skill and docs (`skills/browse/SKILL.md`, `README.md`, `docs/guides/real-browser.md`, `docs/configuration.md`, `docs/development/architecture.md`):** clearly separates the host app's in-app browser pane (`app_pane_get`, `app_pane_set`, `app_browser_tabs`), live browser automation (`browse_snapshot`, `browse_handoff` and the `"browse"` `client-mcp` 13-tool allowlist), and OS desktop automation (the Computer plugin's desktop tools).
 
 ## 0.0.10 (2026-12-14)
 
