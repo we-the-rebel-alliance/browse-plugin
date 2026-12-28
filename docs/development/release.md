@@ -1,11 +1,11 @@
 # Release
 
-`v0.0.0-beta.2` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`v0.0.0-beta.3` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
 `.github/workflows/release.yml` and publishes a GitHub Release.
 
 ## The tag
 
-The tag names the package's version: `v0.0.0-beta.2` matches `"version": "0.0.0-beta.2"` in `package.json`, and the tag
+The tag names the package's version: `v0.0.0-beta.3` matches `"version": "0.0.0-beta.3"` in `package.json`, and the tag
 must point at a commit on `master` whose `dist/` is current. The organisation's reusable release workflow checks the tag
 and the version before it publishes anything; the committed `dist/` is what CI checked on that commit.
 
@@ -36,7 +36,7 @@ four `browse-<platform>.gz` files, `LICENSE.browse` and `native.json`.
 A person installs the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3
 ```
 
 The plugin downloads and verifies the native file for the platform on first use.

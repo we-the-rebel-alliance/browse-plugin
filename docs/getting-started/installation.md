@@ -10,7 +10,7 @@
 ## Install the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3
 ```
 
 The binary is downloaded and verified on first use at `access: "all"` (the default), or with `/browse-install` at any

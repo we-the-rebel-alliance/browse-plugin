@@ -99,10 +99,10 @@ describe("the v0.0.0 wave", () => {
 
   test("the package is private and names the beta version", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string; private?: boolean; publishConfig?: unknown }
-    expect(pkg.version).toBe("0.0.0-beta.2")
+    expect(pkg.version).toBe("0.0.0-beta.3")
     expect(pkg.private).toBe(true)
     expect(pkg.publishConfig).toBeUndefined()
-    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.0-beta\.2 \(/m)
+    expect(read("CHANGELOG.md")).toMatch(/^## 0\.0\.0-beta\.3 \(/m)
     const fixture = JSON.parse(read("fixtures/conformance.json")) as { events: { status: { version: string } } }
     expect(fixture.events.status.version).toBe(pkg.version)
   })
