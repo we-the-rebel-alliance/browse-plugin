@@ -4,7 +4,7 @@
   "events": {
     "status": {
       "name": "browse",
-      "version": "0.0.0-beta.2",
+      "version": "0.0.0-beta.3",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",

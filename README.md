@@ -100,9 +100,9 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
   plugin applies; or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
 - **Publishes:** on each beta release tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 2 against
-  plugin-contract v0.0.0-beta.3), `conformance.json` (plugin-contract v0.0.0-beta.3), `SHA256SUMS` (sha256sum format), the
+  plugin-contract v0.0.0-beta.6), `conformance.json` (plugin-contract v0.0.0-beta.6), `SHA256SUMS` (sha256sum format), the
   four `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.3, at commit `adf52f959f68bab604d8a28c457f7d60a1517986` (plugin-contract v0.0.0-beta.3); the browse MCP server 0.4.0 (mirrored by
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.6, at commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23` (plugin-contract v0.0.0-beta.6); the browse MCP server 0.4.0 (mirrored by
   `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.3 (from
   `we-the-rebel-alliance/browser-extension` v0.1.3) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
   size and SHA-256; and OpenCode's public plugin API 2.6.7 (the beta targets `2.6.7`, other releases start and report
@@ -115,7 +115,7 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.3/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.6/docs/reference/presentation.md).
 This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
@@ -143,7 +143,7 @@ This plugin declares no separate account flow. Check service and local prerequis
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.2
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3
 opencode
 ```
 

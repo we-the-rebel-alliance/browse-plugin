@@ -46,7 +46,7 @@ describe("the v2 manifest and its access rules", () => {
     }
     const checked = checkManifest(pkg.capabilities)
     expect(checked.ok ? [] : checked.problems).toEqual([])
-    expect(pkg.version).toBe("0.0.0-beta.2")
+    expect(pkg.version).toBe("0.0.0-beta.3")
     expect(manifest.version).toBe(2)
     expect(manifest.plugin.name).toBe("browse")
     expect(manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
