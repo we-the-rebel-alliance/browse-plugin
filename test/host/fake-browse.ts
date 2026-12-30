@@ -30,6 +30,8 @@ export interface FakeScenario {
   readonly version?: string
   readonly tools?: readonly unknown[]
   readonly status?: unknown
+  /** When true, `status` reads the synthetic relay at OPENCODE_BROWSER_PORT instead of a fixed envelope. */
+  readonly statusFromRelay?: boolean
   readonly statusExit?: number
   readonly statusReason?: string
   readonly calls?: Readonly<Record<string, string>>
@@ -62,6 +64,7 @@ export function startFakeBinary(scenario: FakeScenario = {}): FakeBinary {
           version: next.version ?? "0.3.1",
           tools: next.tools ?? REAL_TOOLS,
           ...(next.status === undefined ? {} : { status: next.status }),
+          ...(next.statusFromRelay === undefined ? {} : { statusFromRelay: next.statusFromRelay }),
           ...(next.statusExit === undefined ? {} : { statusExit: next.statusExit }),
           ...(next.statusReason === undefined ? {} : { statusReason: next.statusReason }),
           ...(next.calls === undefined ? {} : { calls: next.calls }),

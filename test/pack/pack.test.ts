@@ -7,6 +7,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { PINNED_VERSION } from "../../src/constants.js"
 import { resolveBinary } from "../../src/provider/binary.js"
+import { findMethod, type Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { cachePath, readNativeManifest } from "../../src/provider/native.js"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
@@ -64,6 +65,22 @@ describe("the tarball", () => {
     expect(listed.filter((file) => file.startsWith("src/"))).toEqual([])
     expect(listed.filter((file) => file.endsWith(".d.ts"))).toEqual([])
     expect(existsSync(join(root, "dist", "index.js"))).toBe(true)
+  })
+
+  test("the packed declaration keeps status and mcp:status exact and distinct, and unknown names refuse", () => {
+    const pkg = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/package.json"], { encoding: "utf8" })) as {
+      capabilities: Manifest
+    }
+    const methods = pkg.capabilities.methods
+    expect(Object.keys(methods).filter((name) => name.includes("status")).sort()).toEqual(["mcp:status", "status"])
+    expect(methods.status).toMatchObject({ class: "read", accounts: "none" })
+    expect(methods["mcp:status"]).toMatchObject({ class: "read", accounts: "none" })
+    expect(methods.status?.description).not.toBe(methods["mcp:status"]?.description)
+    expect(findMethod(pkg.capabilities, "status")).toBe(methods.status)
+    expect(findMethod(pkg.capabilities, "mcp:status")).toBe(methods["mcp:status"])
+    for (const unknown of ["Status", "mcp_status", "status2", "mcp:missing", "missing"]) {
+      expect({ unknown, found: findMethod(pkg.capabilities, unknown) }).toEqual({ unknown, found: undefined })
+    }
   })
 
   test("the package names no platform package: the binary is downloaded from the release on first use", () => {

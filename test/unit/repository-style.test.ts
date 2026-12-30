@@ -164,6 +164,10 @@ describe("the repository style", () => {
     expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite", "brand", "docs", "repo-check"]))
     expect(workflow.jobs?.["repo-check"]?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
     expect(workflow.jobs?.["repo-check"]?.with).toMatchObject({ runner: "boxd-public", kind: "plugin" })
+    // The suite job runs the full host suite, not a file subset, beside the pack suite.
+    expect(runs(workflow.jobs?.suite)).toContain("npm run test:pack")
+    expect(runs(workflow.jobs?.suite)).toContain("npm run test:host")
+    expect(runs(workflow.jobs?.suite)).not.toMatch(/npm run test:host\s+\S/)
     expect(runs(workflow.jobs?.brand)).toContain("node scripts/brand-guard.mjs")
     expect(workflow.jobs?.docs?.steps?.some((step) => (step.run ?? "").includes("mkdocs build --strict"))).toBe(true)
     expect(workflow.jobs?.docs).toMatchObject({ "runs-on": "boxd-public" })
