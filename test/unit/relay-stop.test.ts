@@ -4,29 +4,29 @@ import { describe, expect, test } from "vitest"
 import { formatRelayStop, relayOwnership, type RelayVersion, type RelayStop } from "../../src/provider/relay.js"
 import { registerStopRelayCommand } from "../../src/commands.js"
 
-const version: RelayVersion = { version: "0.0.14", instanceId: "inst-1", pid: 42, managed: true, buildId: "build-1", shutdownProtocol: 2 }
+const version: RelayVersion = { version: "0.0.15", instanceId: "inst-1", pid: 42, managed: true, buildId: "build-1", shutdownProtocol: 2 }
 const binary = "/cache/native/v0.0.0/browse/darwin-arm64/browse"
 const command = `/${binary.replace(/^\//, "")} serve`
 
 describe("relayOwnership", () => {
   test("accepts the managed relay at the pinned version whose pid runs our binary", () => {
-    expect(relayOwnership(version, command, "0.0.14", binary)).toEqual({ ours: true })
+    expect(relayOwnership(version, command, "0.0.15", binary)).toEqual({ ours: true })
   })
 
   test("refuses a relay this plugin did not start", () => {
-    expect(relayOwnership({ ...version, managed: false }, command, "0.0.14", binary)).toMatchObject({ ours: false, reason: expect.stringContaining("not started by this plugin") })
+    expect(relayOwnership({ ...version, managed: false }, command, "0.0.15", binary)).toMatchObject({ ours: false, reason: expect.stringContaining("not started by this plugin") })
   })
 
   test("refuses another browse version", () => {
-    expect(relayOwnership({ ...version, version: "0.0.13" }, command, "0.0.14", binary)).toMatchObject({ ours: false, reason: expect.stringContaining("not the pinned 0.0.14") })
+    expect(relayOwnership({ ...version, version: "0.0.14" }, command, "0.0.15", binary)).toMatchObject({ ours: false, reason: expect.stringContaining("not the pinned 0.0.15") })
   })
 
   test("refuses a relay whose pid runs another binary", () => {
-    expect(relayOwnership(version, "/usr/local/bin/browse serve", "0.0.14", binary)).toMatchObject({ ours: false, reason: expect.stringContaining("not the pinned binary") })
+    expect(relayOwnership(version, "/usr/local/bin/browse serve", "0.0.15", binary)).toMatchObject({ ours: false, reason: expect.stringContaining("not the pinned binary") })
   })
 
   test("nothing on the port is not a refusal", () => {
-    expect(relayOwnership(undefined, undefined, "0.0.14", binary)).toEqual({ ours: false, reason: "nothing is running on the relay port" })
+    expect(relayOwnership(undefined, undefined, "0.0.15", binary)).toEqual({ ours: false, reason: "nothing is running on the relay port" })
   })
 })
 
@@ -34,8 +34,8 @@ describe("formatRelayStop", () => {
   test("names the port and one next step, and never a token", () => {
     expect(formatRelayStop({ state: "stopped" }, 23456)).toBe("The browse relay on 127.0.0.1:23456 is stopped. The next tool call starts a new one when it needs the browser.")
     expect(formatRelayStop({ state: "not_running" }, 23456)).toBe("No browse relay is running on 127.0.0.1:23456.")
-    const refused = formatRelayStop({ state: "refused", reason: "the relay runs browse 0.0.13, not the pinned 0.0.14" }, 23456)
-    expect(refused.startsWith("RELAY_NOT_OURS: the relay runs browse 0.0.13, not the pinned 0.0.14.")).toBe(true)
+    const refused = formatRelayStop({ state: "refused", reason: "the relay runs browse 0.0.14, not the pinned 0.0.15" }, 23456)
+    expect(refused.startsWith("RELAY_NOT_OURS: the relay runs browse 0.0.14, not the pinned 0.0.15.")).toBe(true)
     expect(refused.match(/Next step:/g)).toHaveLength(1)
     const failed = formatRelayStop({ state: "failed" }, 23456)
     expect(failed.startsWith("RELAY_STOP_FAILED:")).toBe(true)

@@ -28,13 +28,13 @@ that work.
 A signed-in browser where every non-denied tool is allowed by default and follows the person's OpenCode permission rules:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14" }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.15" }] }
 ```
 
 Ask before every change:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14", "options": { "access": "ask-changes" } }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.15", "options": { "access": "ask-changes" } }] }
 ```
 
 Managed mode, headed, with a Chromium you built yourself:
@@ -43,7 +43,7 @@ Managed mode, headed, with a Chromium you built yourself:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.15",
       "options": { "browser": "managed", "chromiumPath": "/Applications/Chromium.app/Contents/MacOS/Chromium" }
     }
   ]

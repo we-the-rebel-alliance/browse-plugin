@@ -58,7 +58,7 @@ again at every use when `verifyBinary` is on.
 ## Run by
 
 - a person's own OpenCode, which installs a release tag with
-  `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.14`;
+  `opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.15`;
 - managed hosts that pin a release.
 
 The `browse` MCP server, the relay and any managed Chromium run on the person's machine, and the extension runs in the

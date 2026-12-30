@@ -26,7 +26,7 @@ const load = () => {
 const record = (entry) => appendFileSync(callsPath, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`)
 
 const config = load()
-const version = config.version ?? "0.0.14"
+const version = config.version ?? "0.0.15"
 const args = process.argv.slice(2)
 
 if (args.length === 0 || args.includes("--version")) {

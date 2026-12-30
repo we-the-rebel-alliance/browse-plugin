@@ -31,7 +31,7 @@ function runs(job: Job | undefined): string {
   return (job?.steps ?? []).map((step) => step.run ?? "").join("\n")
 }
 
-const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Capabilities", "Errors", "Development", "Release", "Licence"]
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
 
 function prose(text: string): string {
@@ -92,6 +92,33 @@ describe("the repository style", () => {
       const index = found.indexOf(section.toLowerCase())
       expect({ section, found: index > at }).toEqual({ section, found: true })
       at = index
+    }
+  })
+
+  test("the README carries exactly the canonical ten sections, in order", () => {
+    expect(headings(read("README.md"))).toEqual(SECTIONS.map((section) => section.toLowerCase()))
+  })
+
+  test("the README, docs and skills carry no stale beta or forced-prompt copy, and use British English", () => {
+    const pages = ["README.md", ...["docs"].flatMap((folder) => {
+      const found: string[] = []
+      const walk = (path: string) => {
+        for (const entry of readdirSync(join(ROOT, path), { withFileTypes: true })) {
+          const child = `${path}/${entry.name}`
+          if (entry.isDirectory()) walk(child)
+          else if (entry.name.endsWith(".md") && !child.startsWith("docs/fonts/")) found.push(child)
+        }
+      }
+      walk(folder)
+      return found
+    }), "skills/browse/SKILL.md", "skills/browse-capture/SKILL.md"]
+    for (const page of pages) {
+      const text = read(page)
+      expect({ page, beta: /\bbeta\b/i.test(text) }).toEqual({ page, beta: false })
+      expect({ page, forced: /asks? (?:every|fresh) time|forced (?:ask|prompt)/i.test(text) }).toEqual({ page, forced: false })
+      expect({ page, dash: /[\u2013\u2014]/.test(text) }).toEqual({ page, dash: false })
+      expect({ page, us: /\b(?:summarize|organization|unlabeled|catalog|license)\b/.test(text) }).toEqual({ page, us: false })
+      expect({ page, contraction: /\b(?:isn't|aren't|can't|won't|don't|doesn't|didn't|it's|that's|there's|you're|we're|they're|I'm|I've|you've|we've|they've|shouldn't|wouldn't|couldn't|hasn't|haven't|hadn't|wasn't|weren't|let's)\b/i.test(text) }).toEqual({ page, contraction: false })
     }
   })
 

@@ -83,7 +83,7 @@ describe("bin/mcp.mjs runtime isolation and honest status", () => {
     expect(failed.state).toBe("failed")
     expect(failed.problems.some((p) => p.includes("env: node: No such file or directory"))).toBe(true)
 
-    const failedHandlers = createHandlers({ manifest, version: "0.0.14", hostVersion: "2.6.7", report: async () => failed })
+    const failedHandlers = createHandlers({ manifest, version: "0.0.15", hostVersion: "2.6.7", report: async () => failed })
     const failedStatus = (await failedHandlers.status!.run({}, { unguardedAgents: async () => ({ ok: true as const, agents: [] }) } as never)) as Record<string, unknown>
     expect(failedStatus.state).toBe("error")
     expect(String(failedStatus.nextStep)).toContain("env: node: No such file or directory")
@@ -99,7 +99,7 @@ describe("bin/mcp.mjs runtime isolation and honest status", () => {
     expect(pending.state).toBe("connecting")
     expect(pending.problems).toContain("the server is still connecting")
     expect(pending.nextStep).toBe("Ask again in a few seconds; if this stays, check whether another plugin removes the browse server.")
-    const pendingHandlers = createHandlers({ manifest, version: "0.0.14", hostVersion: "2.6.7", report: async () => pending })
+    const pendingHandlers = createHandlers({ manifest, version: "0.0.15", hostVersion: "2.6.7", report: async () => pending })
     const pendingStatus = (await pendingHandlers.status!.run({}, { unguardedAgents: async () => ({ ok: true as const, agents: [] }) } as never)) as Record<string, unknown>
     expect(pendingStatus.state).toBe("error")
     expect(pendingStatus.nextStep).toBe("Ask again in a few seconds; if this stays, check whether another plugin removes the browse server.")
@@ -144,7 +144,7 @@ describe("bin/mcp.mjs runtime isolation and honest status", () => {
       },
     )
     const report = await read()
-    const handlers = createHandlers({ manifest, version: "0.0.14", hostVersion: "2.6.7", report: async () => report })
+    const handlers = createHandlers({ manifest, version: "0.0.15", hostVersion: "2.6.7", report: async () => report })
     const status = await handlers.status!.run({}, { unguardedAgents: async () => ({ ok: true as const, agents: [] }) } as never)
     expect(status).toMatchObject({ state: "error", nextStep: "Ask again in a few seconds; if this stays, check whether another plugin removes the browse server." })
     // Without a runtime nothing is registered, so waiting does not help.

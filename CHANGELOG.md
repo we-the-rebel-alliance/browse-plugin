@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.15] - 2026-12-30
+
+- Reorders the README to the canonical ten-section layout: `Capabilities` and `Errors` replace the `Reference` wrapper, with the generated capabilities and errors blocks and Browse's own codes under `Errors`.
+- Confirms the README, docs and both skills describe the allow-by-default permission behaviour under `options.access: "all"`: `ask-changes` asks before every mutating call, `read-only` denies mutating calls, explicit user rules always apply, and the upload, deletion and hand-off safety rules remain accurate.
+- Pins install examples and release metadata to `v0.0.15`, updates the conformance fixture version, and rebuilds `dist/index.js` and `dist/tui.js`.
+
 ## [0.0.14] - 2026-12-30
 
 - **Contract:** moves `@we-the-rebel-alliance/plugin-contract` to `plugin-contract` v0.8.3, commit
