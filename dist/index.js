@@ -29979,7 +29979,7 @@ var REPORT_SCHEMA = {
 };
 
 // src/version.ts
-var VERSION = "0.0.14";
+var VERSION = "0.0.15";
 
 // src/report-build.ts
 var NOTHING_TO_DO = "Nothing to do.";

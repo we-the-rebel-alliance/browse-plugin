@@ -148,7 +148,7 @@ This plugin declares no separate account flow. Check service and local prerequis
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.14
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.15
 opencode
 ```
 
@@ -181,47 +181,9 @@ Managed mode's Chrome for Testing is downloaded with `/browse-install-browser` (
   [CI](https://we-the-rebel-alliance.github.io/browse-plugin/development/ci/) and
   [release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
 
-## Development
+## Capabilities
 
-Node 24, and Bun for the host suites: 1.4.4 or newer. CI uses the runner's own Bun, 1.4.5 or newer.
-
-```sh
-npm ci --ignore-scripts
-npm run check
-npm run test:host
-```
-
-`npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
-suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
-the plugin in an OpenCode 2.6.7 host and is slower; untested host releases start and report untested status. `npm run
-bundle` writes the committed `dist/`, so commit it with
-a source change.
-
-Build the documentation site the way CI does:
-
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r docs/requirements.txt
-.venv/bin/mkdocs build --strict
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Release
-
-An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. The organisation's
-reusable release workflow creates the Release from the committed `dist/` with the package tarball, the conformance
-report, the four `browse-<platform>.gz` files, `LICENSE.browse` and a tag-time `native.json`, all named by one
-bare-name `SHA256SUMS`, on [GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The
-steps are in [release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
-
-## Licence
-
-MIT. See [LICENSE](LICENSE).
-
-## Reference
-
-### Capabilities
+The plugin's contract surface, generated from `package.json`.
 
 <!-- generated:capabilities -->
 ### Methods
@@ -271,7 +233,9 @@ None.
 None.
 <!-- /generated:capabilities -->
 
-### Errors
+## Errors
+
+The contract's codes, generated from the contract, then Browse's own codes.
 
 <!-- generated:errors -->
 | Code | Meaning |
@@ -329,3 +293,41 @@ None.
 | `SCREEN_UNAVAILABLE` | the host's `/v1/screens` coordinator did not answer, answered a screen state this plugin cannot read, or refused the request; a hand-off wait or lease release failed after an action may have run, so the outcome or cleanup is uncertain and the agent must not retry automatically; check that the coordinator is running and `screenUrl` (or `METAL_SCREEN_URL`) points at it |
 | `CONTROL_HELD_BY_PERSON` | a person holds the screen's control lease, so the agent did not take control, or a wait ended while they still held it; wait for them to hand back, or call `handoff` |
 | `SENSITIVE_HANDOFF_ACTIVE` | a sensitive hand-off is open on the screen, so the agent did not take control; wait for the person to finish the sensitive step |
+
+## Development
+
+Node 24, and Bun for the host suites: 1.4.4 or newer. CI uses the runner's own Bun, 1.4.5 or newer.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run test:host
+```
+
+`npm run check` runs the lint, fetches and verifies the pinned binary, then runs the typecheck, the bundle, the unit
+suite on Vitest, the pack, skills and parity host tests, `plugin-kit check` and the docs check. `npm run test:host` puts
+the plugin in an OpenCode 2.6.7 host and is slower; untested host releases start and report untested status. `npm run
+bundle` writes the committed `dist/`, so commit it with
+a source change.
+
+Build the documentation site the way CI does:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r docs/requirements.txt
+.venv/bin/mkdocs build --strict
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Release
+
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`. The organisation's
+reusable release workflow creates the Release from the committed `dist/` with the package tarball, the conformance
+report, the four `browse-<platform>.gz` files, `LICENSE.browse` and a tag-time `native.json`, all named by one
+bare-name `SHA256SUMS`, on [GitHub Releases](https://github.com/we-the-rebel-alliance/browse-plugin/releases). The
+steps are in [release](https://we-the-rebel-alliance.github.io/browse-plugin/development/release/).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
