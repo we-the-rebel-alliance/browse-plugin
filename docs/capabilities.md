@@ -54,15 +54,18 @@ None.
 ## Notes
 
 - `status` is the contract's short answer: the plugin's state, its host range and its (empty) account list. It is what
-  an app reads.
+  an app reads. The manifest keeps both status names exact: `status` is the plugin's RPC method and `mcp:status` is the
+  browse server's status tool. A consumer must not strip the prefix, rename one or alias one to the other.
 - `report` is the diagnostic report the status view and `/browse-status` show: the pinned binary, the relay, the
   extension, the managed browser, recording readiness, and the one next step.
 - **`browse_status` is the plugin's `status`.** The browse server also lists a tool named `status`, and OpenCode
   2.6.7 gives both the effective name `browse_status`; the plugin's tool is the one registered, with permission action
-  `browse.status`, and the server's own `status` tool is not separately callable. `report` carries the relay, extension
-  and connected-browser details the server's `status` answer used to provide, so nothing is lost: an agent reads
-  `status` for the contract answer and `report` for the details. The server's `status` stays declared here because the
-  server lists it and its class and rule are the contract's.
+  `browse.status`, and the server's own `status` tool is not separately callable as a second OpenCode tool. The
+  manifest still declares it as `mcp:status`, and an MCP client calling the browse server's status tool reaches that
+  declaration directly over the server transport. `report` carries the relay, extension and connected-browser details
+  the server's `status` answer used to provide, so nothing is lost: an agent reads `status` for the contract answer and
+  `report` for the details. The server's `status` stays declared here because the server lists it and its class and
+  rule are the contract's.
 - No method declares `operations`: browse has no sources and no actions, so no grant compiles to one. A pass-through
   tool keeps its own permission action, such as `browse_snapshot` or `browse_handoff`, which is what OpenCode checks
   when the server runs it.

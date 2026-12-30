@@ -52,6 +52,8 @@ interface HostInput {
   readonly model?: boolean
   /** Use the packaged browse binary (the real server) instead of the fake. For managed-mode tests. */
   readonly packagedBinary?: boolean
+  /** Load the plugin's server entry from another path, such as a packed install's dist/index.js. */
+  readonly pluginEntry?: string
 }
 
 let hosts = 0
@@ -71,9 +73,16 @@ export async function startHost(input: HostInput = {}) {
   mkdirSync(work, { recursive: true })
   const fake = startFakeBinary(input.fake)
   const model = input.model ? await startFakeModel() : undefined
+  let definition: Plugin.Plugin = plugin
+  if (input.pluginEntry !== undefined) {
+    const loaded = (await import(pathToFileURL(input.pluginEntry).href)) as { default?: Plugin.Plugin; plugin?: Plugin.Plugin }
+    const candidate = loaded.default ?? loaded.plugin
+    if (candidate === undefined) throw new Error(`the plugin entry ${input.pluginEntry} exports no plugin definition`)
+    definition = candidate
+  }
   const withOptions = Plugin.define({
-    id: plugin.id,
-    setup: (ctx) => plugin.setup({ ...ctx, options: { ...(input.packagedBinary ? { path: requirePinned() } : { path: fake.path }), ...(input.options ?? {}) } } as never),
+    id: definition.id,
+    setup: (ctx) => definition.setup({ ...ctx, options: { ...(input.packagedBinary ? { path: requirePinned() } : { path: fake.path }), ...(input.options ?? {}) } } as never),
   })
   const probes = new Map<string, Plugin.Context>()
   const probe = Plugin.define({ id: "browse.host-test.probe", setup: (ctx) => void probes.set(ctx.location.directory, ctx) })
@@ -131,7 +140,7 @@ export async function startHost(input: HostInput = {}) {
   try {
     await until("the Browse plugin and the browse server are ready", async () => {
       const { data: plugins } = await client.plugin.list({ location })
-      const state = plugins.find((entry) => entry.id === plugin.id)?.state
+      const state = plugins.find((entry) => entry.id === definition.id)?.state
       if (state?.status === "failed") throw new Error(`the Browse plugin failed: ${state.error}`)
       const { data: servers } = await client.mcp.list({ location })
       if (state?.status !== "active" || !probes.has(work)) return false

@@ -191,6 +191,14 @@ describe("the repository style", () => {
     expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite", "brand", "docs", "repo-check"]))
     expect(workflow.jobs?.["repo-check"]?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
     expect(workflow.jobs?.["repo-check"]?.with).toMatchObject({ runner: "boxd-public", kind: "plugin" })
+    // The suite job has exact steps for the pack and full host suites, and their package scripts expand to the whole
+    // directories, not a file filter.
+    const suiteSteps = (workflow.jobs?.suite?.steps ?? []).map((step) => (step.run ?? "").trim())
+    expect(suiteSteps).toContain("npm run test:pack")
+    expect(suiteSteps).toContain("npm run test:host")
+    const scripts = (JSON.parse(read("package.json")) as { readonly scripts: Readonly<Record<string, string>> }).scripts
+    expect(scripts["test:pack"]).toBe("bun test ./test/pack")
+    expect(scripts["test:host"]).toBe("bun test ./test/host")
     expect(runs(workflow.jobs?.brand)).toContain("node scripts/brand-guard.mjs")
     expect(workflow.jobs?.docs?.steps?.some((step) => (step.run ?? "").includes("mkdocs build --strict"))).toBe(true)
     expect(workflow.jobs?.docs).toMatchObject({ "runs-on": "boxd-public" })
