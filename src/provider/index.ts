@@ -61,7 +61,7 @@ export interface BrowseProvider {
   readonly deviceMode: boolean
   /** The screen coordinator this host published, when it did; a report names it and no request is made without it. */
   readonly screens: ScreenClient | undefined
-  /** Reads a tab's live redacted URL from the `tabs` tool for `webmcp` forced permission questions. */
+  /** Reads a tab's live redacted URL from the `tabs` tool for `webmcp` permission questions. */
   readonly tabReader: TabUrlReader
   readonly recording: RecordingReadiness | undefined
   /** The diagnostic report, with the agents the caller read from its own call. */
@@ -240,8 +240,8 @@ export async function createProvider(ctx: Plugin.Context, manifest: Manifest, pa
   }
 
   // Always wrap browser tools for screen coordination, device-mode allowlist checks, capture guardrails, unclassified
-  // tool refusal and concise manifest descriptions; the kit's shared MCP guard enforces the per-call forced questions
-  // through `classifyBrowseMcpCall` passed to `register`. When this host configured a `/v1/screens` coordinator, reads
+  // tool refusal and concise manifest descriptions; the kit's shared MCP guard enforces the access level and per-call
+  // classification through `classifyBrowseMcpCall` passed to `register`. When this host configured a `/v1/screens` coordinator, reads
   // and handoff also await screen control, route handoff to the coordinator and fail closed on captures during
   // sensitive steps.
   let screenGuard: { dispose(): Promise<void> } | undefined

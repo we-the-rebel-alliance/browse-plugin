@@ -93,7 +93,7 @@ describe("the report method", () => {
     const handlers = createHandlers({ manifest: manifest as Manifest, version: pkg.version, hostVersion: "2.6.7", report: async (agents) => ready(agents) })
     const report = (await handlers.report.run({}, call(async () => ({ ok: true, agents: ["build"] })))) as Record<string, unknown>
     expect(report).toMatchObject({ version: pkg.version, state: "connected", mode: "real", unguardedAgents: ["build"] })
-    // Non-read raw MCP tools carry effect ask, while the per-call reads now include tabs, screenshot and recording.
-    expect(report.access).toEqual({ run: 21, ask: 5, off: 0 })
+    // Allow-by-default: every non-denied pass-through tool runs under access all.
+    expect(report.access).toEqual({ run: 26, ask: 0, off: 0 })
   })
 })

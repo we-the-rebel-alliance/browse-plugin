@@ -13,10 +13,9 @@ layer for the task:
 2. **Live browser tools (`browse_snapshot`, `browse_wait_for`, `browse_console` and `browse_handoff`):** live Chromium
    in `managed` mode (a separate Chromium whose own persistent profile starts signed out), `real` mode (the person's
    browser through the paired extension), or `device` mode (the person's real Chrome lent by the desktop app over
-   OpenCode `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist). Interactive actions
-   follow your OpenCode permission rules; uploads, deletions and the plugin's own exports ask every time; a download
-   that a page starts after a click follows your rules for clicking; unclassified tools are refused with
-   `DIRECT_ROUTE_REFUSED`.
+   OpenCode `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist). Every non-denied
+   tool follows your OpenCode permission rules and the access level; a download that a page starts after a click
+   follows your rules for clicking; unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 3. **OS desktop automation (the Computer plugin's desktop tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
    keyboard/mouse automation when the task sits outside the browser DOM (native apps, OS dialogues, canvas workflows).
 
@@ -61,8 +60,9 @@ Without `"browser": "device"` nothing changes: real mode is the default.
 
 ## Limits
 
-Real mode uses the profile's own cookies, so it reaches every site that profile is signed in to. Uploads, deletions and
-the plugin's own exports ask every time; a download that a page starts after a click follows your rules for clicking.
+Real mode uses the profile's own cookies, so it reaches every site that profile is signed in to. Under `access: "all"`
+every non-denied tool follows your OpenCode permission rules; `ask-changes` asks before every mutating call, and
+`read-only` denies them. A download that a page starts after a click follows your rules for clicking.
 Use tab options such as `allowedOrigins` and `readOnly` to limit navigation and input on a tab, or use
 [managed mode](managed-browser.md) when the work needs a separate persistent profile that starts signed out and can gain
 sign-ins if the person signs in there.

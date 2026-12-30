@@ -35,7 +35,7 @@ concurrency:
 jobs:
   plugin:
     name: plugin
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@b05dc2ef3d171ecce412b4bae157f82f879744ac
     with:
       runner: boxd-public
       install: true

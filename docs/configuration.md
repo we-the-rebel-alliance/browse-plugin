@@ -6,8 +6,8 @@ that work.
 <!-- generated:configuration -->
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much browse may do without asking: everything, ask before changes, or reads only. Uploads, deletions and the plugin's own exports ask every time. A download that a page starts after a click follows your rules for clicking. Handoff follows this level. |
-| `allowUntestedHost` | boolean | `false` | Ignored. The beta targets OpenCode 2.6.7; untested releases start and report untested status. |
+| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much browse may do without asking: everything, ask before changes, or reads only. Every non-denied tool follows the person's OpenCode permission rules; a method marked deny is always off. A download that a page starts after a click follows your rules for clicking. Handoff follows this level. |
+| `allowUntestedHost` | boolean | `false` | Ignored. The plugin targets OpenCode 2.6.7; untested releases start and report untested status. |
 | `path` | string | none | A browse binary to run instead of the pinned release. It is reported unverified and untested. |
 | `browser` | `real` \| `managed` \| `device` | `"real"` | "real" drives the browser the person is signed in to; "managed" runs a separate Chromium whose own persistent profile starts signed out; "device" uses a remote desktop browser lent over OpenCode's /api/experimental/client-mcp. |
 | `chromiumPath` | string | none | A Chromium or Chrome for Testing binary for managed mode, instead of the pinned download. |
@@ -25,16 +25,16 @@ that work.
 
 ## Examples
 
-A signed-in browser where reads, interactive actions and human handoff follow the person's rules; uploads, deletions and the plugin's own exports ask every time. A download that a page starts after a click follows your rules for clicking:
+A signed-in browser where every non-denied tool is allowed by default and follows the person's OpenCode permission rules:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3" }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14" }] }
 ```
 
 Ask before every change:
 
 ```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3", "options": { "access": "ask-changes" } }] }
+{ "plugins": [{ "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14", "options": { "access": "ask-changes" } }] }
 ```
 
 Managed mode, headed, with a Chromium you built yourself:
@@ -43,7 +43,7 @@ Managed mode, headed, with a Chromium you built yourself:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14",
       "options": { "browser": "managed", "chromiumPath": "/Applications/Chromium.app/Contents/MacOS/Chromium" }
     }
   ]
@@ -52,16 +52,16 @@ Managed mode, headed, with a Chromium you built yourself:
 
 ## What the options do
 
-- **`access`** generates the default permission rules for every agent. Reads, interactive browser actions (including
-  `tabs` new with `url`) and `handoff` follow the person's rules and this level. Uploads, deletions and the plugin's own
-  exports ask every time (`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`,
-  `recording` start or cancel, `eval` and non-list `webmcp` calls), with required metadata and no saved answer; `webmcp`
-  questions show the page tool name, its arguments and the page URL. A download that a page starts after a click
-  follows your rules for clicking. A screenshot without `path`, listing or opening an empty tab, `webmcp` list, and
-  recording status or stop are per-call reads. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`
-  before any lease or browser call. `read-only` denies changes and `handoff` by rule, and `ask-changes`
-  asks before interactive writes and `handoff` (the default in `device` mode). See the
-  [access reference](reference/access.md).
+- **`access`** generates the default permission rules for every agent. Under `all` every non-denied tool is allowed by
+  default and follows the person's own OpenCode permission rules; an explicit rule with effect `ask` or `deny` always
+  applies, and a manifest `effect: "deny"` is always off. `ask-changes` asks before every mutating call (`upload`, `tabs`
+  close, `demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`, `recording` start or cancel, `eval`,
+  non-list `webmcp` calls, interactive writes and `handoff`) with metadata `required: true`, the call input summary and
+  no saved answer; `webmcp` questions show the page tool name, its arguments and the page URL. `read-only` denies every
+  mutating call with no prompt and no server call. A download that a page starts after a click follows your rules for
+  clicking. A screenshot without `path`, listing or opening an empty tab, `webmcp` list, and recording status or stop are
+  per-call reads. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED` before any lease or browser call. Device
+  mode defaults to `ask-changes` unless another level is configured. See the [access reference](reference/access.md).
 - **`allowUntestedHost`** is reserved and ignored. Every OpenCode release starts; one outside the manifest's tested
   list reports untested status in `host.note`. Leave it off.
 - **`path`** runs a browse binary you name instead of the pinned release. It is reported unverified and untested; only
@@ -96,7 +96,7 @@ Managed mode, headed, with a Chromium you built yourself:
   while `holder: "person"` or an active sensitive hand-off on any screen blocks reads and handoff, refuses captures
   (`CAPTURE_REFUSED`), and may wait until control returns. With a token, `METAL_SCREEN_TOKEN` carries it to the
   configured coordinator only and is never logged. Without a coordinator URL, the plugin stands alone: no coordinator
-  request is made, while unclassified tools are still refused and forced fresh questions still apply.
+  request is made, while unclassified tools are still refused and the access level and your OpenCode rules still apply.
 
 An unknown option, a wrong type or an unreadable value is refused with `OPTIONS_INVALID`, and the diagnostic report
 says which option it was; the plugin stays loaded so you can read the report and fix it. The one exception is `access`: an invalid level

@@ -162,7 +162,14 @@ export async function until<T>(what: string, check: () => Promise<T | false | un
   }
 }
 
-export const session = async (host: Host, agent = "build") => (await host.client.sessions.create({ agent, location: host.location })).id
+export const session = async (host: Host, agent = "build", permissions?: readonly Rule[]) =>
+  (
+    await host.client.sessions.create({
+      agent,
+      location: host.location,
+      ...(permissions === undefined ? {} : { permissions }),
+    })
+  ).id
 
 let calls = 0
 

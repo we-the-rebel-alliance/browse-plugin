@@ -2,7 +2,7 @@
 
 Every job runs on the organisation's public self-hosted runner, `boxd-public`, and every action is pinned to a full
 commit. The reusable workflows come from `we-the-rebel-alliance/.github`, each pinned to the commit this repository
-reviewed: `reusable-plugin-ci.yml` at `9845d9676dc7424f09171cec82ebefa97e77b88a`, and `reusable-plugin-release.yml` at
+reviewed: `reusable-plugin-ci.yml` at `b05dc2ef3d171ecce412b4bae157f82f879744ac`, and `reusable-plugin-release.yml` at
 `676c58ee37ae4d3661ffca68150f37bfe84adabc`, the commit that adds its `extra-artifact` input.
 
 ## The `ci` workflow

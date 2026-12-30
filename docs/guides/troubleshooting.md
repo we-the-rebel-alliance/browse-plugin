@@ -18,9 +18,10 @@ and `dataHome` to select another relay explicitly.
 ## A browser tool was refused
 
 An unclassified browser tool is refused with `DIRECT_ROUTE_REFUSED` before any browser call. Mutating tools (including
-`tabs` new with `url`) and `handoff` are refused when `access` is `"read-only"`. A forced question for uploads,
-deletions, `eval`, non-list `webmcp` calls or the plugin's own exports runs nothing if declined. Nothing ran; check the
-error code or update the plugin when a new tool is unclassified.
+`tabs` new with `url`, uploads, deletions, `eval`, non-list `webmcp` calls and the plugin's own exports) and `handoff`
+are refused when `access` is `"read-only"`, and ask under `ask-changes`. A declined question runs nothing. Under `all`
+every non-denied tool follows your OpenCode permission rules. Check the error code or update the plugin when a new tool
+is unclassified.
 
 ## A browse MCP entry conflicts
 

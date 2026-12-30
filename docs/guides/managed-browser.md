@@ -21,9 +21,9 @@ never stopped. A verified relay whose shutdown cannot be confirmed stays owned s
 Ownership is held in memory: after the plugin process ends, an existing relay is not inferred to belong to this plugin
 and managed mode refuses it rather than stopping it.
 
-Managed mode follows the same permission rules as real mode: reads, human `handoff` and interactive browser actions
-follow your OpenCode permission rules. Uploads, deletions and the plugin's own exports ask every time. A download that
-a page starts after a click follows your rules for clicking (browse has no option to block downloads in the managed
+Managed mode follows the same permission rules as real mode: every non-denied tool follows the access level and your
+OpenCode permission rules. `ask-changes` asks before every mutating call and `read-only` denies them. A download that a
+page starts after a click follows your rules for clicking (browse has no option to block downloads in the managed
 profile). Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 
 ## Turn it on
@@ -32,7 +32,7 @@ profile). Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3",
+      "package": "github:we-the-rebel-alliance/browse-plugin#v0.0.14",
       "options": { "browser": "managed" }
     }
   ]

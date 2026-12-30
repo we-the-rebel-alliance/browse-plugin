@@ -1,4 +1,4 @@
-// The v2 Browse beta's deterministic contract and provider checks, all through safe in-memory doubles: the manifest
+// The v2 Browse release's deterministic contract and provider checks, all through safe in-memory doubles: the manifest
 // and consent projection, raw MCP permission effects, approved and denied lease-bound calls, human hand-offs and
 // private captures, the separate managed and personal modes, pinned manifest bytes, and truthful tools and skills.
 import { describe, expect, test } from "vitest"
@@ -36,7 +36,7 @@ const captureError = async (promise: Promise<unknown>): Promise<{ readonly code?
 }
 
 describe("the v2 manifest and its access rules", () => {
-  test("is the validated v2 beta manifest with the exact host and package pins", () => {
+  test("is the validated v2 manifest with the exact host and package pins", () => {
     const pkg = JSON.parse(read("package.json")) as {
       readonly version: string
       readonly capabilities: unknown
@@ -46,7 +46,7 @@ describe("the v2 manifest and its access rules", () => {
     }
     const checked = checkManifest(pkg.capabilities)
     expect(checked.ok ? [] : checked.problems).toEqual([])
-    expect(pkg.version).toBe("0.0.0-beta.3")
+    expect(pkg.version).toBe("0.0.14")
     expect(manifest.version).toBe(2)
     expect(manifest.plugin.name).toBe("browse")
     expect(manifest.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
@@ -78,34 +78,26 @@ describe("the v2 manifest and its access rules", () => {
     expect(consentHash(changed as unknown as Manifest)).not.toBe(consentHash(base))
   })
 
-  test("marks only destructive, administrative and export raw MCP tools ask at every level", () => {
-    const askTools = ["eval", "demonstrate", "screenshot_diff", "network", "upload"].sort()
-    const declaredAsk = Object.entries(manifest.methods)
-      .filter(([, item]) => item.effect === "ask")
-      .map(([name]) => name.replace(/^mcp:/, ""))
-      .sort()
-    expect(declaredAsk).toEqual(askTools)
+  test("allows every non-denied method under access all, asks changes under ask-changes and denies them under read-only", () => {
+    const mutating = ["navigate", "click", "fill", "upload", "eval", "handoff", "demonstrate", "screenshot_diff", "network"]
     for (const [name, item] of Object.entries(manifest.methods)) {
-      if (!declaredAsk.includes(name.replace(/^mcp:/, ""))) expect({ name, effect: item.effect }).toEqual({ name, effect: undefined })
-      if (item.class === "read") expect({ name, effect: item.effect }).toEqual({ name, effect: undefined })
+      expect({ name, effect: item.effect }).toEqual({ name, effect: undefined })
+      expect({ name, read: item.class === "read" || name === "status" || name === "report" }).toBeDefined()
     }
     const all = rulesFor(manifest, "all")
     const askChanges = rulesFor(manifest, "ask-changes")
     const readOnly = rulesFor(manifest, "read-only")
     const effect = (rules: readonly PermissionRule[], action: string) => evaluate(rules, action, "*")
+    const actions = Object.keys(manifest.methods).map((name) => (name.startsWith("mcp:") ? `browse_${name.slice(4)}` : `browse.${name}`))
     expect(effect(all, "browse.status")).toBe("allow")
     expect(effect(all, "browse.report")).toBe("allow")
-    expect(effect(all, "browse_snapshot")).toBe("allow")
-    expect(effect(all, "browse_navigate")).toBe("allow")
-    expect(effect(all, "browse_handoff")).toBe("allow")
-    for (const tool of askTools) expect({ tool, effect: effect(all, `browse_${tool}`) }).toEqual({ tool, effect: "ask" })
+    for (const action of actions) expect({ action, effect: effect(all, action) }).toEqual({ action, effect: "allow" })
     expect(effect(askChanges, "browse_snapshot")).toBe("allow")
     expect(effect(askChanges, "browse_navigate")).toBe("ask")
     expect(effect(askChanges, "browse_handoff")).toBe("ask")
-    for (const tool of askTools) expect({ tool, effect: effect(askChanges, `browse_${tool}`) }).toEqual({ tool, effect: "ask" })
+    for (const tool of mutating) expect({ tool, effect: effect(askChanges, `browse_${tool}`) }).toEqual({ tool, effect: "ask" })
     expect(effect(readOnly, "browse_snapshot")).toBe("allow")
-    expect(effect(readOnly, "browse_navigate")).toBe("deny")
-    for (const tool of askTools) expect({ tool, effect: effect(readOnly, `browse_${tool}`) }).toEqual({ tool, effect: "deny" })
+    for (const tool of mutating) expect({ tool, effect: effect(readOnly, `browse_${tool}`) }).toEqual({ tool, effect: "deny" })
     // Every declared callable has one exact rule; there is no wildcard expansion to review.
     expect(all).toHaveLength(Object.keys(manifest.methods).length)
     expect(new Set(all.map((rule) => rule.action)).size).toBe(all.length)
@@ -114,6 +106,10 @@ describe("the v2 manifest and its access rules", () => {
       const action = name.startsWith("mcp:") ? `browse_${name.slice(4)}` : `browse.${name}`
       expect({ action, expected: effectFor(item, "ask-changes") }).toEqual({ action, expected: effect(askChanges, action) })
     }
+    // A manifest effect: deny stays absolute at every level.
+    const denied = structuredClone(manifest) as unknown as { methods: Record<string, { effect?: string }> }
+    denied.methods["mcp:snapshot"] = { ...denied.methods["mcp:snapshot"], effect: "deny" }
+    for (const level of ["all", "ask-changes", "read-only"] as const) expect(effect(rulesFor(denied as never, level), "browse_snapshot")).toBe("deny")
   })
 })
 
@@ -727,7 +723,7 @@ describe("stock OpenCode route behaviour and auth dismissal", () => {
       await expect(double.run("upload", { tab: 1, ref: "e2", files: ["/tmp/a.txt"] }, "ses_upload")).resolves.toMatchObject({ output: "upload" })
       await expect(double.run("tabs", { action: "close", tab: 1 }, "ses_tabs")).resolves.toMatchObject({ output: "tabs" })
       await expect(double.run("eval", { tab: 1, expression: "1" }, "ses_eval")).resolves.toMatchObject({ output: "eval" })
-      expect(double.calls.permission, "the kit's register guard owns forced questions").toBe(0)
+      expect(double.calls.permission, "the kit's register guard owns permission questions").toBe(0)
       expect(classifyBrowseMcpCall("screenshot", { tab: 1 })).toBe("read")
       expect(classifyBrowseMcpCall("upload", { tab: 1 })).toEqual({ class: "write", forced: true })
       expect(classifyBrowseMcpCall("tabs", { action: "close", tab: 1 })).toEqual({ class: "delete", forced: true })

@@ -24,9 +24,9 @@ export interface Options {
   readonly headless: boolean
   /** Check the pinned binary's SHA-256 before running it (the default). */
   readonly verifyBinary: boolean
-  /** Ignored. The beta targets OpenCode 2.6.7; untested releases start and report untested status. */
+  /** Ignored. The plugin targets OpenCode 2.6.7; untested releases start and report untested status. */
   readonly allowUntestedHost: boolean
-  /** What the plugin's tools may do without asking: everything, ask for changes, or reads only. Defaults to `ask-changes` in `device` mode. Uploads, deletions and the plugin's own exports ask every time, and `read-only` refuses them. */
+  /** What the plugin's tools may do without asking: everything, ask for changes, or reads only. Defaults to `ask-changes` in `device` mode. Every non-denied tool follows the person's OpenCode permission rules; `ask-changes` asks before changes and `read-only` refuses them. */
   readonly access: AccessLevel
   /**
    * A browser store id the relay accepts a store extension from (`OPENCODE_BROWSER_STORE_ID`). Omitted, the relay's

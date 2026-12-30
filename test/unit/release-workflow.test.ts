@@ -161,7 +161,7 @@ describe("the release workflow", () => {
     // workflow keeps the commit it reviewed, and reusable-repository-check pins @master per Decision 0058.
     expect(pins["release.yml reusable-plugin-release.yml"]).toBe(RELEASE_PIN)
     expect(pins["ci.yml reusable-repository-check.yml"]).toBe("master")
-    expect(new Set(Object.values(pins).filter((pin) => pin !== RELEASE_PIN && pin !== "master"))).toEqual(new Set(["9845d9676dc7424f09171cec82ebefa97e77b88a"]))
+    expect(new Set(Object.values(pins).filter((pin) => pin !== RELEASE_PIN && pin !== "master"))).toEqual(new Set(["b05dc2ef3d171ecce412b4bae157f82f879744ac"]))
   })
 })
 
@@ -170,7 +170,7 @@ describe("the version to tag", () => {
     const version = pkg.version
     const tag = `v${version}`
     const changelog = read("CHANGELOG.md")
-    expect(changelog).toMatch(new RegExp(`^## ${version.replace(/\./g, "\\.")} \\(`, "m"))
+    expect(changelog).toMatch(new RegExp(`^## \\[${version.replace(/\./g, "\\.")}\\] - `, "m"))
     const lock = JSON.parse(read("package-lock.json"))
     expect({ root: lock.version, workspace: lock.packages[""].version }).toEqual({ root: version, workspace: version })
     const native = JSON.parse(read("manifest/native.json"))

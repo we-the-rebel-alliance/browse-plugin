@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.0.14] - 2026-12-30
+
+- **Contract:** moves `@we-the-rebel-alliance/plugin-contract` to `plugin-contract` v0.8.3, commit
+  `cccf84a31421717b335bde9f7d06bf86e5a863ec`, over `git+https://`, and rebuilds `dist/index.js`, `dist/tui.js` and
+  `NOTICE`.
+- **Allow-by-default permissions:** under the default `options.access: "all"`, every non-denied method and pass-through
+  browser tool is allowed by default with no forced prompt and follows the person's OpenCode permission rules; explicit
+  `ask` or `deny` rules, `options.access: "ask-changes"` (asks before every mutating call with required metadata and no
+  saved answer), `options.access: "read-only"` (denies mutating calls with no prompt), and manifest `effect: "deny"`
+  remain enforced. Removed the forced `effect: "ask"` declarations and the stale "asks every time" text; the manifest
+  access option, tool descriptions, skills and docs now describe the contract's policy truthfully.
+- **Sources and actions audit:** confirmed Browse is a local-machine, account-free browser MCP pass-through plugin with
+  no cursor-based feed or plugin-owned preview/commit handlers. Its 26 `mcp:*` tools stay server-owned MCP declarations
+  and `sources` and `actions` remain empty; no fake source or action is declared.
+- **Release and workflow pins:** prepares plain version `0.0.14` and tag `v0.0.14`; updates `reusable-plugin-ci.yml`
+  to `b05dc2ef3d171ecce412b4bae157f82f879744ac`, keeps `reusable-plugin-release.yml` at
+  `676c58ee37ae4d3661ffca68150f37bfe84adabc`, and updates release metadata and docs to `v0.0.14`.
+
 ## 0.0.0-beta.3 (2026-12-28)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.6, commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`.

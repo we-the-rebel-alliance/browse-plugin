@@ -5,10 +5,12 @@ Browse gives an OpenCode agent the person's own Chromium browser through the bro
 persistent profile when the person wants separation. It is an unofficial plugin and is not affiliated with OpenCode or
 with the browse product's vendor.
 
-Reads, human `handoff` and interactive browser actions (including `tabs` new with `url`) follow the person's OpenCode
-permission rules. Uploads, deletions and the plugin's own exports ask every time. A download that a page starts after a
-click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`. A managed profile
-starts signed out, but it persists between runs and can gain sign-ins if the person signs in there.
+Under the default `access: "all"`, every non-denied browser tool is allowed by default and follows the person's
+OpenCode permission rules; add an `ask` or `deny` rule, or set `access: "ask-changes"` or `read-only`, to narrow it.
+`ask-changes` asks before every mutating call with no saved answer, and `read-only` denies them with no prompt. Uploads,
+deletions, human `handoff` and exports are mutating. A download that a page starts after a click follows your rules for
+clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`. A managed profile starts signed out, but it
+persists between runs and can gain sign-ins if the person signs in there.
 
 ## Start here
 
@@ -30,6 +32,6 @@ starts signed out, but it persists between runs and can gain sign-ins if the per
 Browse is not a page fetcher and not a second account. It drives the browser the person already uses, or a separate
 Chromium whose own persistent profile starts signed out. Use Web search and fetch tools for pages that do not need that
 signed-in browser, PDF tools for PDF documents, and the Computer plugin for native desktop apps outside Chromium. The
-plugin holds no credential and does not proxy browser tools; the browse server owns its tools and tabs. Uploads,
-deletions and the plugin's own exports ask every time; a download that a page starts after a click follows your rules
-for clicking.
+plugin holds no credential and does not proxy browser tools; the browse server owns its tools and tabs. Every
+non-denied tool follows the access level and your OpenCode permission rules; a download that a page starts after a click
+follows your rules for clicking.
