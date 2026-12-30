@@ -8,13 +8,13 @@
 //
 // In standalone stock OpenCode there is no coordinator, so every screen coordination request here is a graceful no-op:
 // no coordinator request is made. The guard is still installed and refuses unclassified tools with DIRECT_ROUTE_REFUSED.
-// Ordinary browser actions follow the person's own OpenCode permission rules. The kit's shared MCP guard, driven by
-// `classifyBrowseMcpCall` passed to `register`, forces one fresh question for uploads, exports (including `screenshot`
-// with `path`), deletions, eval, non-list `webmcp` calls (with tool name, arguments and page URL), and the mutating
-// calls of tabs and recording; an empty new tab, listing tabs, a screenshot without `path`, `webmcp` list and the
-// passive calls of tabs and recording are reads; opening a tab with `url` is a write. The sensitive-field check still
-// applies wherever a tracker saw password, one-time-code or payment fields, or a recording this plugin saw start is
-// running.
+// Browser tools follow the person's own OpenCode permission rules under `access: "all"`; under `ask-changes` the
+// contract's shared MCP guard, driven by `classifyBrowseMcpCall` passed to `register`, asks before every mutating call,
+// and under `read-only` it denies them. The classifier marks uploads, exports (including `screenshot` with `path`),
+// deletions, eval, non-list `webmcp` calls (with tool name, arguments and page URL) and the mutating calls of tabs and
+// recording as non-read; an empty new tab, listing tabs, a screenshot without `path`, `webmcp` list and the passive
+// calls of tabs and recording are reads; opening a tab with `url` is a write. The sensitive-field check still applies
+// wherever a tracker saw password, one-time-code or payment fields, or a recording this plugin saw start is running.
 //
 // The field check is a best effort over the snapshot's role and name, which carry no `type` or `autocomplete`, so the
 // label patterns in `sensitive.ts` are what matches in practice. The hand-off rules do not depend on the page.
@@ -175,8 +175,8 @@ interface GuardToolOptions<TResult> {
   /** When true, enforces the 13-tool safe remote allowlist and no-local-path contract before running. */
   readonly deviceMode?: boolean
   /**
-   * A forced permission question checked after screen-state checks and before a lease or the tool runs. Used for
-   * uploads, exports, deletions and admin tools so every call asks with metadata.required true and no saved answer.
+   * A permission assertion checked after screen-state checks and before a lease or the tool runs. Used for a hand-off
+   * so the person's permission rules and access level apply before anything is filed.
    */
   readonly authorize?: () => Promise<void>
   /**
@@ -372,8 +372,8 @@ export async function guardToolCall<TResult>(options: GuardToolOptions<TResult>)
     }
   }
 
-  // A forced question for uploads, exports, deletions and admin tools runs after any state refusal, and before a lease
-  // or the browser call, so a refusal prompts nothing and a decline claims no screen lease.
+  // The permission check runs after any state refusal, and before a lease or the browser call, so a refusal prompts
+  // nothing and a decline claims no screen lease.
   if (options.authorize !== undefined) await options.authorize()
 
   // Take the agent's control lease around the tool, so the coordinator holds one screen for one caller and a person's
@@ -420,8 +420,8 @@ async function claimLease(context: ScreenContext, call: ToolCallContext, screen:
 }
 
 /**
- * Original server inputs for `webmcp` calls enriched with a display-only `url` field for the forced permission
- * question. `installScreenGuard` restores the exact original input before calling the MCP server so
+ * Original server inputs for `webmcp` calls enriched with a display-only `url` field for a permission question.
+ * `installScreenGuard` restores the exact original input before calling the MCP server so
  * `additionalProperties: false` holds and a caller cannot spoof the displayed URL.
  */
 const webMcpServerInputs = new WeakMap<object, Readonly<Record<string, unknown>>>()
@@ -481,11 +481,11 @@ export interface TabUrlReader {
 }
 
 /**
- * Rule 6 per-call classification for the kit's shared MCP guard. Listing tabs, opening an empty tab, taking a
- * screenshot without `path`, `webmcp` list, and checking or stopping a recording are reads; opening a tab with `url`
- * is a write; `screenshot` with `path`, uploads, exports, deletions, eval, non-list `webmcp` calls and the mutating
- * calls of tabs and recording force one fresh question with required metadata and no saved answer. Unlisted tools
- * return undefined so the manifest's own class and effect decide.
+ * Per-call classification for the kit's shared MCP guard. Listing tabs, opening an empty tab, taking a screenshot
+ * without `path`, `webmcp` list, and checking or stopping a recording are reads; opening a tab with `url` is a write;
+ * `screenshot` with `path`, uploads, exports, deletions, eval, non-list `webmcp` calls and the mutating calls of tabs
+ * and recording are marked non-read so `ask-changes` asks and `read-only` refuses them. Unlisted tools return
+ * undefined so the manifest's own class decides.
  */
 export function classifyBrowseMcpCall(toolName: string, input: unknown): McpCallClassification | undefined {
   if (toolName === "screenshot") {
@@ -517,9 +517,9 @@ const SKIP_WRAP = new Set(["status", "report"])
 
 /**
  * Wraps browser tools in `namespace` with the route guard, screen control, device-mode and capture guardrails and the
- * manifest's concise descriptions. Ordinary browser actions and the per-call forced questions are enforced by the
- * kit's shared MCP guard through `classifyBrowseMcpCall` passed to `register`. Unclassified tools are still refused
- * with `DIRECT_ROUTE_REFUSED` before any lease or browser call, and the human `handoff` route keeps its own permission
+ * manifest's concise descriptions. The access level and per-call classification are enforced by the kit's shared MCP
+ * guard through `classifyBrowseMcpCall` passed to `register`. Unclassified tools are still refused with
+ * `DIRECT_ROUTE_REFUSED` before any lease or browser call, and the human `handoff` route keeps its own permission
  * assertion and coordinator behaviour.
  */
 export async function installScreenGuard(
@@ -601,8 +601,8 @@ export async function installScreenGuard(
 
 /**
  * Installs an outer wrapper on `webmcp` after `register` so non-list calls include the page tool's name, its
- * arguments and the tab's live address in the kit's forced permission question. `installScreenGuard` restores the
- * original input before invoking the MCP server.
+ * arguments and the tab's live address in a permission question. `installScreenGuard` restores the original input
+ * before invoking the MCP server.
  */
 export async function installWebMcpQuestionGuard(
   context: Pick<ScreenGuardContext, "tool">,

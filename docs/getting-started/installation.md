@@ -10,7 +10,7 @@
 ## Install the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.14
 ```
 
 The binary is downloaded and verified on first use at `access: "all"` (the default), or with `/browse-install` at any
@@ -19,9 +19,11 @@ access level. It is about 5 to 7 MB.
 The plugin needs no account and no OAuth flow. Browse is local and account-free: there is no provider sign-in, no
 `/connect` entry and no connection step, and it never asks for the browser profile's own logins.
 
-Reads, human `handoff` and interactive browser actions follow your OpenCode permission rules. Uploads, deletions and
-the plugin's own exports ask every time. A download that a page starts after a click follows your rules for clicking.
-Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`. Managed mode uses its own separate relay (port 19991 and
+Under `access: "all"` (the default), every non-denied tool is allowed by default and follows your OpenCode permission
+rules; an `ask` or `deny` rule always applies. `ask-changes` asks before every mutating call with no saved answer, and
+`read-only` denies them with no prompt. Uploads, deletions, human `handoff` and exports are mutating. A download that a
+page starts after a click follows your rules for clicking. Unclassified tools are refused with
+`DIRECT_ROUTE_REFUSED`. Managed mode uses its own separate relay (port 19991 and
 its own data folder by default) and its own persistent profile, which starts signed out but can gain sign-ins if the
 person signs in there.
 

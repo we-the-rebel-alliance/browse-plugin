@@ -1,8 +1,9 @@
 # Captures and recording
 
 The browse server has tools for traffic, video, the tab's own console and screenshots. Exports (`demonstrate`,
-`screenshot_diff` and `network`), starting or cancelling a `recording`, uploads, deletions and `eval` ask a fresh
-permission question every time with metadata `required: true` and the call input summary, and no saved answer. A
+`screenshot_diff` and `network`), starting or cancelling a `recording`, uploads, deletions and `eval` are mutating:
+under `access: "all"` they follow your OpenCode permission rules, under `ask-changes` they ask with metadata
+`required: true` and the call input summary and no saved answer, and under `read-only` they are denied with no prompt. A
 declined question runs nothing and no file is written. A `screenshot`, listing or opening `tabs`, and `recording`
 status or stop follow the person's permission rules as reads.
 

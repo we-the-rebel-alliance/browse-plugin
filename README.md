@@ -40,17 +40,19 @@ Browse gives an OpenCode agent the person's own Chromium browser through the bro
 2FA. The plugin pins the `browse` MCP server, verifies its binary, and can run a separate Chromium with its own
 persistent profile when the person wants separation.
 
-**Stock OpenCode behaviour:** reads (`snapshot`, `wait_for`, `console` in real and managed modes; `screenshot` without
-`path`, `tabs` list or empty new, `webmcp` list, and `recording` status or stop), human `handoff` and ordinary
-interactive browser actions (navigate, `tabs` new with `url`, click, fill, type, press, select, hover, drag, scroll,
-dialogue, settings and emulate) follow the person's own OpenCode permission rules. Uploads, deletions and the plugin's own
-exports ask every time. A download that a page starts after a click follows your rules for clicking. Forced fresh
-questions (metadata `required: true`, the call input summary, and no saved answer) apply to `upload`, `tabs` close,
-`demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`, `recording` start or cancel, `eval` and
-non-list `webmcp` calls (showing the page tool name, its arguments and the page URL). Unclassified browser tools are
-refused with `DIRECT_ROUTE_REFUSED` before any browser call; `device` mode refuses `console` with
-`DEVICE_TOOL_REFUSED` because it is outside the 13-tool safe remote allowlist. See [Access and tabs](docs/reference/access.md)
-and the `browse` skill.
+**Stock OpenCode behaviour:** under the default `access: "all"`, every non-denied browser tool is allowed by default
+and follows the person's own OpenCode permission rules; add a rule with effect `ask` or `deny`, or set
+`access: "ask-changes"` or `read-only`, to narrow it. `ask-changes` asks before every mutating call with metadata
+`required: true`, the call input summary and no saved answer; `read-only` denies mutating calls with no prompt. Reads
+(`snapshot`, `wait_for`, `console` in real and managed modes; `screenshot` without `path`, `tabs` list or empty new,
+`webmcp` list, and `recording` status or stop) run at every level subject to your rules. Uploads, deletions, human
+`handoff` and exports (`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`,
+`recording` start or cancel, `eval` and non-list `webmcp` calls) are mutating and ask or are denied when the level says
+so; under `all` they run unless your rules ask or deny. A download that a page starts after a click follows your rules
+for clicking. `webmcp` questions show the page tool name, its arguments and the page URL. Unclassified browser tools are
+refused with `DIRECT_ROUTE_REFUSED` before any browser call; `device` mode refuses `console` with `DEVICE_TOOL_REFUSED`
+because it is outside the 13-tool safe remote allowlist. See [Access and tabs](docs/reference/access.md) and the
+`browse` skill.
 
 An unofficial plugin. It is not affiliated with OpenCode or with the browse product's vendor.
 
@@ -61,11 +63,12 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Runs a separate Chromium when asked.** Managed mode starts its own Chromium with its own persistent profile. The
   profile starts signed out, but it persists between runs and can gain sign-ins if the person signs in there; the
   plugin stops the browser when it unloads and uses its own separate relay.
-- **Reads, interactive actions and handoff.** Reads, human `handoff` and ordinary interactive actions follow the
-  person's own OpenCode permission rules. Uploads, deletions and the plugin's own exports ask every time (including
-  `screenshot` with `path`, closing tabs, starting or cancelling a recording, `eval` and non-list `webmcp` calls),
-  with required metadata and no saved answer. A download that a page starts after a click follows your rules for
-  clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+- **Reads, interactive actions and handoff.** Every non-denied tool follows the person's own OpenCode permission rules
+  under `access: "all"`; `ask-changes` asks before every mutating call with the call input summary and no saved answer,
+  and `read-only` denies mutating calls with no prompt. Uploads, deletions, human `handoff` and exports (including
+  `screenshot` with `path`, closing tabs, starting or cancelling a recording, `eval` and non-list `webmcp` calls) are
+  mutating, so they ask or are denied at the narrower levels and run under your rules at `all`. A download that a page
+  starts after a click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 - **Stops at the private steps.** The agent hands logins, 2FA and payments to the person, and the coordinator pauses
   captures during a sensitive handoff.
 - **Says what is running.** `status` is the short contract answer and `report` adds the binary, relay, extension,
@@ -79,9 +82,9 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Live browser tools (`browse_snapshot`, `browse_wait_for`, `browse_console` and `browse_handoff`):** live Chromium
   work in `managed` (a separate Chromium whose own persistent profile starts signed out), `real` (the person's browser
   through the paired extension), or `device` (the person's real Chrome lent by the desktop app over OpenCode
-  `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist). Interactive actions follow
-  the person's permission rules; uploads, deletions and the plugin's own exports ask every time, and a download that a
-  page starts after a click follows your rules for clicking; unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+  `client-mcp` under server name `"browse"`, enforcing the 13-tool safe remote allowlist). Every non-denied tool follows
+  the person's permission rules and the access level; a download that a page starts after a click follows your rules for
+  clicking; unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 - **OS desktop automation (the Computer plugin's desktop tools):** OS-level X11 (`:100`), macOS, or Windows pixel and
   keyboard/mouse automation outside the browser DOM (native apps, OS dialogues, canvas workflows).
 - **Use another layer instead:** Web search and fetch tools for pages that do not need the person's signed-in browser,
@@ -98,24 +101,25 @@ An unofficial plugin. It is not affiliated with OpenCode or with the browse prod
 - **Not for:** reading a page fetched over HTTP, which `tavily-plugin` does with web search, page reading and citations;
   working on PDF documents, where PDF tools apply; native desktop apps outside the browser DOM, where the Computer
   plugin applies; or publishing the browse CLI's own tarballs, which `browse-binaries` mirrors byte for byte.
-- **Publishes:** on each beta release tag, a GitHub Release with the package tarball
+- **Publishes:** on each release tag, a GitHub Release with the package tarball
   `we-the-rebel-alliance-browse-plugin-<version>.tgz` (its plugin declaration at `capabilities.version` 2 against
-  plugin-contract v0.0.0-beta.6), `conformance.json` (plugin-contract v0.0.0-beta.6), `SHA256SUMS` (sha256sum format), the
-  four `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.6, at commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23` (plugin-contract v0.0.0-beta.6); the browse MCP server 0.4.0 (mirrored by
-  `we-the-rebel-alliance/browse-binaries` v0.4.0), the browse extension 0.1.3 (from
-  `we-the-rebel-alliance/browser-extension` v0.1.3) and Chrome for Testing 157.0.8103.38, pinned in `manifest/` by
-  size and SHA-256; and OpenCode's public plugin API 2.6.7 (the beta targets `2.6.7`, other releases start and report
-  untested status, and `tested` stays empty until stock binary verification). Real and managed modes select separate
-  relays by default (ports 19988 and 19991, with separate data roots); managed never reuses an existing relay and
-  verifies relay identity before sending a token or stopping it.
+  plugin-contract v0.8.3), `conformance.json` (plugin-contract v0.8.3), `SHA256SUMS` (sha256sum format), the four
+  `browse-<platform>.gz` native files (browse 0.4.0), `LICENSE.browse` and `native.json` (schema 1).
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.8.3, at commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`
+  (plugin-contract v0.8.3); the browse MCP server 0.4.0 (mirrored by `we-the-rebel-alliance/browse-binaries` v0.4.0),
+  the browse extension 0.1.3 (from `we-the-rebel-alliance/browser-extension` v0.1.3) and
+  Chrome for Testing 157.0.8103.38, pinned in `manifest/` by size and SHA-256; and OpenCode's public plugin API 2.6.7
+  (the plugin targets `2.6.7`, other releases start and report untested status, and `tested` stays empty until stock
+  binary verification).
+  Real and managed modes select separate relays by default (ports 19988 and 19991, with separate data roots); managed
+  never reuses an existing relay and verifies relay identity before sending a token or stopping it.
 - **Run by:** a person's own OpenCode, from a release tag, and managed hosts that pin a release.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.6/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.8.3/docs/reference/presentation.md).
 This plugin declares no separate account flow. Check service and local prerequisites before showing it as ready.
 
 ## Highlights
@@ -127,27 +131,28 @@ This plugin declares no separate account flow. Check service and local prerequis
 - Managed mode with a pinned Chrome for Testing, checked the same way.
 - Three access levels: `all`, `ask-changes` and `read-only`.
 - The browse server's 26 plain tools are classified in the manifest and per call by `classifyMcpCall`, so each agent's
-  rules ask or deny truthfully. Reads, human `handoff` and interactive writes (including `tabs` new with `url`) follow
-  the access level and the person's own rules. Uploads, deletions and the plugin's own exports ask every time, with
-  metadata `required: true` and no saved answer (`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`,
-  `screenshot_diff`, `network`, `recording` start or cancel, `eval` and non-list `webmcp` calls). A download that a page
-  starts after a click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+  rules ask or deny truthfully. Under `access: "all"` every non-denied tool is allowed by default and follows the
+  person's own OpenCode rules; `ask-changes` asks before every mutating call with metadata `required: true`, the call
+  input summary and no saved answer, and `read-only` denies mutating calls with no prompt. Uploads, deletions, human
+  `handoff` and exports (`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`,
+  `recording` start or cancel, `eval` and non-list `webmcp` calls) are mutating. A download that a page starts after a
+  click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
 - No accounts, no sign-in, no OAuth and no credential held by the plugin. An account-free installation presents no
   provider connection step.
-- Interactive actions can change pages under the person's rules; forced fresh questions guard uploads, deletions,
-  admin tools and the plugin's own exports.
-- Clicking, typing, and opening pages (`click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`,
-  `dialog`, `emulate`, `navigate`, `tabs` new with `url`, and `handoff`) follow the access level and do not ask
-  separately every time.
+- Interactive actions can change pages under the person's rules; `ask-changes` asks before every mutating call and
+  `read-only` denies them, while an explicit OpenCode rule with effect `ask` or `deny` always applies.
+- Clicking, typing, opening pages and `handoff` (`click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`,
+  `dialog`, `emulate`, `navigate`, `tabs` new with `url`, and `handoff`) follow the access level and your OpenCode
+  permission rules.
 
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.0-beta.3
+opencode plugin add github:we-the-rebel-alliance/browse-plugin#v0.0.14
 opencode
 ```
 
-This beta release targets OpenCode `2.6.7`; other releases start and report untested status, and it presents no provider sign-in. Node is not needed: the plugin uses Node on `PATH` when available, and otherwise starts its MCP wrapper with OpenCode's own runtime. On first use, `/browse-status` names the one next step. `/browse-doctor` says whether the extension is paired; run
+This release targets OpenCode `2.6.7`; other releases start and report untested status, and it presents no provider sign-in. Node is not needed: the plugin uses Node on `PATH` when available, and otherwise starts its MCP wrapper with OpenCode's own runtime. On first use, `/browse-status` names the one next step. `/browse-doctor` says whether the extension is paired; run
 `browse pair`, enter the code on the extension's options page, then ask the agent to read a page with `snapshot` or
 hand off a person-only step. The binary is downloaded and verified on first use at `access: "all"`, or with
 `/browse-install` at any level (about 5 to 7 MB).
@@ -284,6 +289,7 @@ None.
 | `TOO_LARGE` | the answer is larger than the source's maxBytes |
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
+| `NOT_FOUND` | the requested item does not exist |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |

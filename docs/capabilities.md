@@ -80,13 +80,16 @@ None.
   `recording`, `pdf`, `emulate`, `demonstrate`) and tools outside the allowlist, including `console`, are refused
   remotely (`DEVICE_TOOL_REFUSED`). The classes above are the same either way.
 - `eval` is admin because it runs arbitrary JavaScript as the person in their signed-in page. `tabs` is classified per
-  input: listing or opening an empty tab is a read, opening a tab with `url` is a write, and closing tabs is a forced
-  `delete`. `screenshot` without `path` is a read; `screenshot` with `path` is a forced `export`. `webmcp` with
-  `action: "list"` is a read; every other `webmcp` call is a forced `admin` question showing the page tool name, its
-  arguments and the page URL. The reads are `status`, `snapshot`, `wait_for` and `console`; the plugin's own exports
-  (`demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`, and starting or cancelling `recording`) ask
-  every time, along with `upload`, `tabs` close, `eval` and non-list `webmcp` calls. A download that a page starts after
-  a click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`.
+  input: listing or opening an empty tab is a read, opening a tab with `url` is a write, and closing tabs is a `delete`.
+  `screenshot` without `path` is a read; `screenshot` with `path` is an `export`. `webmcp` with `action: "list"` is a
+  read; every other `webmcp` call is `admin`, and a question about it shows the page tool name, its arguments and the
+  page URL. The reads are `status`, `snapshot`, `wait_for` and `console`; the plugin's own exports (`demonstrate`,
+  `screenshot` with `path`, `screenshot_diff`, `network`, and starting or cancelling `recording`) are mutating along
+  with `upload`, `tabs` close, `eval` and non-list `webmcp` calls. Under `access: "all"` every non-denied tool is
+  allowed by default and follows the person's OpenCode permission rules; `ask-changes` asks before every mutating call
+  with `metadata: { required: true, input }` and no saved answer, and `read-only` denies them with no prompt. A download
+  that a page starts after a click follows your rules for clicking. Unclassified tools are refused with
+  `DIRECT_ROUTE_REFUSED`.
 - Browse is account-free: there is no provider sign-in, no connection block and no credential. The browser profile's
   own sign-in belongs to the person and stays inside the browser; page content is private, untrusted data. A managed
   profile is separate but persistent: it starts signed out and can gain sign-ins if the person signs in there.

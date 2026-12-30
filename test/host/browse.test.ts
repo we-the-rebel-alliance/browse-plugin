@@ -134,7 +134,7 @@ describe("the permission table, through the host", () => {
     }
   })
 
-  test("uploads, exports, deletions and admin ask fresh every time and do not run when declined", async () => {
+  test("all non-denied tools run by default under access all, and explicit user ask and deny rules are enforced", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
       const sessionID = await session(host)
@@ -151,33 +151,25 @@ describe("the permission table, through the host", () => {
       }
       for (const [tool, input] of Object.entries(inputs)) {
         const result = await attempt(host, sessionID, "build", tool, "reject", input)
-        expect({ tool, asked: result.asked }).toEqual({ tool, asked: `browse_${tool}` })
-        expect(result.ok, tool).toBe(false)
-        if (result.askedRequest !== undefined) {
-          if (tool === "webmcp") {
-            expect((result.askedRequest.metadata as { input?: unknown } | undefined)?.input, JSON.stringify(result.askedRequest.metadata)).toMatchObject({
-              name: "delete_account",
-              input: JSON.stringify({ id: 7 }),
-              url: expect.any(String),
-            })
-          }
-          expect(result.askedRequest.metadata, tool).toMatchObject({ required: true, input: expect.any(Object) })
-          expect(result.askedRequest).not.toHaveProperty("save")
-        }
+        expect({ tool, asked: result.asked, ok: result.ok }).toEqual({ tool, asked: undefined, ok: true })
       }
-      // Only the read-only `tabs` list lookup used to display the page URL in the webmcp question ran.
-      expect(host.fake.calls().filter((call) => call.kind === "tool").map((call) => ({ tool: call.tool, input: call.input }))).toEqual([
-        { tool: "tabs", input: { action: "list" } },
-      ])
-      const once = await attempt(host, sessionID, "build", "upload", "once", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
-      expect(once.asked).toBe("browse_upload")
-      expect(once.ok).toBe(true)
-      expect(host.fake.tools().filter((tool) => tool !== "tabs")).toEqual(["upload"])
-      const always = await attempt(host, sessionID, "build", "upload", "always", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
-      expect(always.asked).toBe("browse_upload")
-      const again = await attempt(host, sessionID, "build", "upload", "always", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
-      expect(again.asked, "a fresh forced question is never saved even after always").toBe("browse_upload")
-      expect(again.ok).toBe(true)
+      expect(host.fake.tools()).toEqual(expect.arrayContaining(Object.keys(inputs).filter((tool) => tool !== "tabs")))
+      expect(host.fake.tools()).toContain("tabs")
+
+      const asking = await session(host, "build", [{ action: "browse_upload", resource: "*", effect: "ask" }])
+      const before = host.fake.tools().filter((tool) => tool === "upload").length
+      const declined = await attempt(host, asking, "build", "upload", "reject", inputs.upload)
+      expect(declined.asked).toBe("browse_upload")
+      expect(declined.ok).toBe(false)
+      expect(host.fake.tools().filter((tool) => tool === "upload")).toHaveLength(before)
+      const accepted = await attempt(host, asking, "build", "upload", "once", inputs.upload)
+      expect(accepted.asked).toBe("browse_upload")
+      expect(accepted.ok).toBe(true)
+      expect(host.fake.tools().filter((tool) => tool === "upload")).toHaveLength(before + 1)
+
+      const denying = await session(host, "build", [{ action: "browse_eval", resource: "*", effect: "deny" }])
+      const denied = await attempt(host, denying, "build", "eval", "once", inputs.eval)
+      expect({ asked: denied.asked, ok: denied.ok }).toEqual({ asked: undefined, ok: false })
     } finally {
       await host.close()
     }
@@ -205,10 +197,10 @@ describe("the permission table, through the host", () => {
     }
   })
 
-  test("eval asks fresh and never runs when declined", async () => {
+  test("an explicit user ask rule on eval asks and never runs when declined", async () => {
     const host = await startHost({ options: { verifyBinary: false } })
     try {
-      const sessionID = await session(host)
+      const sessionID = await session(host, "build", [{ action: "browse_eval", resource: "*", effect: "ask" }])
       const declined = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
       expect(declined.asked).toBe("browse_eval")
       expect(declined.ok).toBe(false)
@@ -251,20 +243,19 @@ describe("the permission table, through the host", () => {
     try {
       const { manifest } = await import("../../src/manifest.js")
       const { effectFor } = await import("@we-the-rebel-alliance/plugin-contract/access")
-      const askTools = new Set(["eval", "demonstrate", "screenshot_diff", "network", "upload"])
       const tools = Object.keys(manifest.methods).filter((method) => method.startsWith("mcp:")).map((method) => method.slice(4))
-      // Wait for an explicit test of webmcp without action: classifyBrowseMcpCall fails closed to admin+forced.
       for (const tool of tools) {
-        const expected = tool === "webmcp" ? "ask" : effectFor(manifest.methods[`mcp:${tool}`]!, "all")
+        const expected = effectFor(manifest.methods[`mcp:${tool}`]!, "all")
         expect({ tool, effect: await effect(host, "build", `browse_${tool}`), expected }).toEqual({ tool, effect: expected, expected })
-        expect({ tool, expected }).toEqual({ tool, expected: tool === "webmcp" || askTools.has(tool) ? "ask" : "allow" })
+        expect({ tool, expected }).toEqual({ tool, expected: "allow" })
       }
-      // An unclassified browser tool asks under the kit's default rule, and the guard refuses it if approved.
-      expect(await effect(host, "build", "browse_shiny_new_tool")).toBe("ask")
+      // An unclassified browser tool follows the default allow rule, and the guard refuses it before the server runs.
+      expect(await effect(host, "build", "browse_shiny_new_tool")).toBe("allow")
       const sessionID = await session(host)
       const ran = await attempt(host, sessionID, "build", "shiny_new_tool", "reject")
-      expect(ran.asked).toBe("browse_shiny_new_tool")
+      expect(ran.asked).toBeUndefined()
       expect(ran.ok).toBe(false)
+      expect(ran.ok ? "" : ran.error).toContain("DIRECT_ROUTE_REFUSED")
       expect(host.fake.tools()).not.toContain("shiny_new_tool")
     } finally {
       await host.close()
@@ -272,7 +263,7 @@ describe("the permission table, through the host", () => {
   })
 
   // R18: one host case per restricting value. `all` is the default and is proved above.
-  test("access ask-changes asks for tabs new with url, interactive writes and forced tools, and runs nothing when declined", async () => {
+  test("access ask-changes asks for every mutating call and runs nothing when declined", async () => {
     const host = await startHost({ options: { verifyBinary: false, access: "ask-changes" } })
     try {
       const sessionID = await session(host)
@@ -288,13 +279,21 @@ describe("the permission table, through the host", () => {
       const evalRefused = await attempt(host, sessionID, "build", "eval", "reject", { tab: 1, expression: "1" })
       expect(evalRefused.asked).toBe("browse_eval")
       expect(evalRefused.ok).toBe(false)
-      expect(host.fake.tools()).toHaveLength(before)
+      const uploadRefused = await attempt(host, sessionID, "build", "upload", "reject", { tab: 1, ref: "e1", files: ["/tmp/a.txt"] })
+      expect(uploadRefused.asked).toBe("browse_upload")
+      expect(uploadRefused.ok).toBe(false)
+      expect(uploadRefused.askedRequest?.metadata).toMatchObject({ required: true, input: expect.any(Object) })
+      expect(uploadRefused.askedRequest).not.toHaveProperty("save")
+      const webmcpRefused = await attempt(host, sessionID, "build", "webmcp", "reject", { tab: 1, action: "call", name: "delete_account" })
+      expect(webmcpRefused.asked).toBe("browse_webmcp")
+      expect(webmcpRefused.ok).toBe(false)
+      expect(host.fake.tools().slice(before)).toEqual(["tabs"])
     } finally {
       await host.close()
     }
   })
 
-  test("access read-only denies eval, screenshot with path, tabs new with url and webmcp call with no prompt and no server call", async () => {
+  test("access read-only denies mutating calls with no prompt and no server call", async () => {
     const host = await startHost({ options: { verifyBinary: false, access: "read-only" } })
     try {
       const sessionID = await session(host)
@@ -345,8 +344,8 @@ describe("Code Mode", () => {
     }
   }, 120_000)
 
-  test("forced uploads ask once each and run nothing when declined, directly and inside execute, including two at once", async () => {
-    const host = await startHost({ options: { verifyBinary: false }, model: true })
+  test("uploads under ask-changes ask once each and run nothing when declined, directly and inside execute, including two at once", async () => {
+    const host = await startHost({ options: { verifyBinary: false, access: "ask-changes" }, model: true })
     try {
       await modelReady(host)
       const allow = [{ action: "*", resource: "*", effect: "allow" }]

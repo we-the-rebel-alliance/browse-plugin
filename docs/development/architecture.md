@@ -109,15 +109,16 @@ reaches a log, a message or a report. A summary whose holder is not one of the t
 coordinator answers in an unknown shape; network errors or malformed `GET /v1/screens` responses throw
 `SCREEN_UNAVAILABLE` so captures still fail closed (`CAPTURE_REFUSED`).
 
-The local and device tools are always wrapped by the tool guard (`provider/computer.ts`). Ordinary reads, `handoff` and
-interactive actions (including `tabs` new with `url`) follow the access level and the person's own OpenCode permission
-rules through the kit's shared MCP guard and `classifyBrowseMcpCall`. Uploads, deletions and the plugin's own exports
-(`upload`, `tabs` close, `demonstrate`, `screenshot` with `path`, `screenshot_diff`, `network`, `recording` start or
-cancel, `eval`, and non-list `webmcp` calls) force a fresh question with no saved answer; an outer wrapper on `webmcp`
-reads the tab's live address from `tabs` list so the question shows the tool name, its arguments and the page URL,
-while `installScreenGuard` restores the original input before calling the server. A download that a page starts after a
-click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED` before any lease or
-browser call. The device allowlist is enforced in the same guard even without a coordinator.
+The local and device tools are always wrapped by the tool guard (`provider/computer.ts`). Every non-denied tool follows
+the access level and the person's own OpenCode permission rules through the kit's shared MCP guard and
+`classifyBrowseMcpCall`: under `all` it is allowed by default; `ask-changes` asks before every mutating call with
+metadata `required: true`, the call input summary and no saved answer; `read-only` denies mutating calls with no prompt.
+Uploads, deletions, `handoff` and the plugin's own exports (`upload`, `tabs` close, `demonstrate`, `screenshot` with
+`path`, `screenshot_diff`, `network`, `recording` start or cancel, `eval`, and non-list `webmcp` calls) are mutating; an
+outer wrapper on `webmcp` reads the tab's live address from `tabs` list so a question shows the tool name, its arguments
+and the page URL, while `installScreenGuard` restores the original input before calling the server. A download that a
+page starts after a click follows your rules for clicking. Unclassified tools are refused with `DIRECT_ROUTE_REFUSED`
+before any lease or browser call. The device allowlist is enforced in the same guard even without a coordinator.
 
 With a coordinator configured, `guardToolCall` inspects both the resolved target screen and peer screens returned by
 `GET /v1/screens`. A peer screen with `holder: "agent"` (such as `computer-plugin` holding `"default"`) causes zero
@@ -162,8 +163,8 @@ translated password field, and a one-time-code field named "Code", are not seen.
 known either. The hand-off rules above do not depend on the page, and they are the ones to rely on.
 
 Without a coordinator configured no coordinator request leaves this machine, but the always-on guard still enforces
-`DIRECT_ROUTE_REFUSED` for unclassified tools and the kit's shared MCP guard still enforces the access level and forced
-fresh questions.
+`DIRECT_ROUTE_REFUSED` for unclassified tools and the kit's shared MCP guard still enforces the access level and
+per-call classification.
 
 ## OpenCode APIs used
 
