@@ -56,6 +56,7 @@ function syntheticRelay() {
   let server: ReturnType<typeof Bun.serve>
   server = Bun.serve({
     port: 0,
+    hostname: "127.0.0.1",
     fetch(request: Request): Response {
       const url = new URL(request.url)
       requests.push(`${request.method} ${url.pathname}`)
@@ -188,29 +189,6 @@ describe("the packed plugin's two status methods", () => {
     for (const unknown of ["Status", "mcp_status", "status2", "mcp:unknown", "unknown", "mcp:"]) {
       expect({ unknown, found: findMethod(installed.capabilities, unknown) }).toEqual({ unknown, found: undefined })
     }
-    // A consumer that enumerates the declaration forward or reversed keeps the two transports distinct and has no
-    // route for an unknown name.
-    const dispatch = (entries: readonly (readonly [string, { description?: string }])[]) => {
-      const table = new Map<string, { transport: "rpc" | "mcp"; address: string; description: string }>()
-      for (const [name, item] of entries) {
-        expect(table.has(name)).toBe(false)
-        table.set(
-          name,
-          name.startsWith("mcp:")
-            ? { transport: "mcp", address: name.slice("mcp:".length), description: item.description ?? "" }
-            : { transport: "rpc", address: name, description: item.description ?? "" },
-        )
-      }
-      return table
-    }
-    for (const entries of [Object.entries(methods), Object.entries(methods).reverse()]) {
-      const table = dispatch(entries)
-      expect(table.get("status")).toEqual({ transport: "rpc", address: "status", description: methods.status.description ?? "" })
-      expect(table.get("mcp:status")).toEqual({ transport: "mcp", address: "status", description: methods["mcp:status"].description ?? "" })
-      expect(table.get("mcp_status")).toBeUndefined()
-      expect(table.get("missing")).toBeUndefined()
-    }
-
     const relay = syntheticRelay()
     const dataHome = join(work, "relay-home")
     const host = await startHost({
@@ -235,14 +213,14 @@ describe("the packed plugin's two status methods", () => {
         expect(statusTool?.inputSchema).toEqual({ type: "object", properties: {}, required: [], additionalProperties: false })
         expect(Object.keys((statusTool?.inputSchema.properties ?? {}) as Record<string, unknown>)).toEqual([])
 
-        const pluginStatus = async () => {
-          const answer = await host.call("status", {})
+        const pluginStatus = async (method = "status") => {
+          const answer = await host.call(method, {})
           expect(answer.ok).toBe(true)
           if (!answer.ok) throw new Error(`status RPC failed: ${answer.code} ${answer.message}`)
           return answer.output as Record<string, unknown>
         }
-        const serverStatus = async () => {
-          const answer = await client.request("tools/call", { name: "status", arguments: {} })
+        const serverStatus = async (tool = "status") => {
+          const answer = await client.request("tools/call", { name: tool, arguments: {} })
           const result = statusOf(answer)
           expect(result?.isError).not.toBe(true)
           const structured = result?.structuredContent
@@ -250,40 +228,57 @@ describe("the packed plugin's two status methods", () => {
           return structured as Record<string, unknown>
         }
 
-        // Both call orders: each method keeps its own shape and never routes to the other.
-        for (const order of [["status", "mcp:status"], ["mcp:status", "status"]] as const) {
-          for (const method of order) {
-            if (method === "status") {
-              const answer = await pluginStatus()
-              expect(Object.keys(answer).sort()).toEqual(["accounts", "host", "name", "nextStep", "state", "unguardedAgents", "version"])
-              expect(answer).toMatchObject({
-                name: "browse",
-                version: installed.version,
-                accounts: [],
-                unguardedAgents: [],
-                state: "ready",
-                host: { version: "2.6.7", range: "2.6.7", tested: [], note: expect.any(String) },
-              })
-              expect(answer).not.toHaveProperty("connected")
-              expect(answer).not.toHaveProperty("relay")
-              expect(answer).not.toHaveProperty("tabs")
-            } else {
-              const answer = await serverStatus()
-              expect(answer).toMatchObject({
-                connected: true,
-                pairingState: "paired",
-                nextStep: null,
-                tabs: [{ id: 1, title: "Synthetic fixture tab", url: "https://example.test/" }],
-                relay: { version: "0.4.0", endpoint: relay.url },
-                extension: { connected: true, pairingState: "paired", browsers: [{ id: "synthetic-browser", name: "Synthetic fixture" }] },
-              })
-              expect(answer).not.toHaveProperty("accounts")
-              expect(answer).not.toHaveProperty("account")
-              expect(answer).not.toHaveProperty("host")
-              expect(answer).not.toHaveProperty("unguardedAgents")
-            }
-          }
+        const assertPluginStatus = (answer: Record<string, unknown>) => {
+          expect(Object.keys(answer).sort()).toEqual(["accounts", "host", "name", "nextStep", "state", "unguardedAgents", "version"])
+          expect(answer).toMatchObject({
+            name: "browse",
+            version: installed.version,
+            accounts: [],
+            unguardedAgents: [],
+            state: "ready",
+            host: { version: "2.6.7", range: "2.6.7", tested: [], note: expect.any(String) },
+          })
+          expect(answer).not.toHaveProperty("connected")
+          expect(answer).not.toHaveProperty("relay")
+          expect(answer).not.toHaveProperty("tabs")
         }
+        const assertServerStatus = (answer: Record<string, unknown>) => {
+          expect(answer).toMatchObject({
+            connected: true,
+            pairingState: "paired",
+            nextStep: null,
+            tabs: [{ id: 1, title: "Synthetic fixture tab", url: "https://example.test/" }],
+            relay: { version: "0.4.0", endpoint: relay.url },
+            extension: { connected: true, pairingState: "paired", browsers: [{ id: "synthetic-browser", name: "Synthetic fixture" }] },
+          })
+          expect(answer).not.toHaveProperty("accounts")
+          expect(answer).not.toHaveProperty("account")
+          expect(answer).not.toHaveProperty("host")
+          expect(answer).not.toHaveProperty("unguardedAgents")
+        }
+        const callDeclared = async (name: string) => {
+          if (name.startsWith("mcp:")) return { transport: "mcp" as const, answer: await serverStatus(name.slice("mcp:".length)) }
+          return { transport: "rpc" as const, answer: await pluginStatus(name) }
+        }
+
+        // Drive the actual installed RPC and MCP calls from manifest enumeration, both forward and reversed: each
+        // declared status method is called through its own transport and keeps its own response shape.
+        const calledOrders: string[] = []
+        for (const entries of [Object.entries(methods), Object.entries(methods).reverse()]) {
+          const order: string[] = []
+          for (const [name, entry] of entries) {
+            if (name !== "status" && name !== "mcp:status") continue
+            expect(entry).toMatchObject({ class: "read", accounts: "none" })
+            expect(entry.description).toBe(methods[name as "status" | "mcp:status"].description)
+            const calledStatus = await callDeclared(name)
+            expect({ name, transport: calledStatus.transport }).toEqual({ name, transport: name === "status" ? "rpc" : "mcp" })
+            if (calledStatus.transport === "rpc") assertPluginStatus(calledStatus.answer)
+            else assertServerStatus(calledStatus.answer)
+            order.push(`${name}:${calledStatus.transport}`)
+          }
+          calledOrders.push(order.join(","))
+        }
+        expect(calledOrders).toEqual(["status:rpc,mcp:status:mcp", "mcp:status:mcp,status:rpc"])
         expect(relay.requests.filter((entry) => entry === "GET /status").length).toBeGreaterThanOrEqual(2)
 
         // An account field is refused by the plugin's RPC status; an unknown RPC method and an unknown MCP tool refuse.
@@ -301,8 +296,7 @@ describe("the packed plugin's two status methods", () => {
         const disconnected = await serverStatus()
         expect(disconnected).toMatchObject({ connected: false, pairingState: "not-seen", nextStep: "No synthetic browser is connected.", tabs: [], extension: { connected: false, browsers: [] } })
         const afterRelayChange = await pluginStatus()
-        expect(Object.keys(afterRelayChange).sort()).toEqual(["accounts", "host", "name", "nextStep", "state", "unguardedAgents", "version"])
-        expect(afterRelayChange).toMatchObject({ name: "browse", version: installed.version, accounts: [] })
+        assertPluginStatus(afterRelayChange)
 
         // The host's own agent tool keeps the plugin's status permission; the server's status tool is not a second
         // `browse_status` tool alias.

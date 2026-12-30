@@ -8,7 +8,7 @@ import type { SyntheticMcpCall, SyntheticProviderContext } from "@we-the-rebel-a
 import { manifest } from "../../src/manifest.js"
 
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/live-tools.json", import.meta.url), "utf8")) as {
-  readonly tools: readonly { readonly name: string }[]
+  readonly tools: readonly { readonly name: string; readonly inputSchema: Readonly<Record<string, unknown>> }[]
 }
 
 const MUTATING = new Map(
@@ -18,12 +18,12 @@ const MUTATING = new Map(
 )
 
 /** Valid, synthetic arguments for each mock tool; none names a real page, file or credential. */
-const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+export const browseFixtureArguments: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   status: {},
   tabs: { action: "list" },
   handoff: { tab: 1, message: "Synthetic hand-off", timeoutSeconds: 1 },
   demonstrate: { tab: 1, message: "Synthetic flow", timeoutSeconds: 1 },
-  settings: { set: { input: false } },
+  settings: { set: { humanInput: "off" } },
   navigate: { url: "https://example.test", action: "goto" },
   snapshot: { tab: 1 },
   click: { tab: 1, ref: "e1" },
@@ -72,7 +72,7 @@ export const browseConformanceFixture = syntheticProviderFixture({
   mcp: {
     tools: fixture.tools.map((tool) => ({
       name: tool.name,
-      arguments: ARGUMENTS[tool.name] ?? {},
+      arguments: browseFixtureArguments[tool.name] ?? {},
       ...(MUTATING.has(tool.name) ? { mutating: true } : {}),
     })),
     call(call: SyntheticMcpCall, context: SyntheticProviderContext) {
