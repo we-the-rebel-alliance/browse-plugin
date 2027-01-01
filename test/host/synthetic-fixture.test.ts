@@ -12,8 +12,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import type { Plugin } from "@opencode/plugin"
@@ -69,7 +68,11 @@ const serverAttempts = (): BrowseMcpObservation[] => JSON.parse(readFileSync(att
 const serverEffects = (): unknown[] => JSON.parse(readFileSync(effectsFile, "utf8")) as unknown[]
 
 beforeAll(() => {
-  scratch = mkdtempSync(join(tmpdir(), "browse-236-host-"))
+  // Other host test files import isolate.ts, which can replace TMPDIR with a removed directory. Use it when it still
+  // exists, otherwise the system temporary root, and always remove this test's own scratch directory afterwards.
+  const preferred = process.env["TMPDIR"]
+  const tempRoot = preferred !== undefined && existsSync(preferred) ? preferred : realpathSync("/tmp")
+  scratch = mkdtempSync(join(tempRoot, "browse-236-host-"))
   for (const key of ENV_KEYS) savedEnv.set(key, process.env[key])
   for (const part of ["home", "config", "cache", "data", "state", "work", "browse-home"]) mkdirSync(join(scratch, part), { recursive: true })
   Object.assign(process.env, {
