@@ -269,8 +269,49 @@ function tabOf(state: BrowseFixtureState, raw: unknown): { readonly key: string;
 }
 
 function ensureRef(tab: BrowseFixtureTab, ref: unknown): void {
-  if (typeof ref !== "string" || ref === "") return
+  if (typeof ref !== "string" || ref.trim() === "") return
   if (!Object.hasOwn(tab.refs, ref)) throw stale(`ref ${ref} is stale in synthetic ${tab.id ?? `tab-${tab.tab}`}`)
+}
+
+const FILL_CONTROL_ROLES = new Set(["textbox", "searchbox", "combobox", "checkbox", "radio", "switch", "listbox", "spinbutton"])
+const SELECT_CONTROL_ROLES = new Set(["combobox", "listbox"])
+const WEBMCP_TOOL_NAMES = new Set(["synthetic_tool"])
+const WEBMCP_TOOLS = [
+  {
+    name: "synthetic_tool",
+    description: "Synthetic fixture tool",
+    inputSchema: { type: "object", properties: { value: { type: "string" }, optional: { type: ["string", "null"] } } },
+    frame: "main",
+  },
+] as const
+const NAVIGATION_SCHEMES = new Set(["http", "https", "about", "data", "blob", "file", "view-source"])
+
+function nonEmptyText(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== ""
+}
+
+function pointTarget(args: Record<string, unknown>): boolean {
+  return typeof args.x === "number" && Number.isFinite(args.x) && typeof args.y === "number" && Number.isFinite(args.y)
+}
+
+function navigateUrlProblem(raw: unknown): string | undefined {
+  if (!nonEmptyText(raw)) return "navigate needs a non-empty url"
+  const url = raw.trim()
+  for (const character of url) {
+    const code = character.codePointAt(0) ?? 0
+    if (code <= 0x1f || code === 0x7f) return "navigate url contains control characters"
+  }
+  const match = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url)
+  if (match !== null) {
+    const scheme = match[1]!.toLowerCase()
+    const rest = url.slice(match[0].length)
+    const hostWithPort = /^\d+(?:[/?#]|$)/.test(rest) && (scheme === "localhost" || scheme.includes("."))
+    if (!hostWithPort) {
+      if (!NAVIGATION_SCHEMES.has(scheme)) return `navigate refuses the ${scheme}: URL scheme`
+      if (scheme === "about" && url !== "about:blank") return "navigate allows only about:blank for about URLs"
+    }
+  }
+  return undefined
 }
 
 function ensureWritable(tab: BrowseFixtureTab): void {
@@ -541,11 +582,15 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
       }
     }
     case "navigate": {
+      const action = typeof args.action === "string" ? args.action : "goto"
+      const hasUrl = nonEmptyText(args.url)
+      if (action === "goto" && !hasUrl) throw new Error("UNAVAILABLE: navigate goto needs a non-empty url.")
       ensureBrowser(state, args.browser)
       if (args.tab === undefined) {
+        if (action !== "goto" || !hasUrl) throw new Error("UNAVAILABLE: navigate without a tab needs action goto and a url.")
         const number = nextTabNumber(state)
         const key = `tab-${number}`
-        const url = typeof args.url === "string" ? args.url : "about:blank"
+        const url = args.url as string
         const title = url === "about:blank" ? "New Tab" : "Synthetic Landing"
         const created = newTab(
           state,
@@ -576,8 +621,7 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
       const { tab } = tabOf(state, args.tab)
       ensureWritable(tab)
       const from = tab.url
-      const url = typeof args.url === "string" ? args.url : from
-      const action = typeof args.action === "string" ? args.action : "goto"
+      const url = hasUrl ? (args.url as string) : from
       const writable = tab as unknown as Record<string, unknown>
       if (action === "goto" || action === "reload") writable.url = url
       if (action === "goto" || action === "reload") writable.title = url === from ? tab.title : "Synthetic Page"
@@ -639,28 +683,37 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
     case "fill": {
       const { key, tab } = tabOf(state, args.tab)
       ensureWritable(tab)
-      const filled: { ref: string; value: string }[] = []
-      if (Array.isArray(args.fields)) {
-        for (const entry of args.fields) {
-          if (!plain(entry)) continue
+      const pending: { ref: string; value: string }[] = []
+      const addTarget = (entry: Record<string, unknown>) => {
+        const hasRef = nonEmptyText(entry.ref)
+        const hasSelector = nonEmptyText(entry.selector)
+        if (!hasRef && !hasSelector) throw new Error("UNAVAILABLE: fill needs a non-empty ref or selector target.")
+        if (hasRef) {
           ensureRef(tab, entry.ref)
-          const ref = typeof entry.ref === "string" ? entry.ref : typeof entry.selector === "string" ? entry.selector : "field"
-          const value = typeof entry.value === "string" ? entry.value : entry.checked === true ? "true" : "false"
-          tab.fields[ref] = value
-          filled.push({ ref, value })
+          const info = tab.refs[entry.ref as string]
+          if (info !== undefined && !FILL_CONTROL_ROLES.has(info.role)) {
+            throw new Error(`UNAVAILABLE: fill target ${String(entry.ref)} is not a form control.`)
+          }
+        }
+        const ref = hasRef ? (entry.ref as string) : (entry.selector as string)
+        const value = typeof entry.value === "string" ? entry.value : entry.checked === true ? "true" : "false"
+        pending.push({ ref, value })
+      }
+      if (Array.isArray(args.fields)) {
+        if (args.fields.length === 0) throw new Error("UNAVAILABLE: fill fields needs at least one target.")
+        for (const entry of args.fields) {
+          if (!plain(entry)) throw new Error("UNAVAILABLE: fill field entries must be objects.")
+          addTarget(entry)
         }
       } else {
-        ensureRef(tab, args.ref)
-        const ref = typeof args.ref === "string" ? args.ref : typeof args.selector === "string" ? args.selector : "field"
-        const value = typeof args.value === "string" ? args.value : args.checked === true ? "true" : "false"
-        tab.fields[ref] = value
-        filled.push({ ref, value })
+        addTarget(args)
       }
+      for (const item of pending) tab.fields[item.ref] = item.value
       return {
         result: {
           synthetic: true,
           tab: tab.tab,
-          filled,
+          filled: pending,
           submitted: args.submit === true,
           url: tab.url,
           title: tab.title,
@@ -728,8 +781,13 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
     case "hover": {
       const { key, tab } = tabOf(state, args.tab)
       ensureWritable(tab)
-      ensureRef(tab, args.ref)
-      const hovered = typeof args.ref === "string" ? args.ref : typeof args.selector === "string" ? args.selector : "point"
+      const hasRef = nonEmptyText(args.ref)
+      const hasSelector = nonEmptyText(args.selector)
+      if (!hasRef && !hasSelector && !pointTarget(args)) {
+        throw new Error("UNAVAILABLE: hover needs a non-empty ref, selector or x and y target.")
+      }
+      if (hasRef) ensureRef(tab, args.ref)
+      const hovered = hasRef ? (args.ref as string) : hasSelector ? (args.selector as string) : "point"
       const writable = tab as unknown as Record<string, unknown>
       writable.hovered = hovered
       return {
@@ -796,6 +854,7 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
     }
     case "wait_for": {
       const { tab } = tabOf(state, args.tab)
+      if (args.ref !== undefined) ensureRef(tab, args.ref)
       return {
         result: {
           synthetic: true,
@@ -856,9 +915,11 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
       const { key, tab } = tabOf(state, args.tab)
       const action = typeof args.action === "string" ? args.action : "list"
       if (action === "list") {
-        return { result: { synthetic: true, tab: tab.tab, tools: [] } }
+        return { result: { synthetic: true, tab: tab.tab, available: true, tools: clone(WEBMCP_TOOLS) } }
       }
-      const name = typeof args.name === "string" ? args.name : ""
+      const name = typeof args.name === "string" ? args.name.trim() : ""
+      if (name === "") throw new Error("UNAVAILABLE: webmcp call needs a non-empty tool name.")
+      if (!WEBMCP_TOOL_NAMES.has(name)) throw new Error(`UNAVAILABLE: webmcp call has no tool ${name}.`)
       const input = plain(args.input) ? clone(args.input) : {}
       const id = `call-${nextNumber(Object.keys(tab.webmcpCalls), "call-")}`
       tab.webmcpCalls[id] = { name, input }
@@ -869,6 +930,7 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
     }
     case "screenshot": {
       const { tab } = tabOf(state, args.tab)
+      if (args.ref !== undefined) ensureRef(tab, args.ref)
       const path = typeof args.path === "string" && args.path !== "" ? args.path : undefined
       if (path === undefined) {
         return { result: { synthetic: true, tab: tab.tab, format: typeof args.format === "string" ? args.format : "png", bytes: 0 } }
@@ -921,11 +983,20 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
     case "console": {
       const { key, tab } = tabOf(state, args.tab)
       const action = typeof args.action === "string" ? args.action : "read"
-      const buffer = browser.console[key] ?? { entries: [], lastSeq: 0 }
+      let buffer = browser.console[key]
       if (action === "start") {
-        browser.console[key] = buffer
-        return { result: { synthetic: true, tab: tab.tab, action: "start", entries: clone(buffer.entries), lastSeq: buffer.lastSeq } }
+        let created = false
+        if (buffer === undefined) {
+          buffer = { entries: [], lastSeq: 0 }
+          browser.console[key] = buffer
+          created = true
+        }
+        return {
+          result: { synthetic: true, tab: tab.tab, action: "start", entries: clone(buffer.entries), lastSeq: buffer.lastSeq },
+          ...(created ? { effect: { target: key } } : {}),
+        }
       }
+      buffer ??= { entries: [], lastSeq: 0 }
       if (action === "stop") {
         return { result: { synthetic: true, tab: tab.tab, action: "stop", entries: clone(buffer.entries), lastSeq: buffer.lastSeq } }
       }
@@ -994,13 +1065,52 @@ function semanticProblems(tool: string, args: Record<string, unknown>, state: Br
     return ["the synthetic browser is disconnected"]
   }
   if (tool === "click") {
-    const hasRef = typeof args.ref === "string" && args.ref.trim() !== ""
-    const hasSelector = typeof args.selector === "string" && args.selector.trim() !== ""
-    const hasPoint = typeof args.x === "number" && Number.isFinite(args.x) && typeof args.y === "number" && Number.isFinite(args.y)
-    if (!hasRef && !hasSelector && !hasPoint) return ["click needs a non-empty ref, selector or x and y target"]
+    const hasRef = nonEmptyText(args.ref)
+    const hasSelector = nonEmptyText(args.selector)
+    if (!hasRef && !hasSelector && !pointTarget(args)) return ["click needs a non-empty ref, selector or x and y target"]
   }
-  if (tool === "webmcp" && args.action === "call" && (typeof args.name !== "string" || args.name.trim() === "")) {
-    return ["webmcp call needs a non-empty tool name"]
+  if (tool === "hover") {
+    const hasRef = nonEmptyText(args.ref)
+    const hasSelector = nonEmptyText(args.selector)
+    if (!hasRef && !hasSelector && !pointTarget(args)) return ["hover needs a non-empty ref, selector or x and y target"]
+  }
+  if (tool === "fill") {
+    if (Array.isArray(args.fields)) {
+      if (args.fields.length === 0) return ["fill fields needs at least one target"]
+      for (const entry of args.fields) {
+        if (!plain(entry)) return ["fill field entries must be objects"]
+        if (!nonEmptyText(entry.ref) && !nonEmptyText(entry.selector)) {
+          return ["fill needs a non-empty ref or selector target"]
+        }
+      }
+    } else if (!nonEmptyText(args.ref) && !nonEmptyText(args.selector)) {
+      return ["fill needs a non-empty ref or selector target"]
+    }
+  }
+  if (tool === "select" && !nonEmptyText(args.ref) && !nonEmptyText(args.selector)) {
+    return ["select needs a non-empty ref or selector target"]
+  }
+  if (tool === "webmcp") {
+    const action = typeof args.action === "string" ? args.action : "list"
+    if (action === "call") {
+      if (!nonEmptyText(args.name)) return ["webmcp call needs a non-empty tool name"]
+      if (!WEBMCP_TOOL_NAMES.has(args.name.trim())) return [`webmcp call has no tool ${args.name.trim()}`]
+    }
+  }
+  if (tool === "navigate") {
+    const action = typeof args.action === "string" ? args.action : args.url !== undefined ? "goto" : undefined
+    if (args.tab === undefined) {
+      if (action !== "goto") return ["navigate without a tab needs action goto and a url"]
+      const problem = navigateUrlProblem(args.url)
+      if (problem !== undefined) return [problem]
+    } else {
+      if (action === undefined) return ["navigate needs a non-empty url or an explicit action"]
+      if (action === "goto" && !nonEmptyText(args.url)) return ["navigate goto needs a non-empty url"]
+      if (action === "goto" || args.url !== undefined) {
+        const problem = navigateUrlProblem(args.url)
+        if (problem !== undefined) return [problem]
+      }
+    }
   }
   const withTab = !["status", "tabs", "settings"].includes(tool) && !(tool === "navigate" && args.tab === undefined)
   if (withTab) {
@@ -1021,11 +1131,34 @@ function semanticProblems(tool: string, args: Record<string, unknown>, state: Br
     const { tab } = tabOf(state, args.tab)
     if (tab.readOnly) return [`synthetic tab ${tab.tab} is read-only`]
   }
-  const refTool = ["click", "fill", "type", "press", "select", "hover", "scroll", "upload"].includes(tool)
+  const refTool = ["click", "fill", "type", "press", "select", "hover", "scroll", "upload", "screenshot", "wait_for"].includes(tool)
   if (refTool && args.ref !== undefined) {
+    if (!nonEmptyText(args.ref)) return [`${tool} ref must be non-empty`]
     try {
       const { tab } = tabOf(state, args.tab)
       ensureRef(tab, args.ref)
+      const info = tab.refs[args.ref]
+      if (tool === "fill" && info !== undefined && !FILL_CONTROL_ROLES.has(info.role)) {
+        return [`fill target ${args.ref} is not a valid form control`]
+      }
+      if (tool === "select" && info !== undefined && !SELECT_CONTROL_ROLES.has(info.role)) {
+        return [`select target ${args.ref} is not a valid form control`]
+      }
+    } catch (error) {
+      return [error instanceof Error ? error.message : String(error)]
+    }
+  }
+  if (tool === "fill" && Array.isArray(args.fields)) {
+    try {
+      const { tab } = tabOf(state, args.tab)
+      for (const entry of args.fields) {
+        if (!plain(entry) || !nonEmptyText(entry.ref)) continue
+        ensureRef(tab, entry.ref)
+        const info = tab.refs[entry.ref]
+        if (info !== undefined && !FILL_CONTROL_ROLES.has(info.role)) {
+          return [`fill target ${entry.ref} is not a valid form control`]
+        }
+      }
     } catch (error) {
       return [error instanceof Error ? error.message : String(error)]
     }
@@ -1035,14 +1168,6 @@ function semanticProblems(tool: string, args: Record<string, unknown>, state: Br
       const { tab } = tabOf(state, args.tab)
       endpointRef(args.from, tab)
       endpointRef(args.to, tab)
-    } catch (error) {
-      return [error instanceof Error ? error.message : String(error)]
-    }
-  }
-  if (tool === "fill" && Array.isArray(args.fields)) {
-    try {
-      const { tab } = tabOf(state, args.tab)
-      for (const entry of args.fields) if (plain(entry)) ensureRef(tab, entry.ref)
     } catch (error) {
       return [error instanceof Error ? error.message : String(error)]
     }
@@ -1143,23 +1268,40 @@ function freezeValue<T>(value: T, seen = new WeakSet<object>()): T {
 }
 
 function deepFrozen(value: unknown, seen = new WeakSet<object>()): boolean {
-  if (value === null || (typeof value !== "object" && typeof value !== "function")) return true
+  if (value === null) return true
+  if (typeof value === "function") return Object.isFrozen(value)
+  if (typeof value !== "object") {
+    return typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))
+  }
   const objectValue = value as object
   if (seen.has(objectValue)) return true
-  seen.add(objectValue)
   if (!Object.isFrozen(objectValue)) return false
-  if (typeof value === "function") return true
-  for (const key of Reflect.ownKeys(objectValue)) {
-    if (Array.isArray(objectValue) && key === "length") continue
+  const array = Array.isArray(objectValue)
+  const prototype = Object.getPrototypeOf(objectValue)
+  const keys = Reflect.ownKeys(objectValue)
+  if (array) {
+    if (prototype !== Array.prototype || keys.length !== (value as unknown[]).length + 1) return false
+  } else if (prototype !== Object.prototype && prototype !== null) {
+    return false
+  }
+  seen.add(objectValue)
+  for (const key of keys) {
     const descriptor = Object.getOwnPropertyDescriptor(objectValue, key)
     if (
       descriptor === undefined ||
       !("value" in descriptor) ||
-      descriptor.enumerable !== true ||
       descriptor.writable !== false ||
       descriptor.configurable !== false
     ) {
       return false
+    }
+    if (array && key === "length") {
+      if (descriptor.enumerable !== false) return false
+      continue
+    }
+    if (typeof key !== "string" || descriptor.enumerable !== true) return false
+    if (array) {
+      if (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= (value as unknown[]).length) return false
     }
     if (!deepFrozen(descriptor.value, seen)) return false
   }
@@ -1228,6 +1370,7 @@ function resultProblems(
   const fieldProblem = ownDataFieldProblem(record, PUBLIC_FIXTURE_KEYS)
   if (fieldProblem !== undefined) return [fieldProblem]
   for (const key of REQUIRED_FIXTURE_KEYS) if (!Object.hasOwn(record, key)) return [`missing field ${key}`]
+  if (!deepFrozen(record)) return ["result public contents are not recursively frozen data properties"]
   if (record.kind !== reference.kind) return ["kind"]
   if (record.plugin !== reference.plugin) return ["plugin"]
   if (!Array.isArray(record.accounts) || canonicalJson(record.accounts) !== canonicalJson(reference.accounts)) return ["accounts"]
@@ -1244,7 +1387,6 @@ function resultProblems(
     const expected = expectedMcpStatus ?? {}
     if (!plain(record.mcpStatus) || canonicalJson(record.mcpStatus) !== canonicalJson(expected)) return ["mcpStatus"]
   }
-  if (!deepFrozen(record)) return ["result public contents are not recursively frozen data properties"]
   return []
 }
 

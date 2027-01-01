@@ -44,6 +44,7 @@ let fakePath = ""
 let stateFile = ""
 let attemptsFile = ""
 let effectsFile = ""
+let traceFile = ""
 let pkgVersion = ""
 let hostCount = 0
 let originalPath: string | undefined
@@ -62,29 +63,43 @@ function resetServer(overrides?: { readonly connected?: boolean; readonly pairin
   writeStateFile(state)
   writeFileSync(attemptsFile, "[]\n")
   writeFileSync(effectsFile, "[]\n")
+  writeFileSync(traceFile, "")
   return state
+}
+
+interface BinaryCall {
+  readonly argv: readonly string[]
 }
 
 const serverState = (): BrowseFixtureState => JSON.parse(readFileSync(stateFile, "utf8")) as BrowseFixtureState
 const serverAttempts = (): BrowseMcpObservation[] => JSON.parse(readFileSync(attemptsFile, "utf8")) as BrowseMcpObservation[]
 const serverEffects = (): unknown[] => JSON.parse(readFileSync(effectsFile, "utf8")) as unknown[]
+const serverTrace = (): BinaryCall[] =>
+  readFileSync(traceFile, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as BinaryCall)
 
 interface ServerSnapshot {
   readonly state: BrowseFixtureState
   readonly attempts: BrowseMcpObservation[]
   readonly effects: unknown[]
+  readonly trace: BinaryCall[]
 }
 
 const serverSnapshot = (): ServerSnapshot => ({
   state: structuredClone(serverState()),
   attempts: structuredClone(serverAttempts()),
   effects: structuredClone(serverEffects()),
+  trace: structuredClone(serverTrace()),
 })
 
 const hostNote = "OpenCode 2.6.7 is the supported target for browse, and has not been recorded as tested yet."
+const declinedNextStep =
+  "The person declined this change, or cannot be asked in this run. Do not ask again, do not try another tool for the same change, and do not look for another way. Tell the person it was not done."
 
 const refusedMessage = (method: string) =>
-  `PERMISSION_DENIED: browse.${method} was refused: No reason was given. Next step: The person declined this change, or cannot be asked in this run. Do not ask again, do not try another tool for the same change, and do not look for another way. Tell the person it was not done.`
+  `PERMISSION_DENIED: browse.${method} was refused: No reason was given. Next step: ${declinedNextStep}`
 
 const expectedPluginStatus = () => ({
   name: "browse",
@@ -179,6 +194,7 @@ beforeAll(() => {
   stateFile = join(scratch, "state.json")
   attemptsFile = join(scratch, "attempts.json")
   effectsFile = join(scratch, "effects.json")
+  traceFile = join(scratch, "trace.jsonl")
   resetServer()
 
   fakePath = join(scratch, "synthetic-browse")
@@ -188,6 +204,7 @@ beforeAll(() => {
     `process.env.BROWSE_SYNTHETIC_STATE = ${JSON.stringify(stateFile)};`,
     `process.env.BROWSE_SYNTHETIC_ATTEMPTS = ${JSON.stringify(attemptsFile)};`,
     `process.env.BROWSE_SYNTHETIC_EFFECTS = ${JSON.stringify(effectsFile)};`,
+    `process.env.BROWSE_SYNTHETIC_TRACE = ${JSON.stringify(traceFile)};`,
     `await import(${JSON.stringify(serverScript)});`,
     "",
   ].join("\n")
@@ -221,8 +238,10 @@ async function waitFor<T>(label: string, check: () => Promise<T | undefined | fa
 interface RpcResult {
   readonly ok: boolean
   readonly output?: Record<string, unknown> | undefined
-  readonly code?: string | undefined
+  readonly _tag?: string | undefined
+  readonly type?: string | undefined
   readonly message?: string | undefined
+  readonly data?: unknown
 }
 
 interface AttemptOutcome {
@@ -380,11 +399,13 @@ async function startHost(): Promise<Host> {
         })) as { readonly output?: Record<string, unknown> } | undefined
         return { ok: true, output: answer?.output ?? {} }
       } catch (cause) {
-        const error = cause as { readonly type?: string; readonly message?: string; readonly data?: { readonly code?: string; readonly message?: string } }
+        const error = cause as { readonly _tag?: unknown; readonly type?: unknown; readonly message?: unknown; readonly data?: unknown }
         return {
           ok: false,
-          code: error.data?.code ?? error.type ?? "UNAVAILABLE",
-          message: error.data?.message ?? error.message ?? String(cause),
+          ...(typeof error?._tag === "string" ? { _tag: error._tag } : {}),
+          ...(typeof error?.type === "string" ? { type: error.type } : {}),
+          ...(error?.data === undefined ? {} : { data: structuredClone(error.data) }),
+          message: typeof error?.message === "string" ? error.message : String(cause),
         }
       }
     },
@@ -609,10 +630,22 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
         content: JSON.stringify(expectedPluginReport()),
       })
 
+      const beforeForbidden = serverSnapshot()
       const mcpOverRpc = await host.call("mcp:status", {}, { sessionID: allow })
-      expect(mcpOverRpc).toMatchObject({ ok: false, code: expect.any(String), message: expect.any(String) })
+      expect(mcpOverRpc, "full exact unknown-method RPC answer").toEqual({
+        ok: false,
+        _tag: "RpcError",
+        type: "rpc.method_not_found",
+        message: "Unknown RPC method: browse.mcp:status",
+      })
       const withAccount = await host.call("status", { account: "work" }, { sessionID: allow })
-      expect(withAccount).toMatchObject({ ok: false, code: expect.any(String), message: expect.any(String) })
+      expect(withAccount, "full exact forbidden-input RPC answer").toEqual({
+        ok: false,
+        _tag: "RpcError",
+        type: "rpc.invalid_input",
+        message: 'input: Unrecognized key: "account"',
+      })
+      expect(serverSnapshot(), "forbidden answers leave state, attempts, effects and binary trace unchanged").toEqual(beforeForbidden)
 
       // The server's own status tool and all 26 tools are callable over the raw MCP transport through the packed wrapper.
       resetServer()
@@ -760,70 +793,80 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
         expect(serverState(), `${spec.name} refused after write leaves state unchanged`).toEqual(afterWrite)
       }
 
-      // Plugin status and report are the two registered RPC methods. Each read method runs under allow, and an explicit
-      // ask on each prompts with its own action and resource before running; a declined ask refuses without a handler run.
-      resetServer()
-      const statusAllow = await host.session([...OPEN])
-      const status = await host.call("status", {}, { sessionID: statusAllow })
-      expect(status.ok).toBe(true)
-      if (status.ok) expect(status.output).toMatchObject({ name: "browse", version: pkgVersion, accounts: [] })
-      const report = await host.call("report", {}, { sessionID: statusAllow })
-      expect(report.ok).toBe(true)
-      if (report.ok) expect(report.output).toMatchObject({ version: pkgVersion, mode: "real" })
-      expect(serverAttempts(), "plugin status and report make no server attempt").toEqual([])
-      for (const method of ["status", "report"] as const) {
-        const askSession = await host.session([...OPEN, { action: `browse.${method}`, resource: "*", effect: "ask" }])
-        const beforeDecision = serverSnapshot()
-        const declined = await host.callAnswered(method, {}, askSession, "reject")
-        expect(declined.asked, `${method} asks before decline`).toBe(`browse.${method}`)
-        expect(declined.askedRequest?.resources, `${method} declined resource`).toEqual(["default:*"])
-        expect(declined.preReply, `${method} declined pre-reply snapshot`).toBeDefined()
-        expect(declined.preReply?.state, `${method} state before decline`).toEqual(beforeDecision.state)
-        expect(declined.preReply?.attempts, `${method} attempts before decline`).toEqual([])
-        expect(declined.preReply?.effects, `${method} effects before decline`).toEqual([])
-        expect(declined.result).toEqual({
-          ok: false,
-          code: "PERMISSION_DENIED",
-          message: refusedMessage(method),
-        })
-        const approved = await host.callAnswered(method, {}, askSession, "once")
-        expect(approved.asked, `${method} fresh ask before approval`).toBe(`browse.${method}`)
-        expect(approved.askedRequest?.resources, `${method} approved resource`).toEqual(["default:*"])
-        expect(approved.preReply, `${method} approved pre-reply snapshot`).toBeDefined()
-        expect(approved.preReply?.state, `${method} state before approval`).toEqual(beforeDecision.state)
-        expect(approved.preReply?.attempts, `${method} attempts before approval`).toEqual([])
-        expect(approved.preReply?.effects, `${method} effects before approval`).toEqual([])
-        expect(approved.result.ok, `${method} approved call runs`).toBe(true)
-        expect(approved.result.output, `${method} approved RPC payload`).toEqual(
-          method === "status" ? expectedPluginStatus() : expectedPluginReport(),
-        )
-        const askExecutor = await host.session([...OPEN, { action: `browse.${method}`, resource: "*", effect: "ask" }])
-        const declinedExecutor = await host.attempt(askExecutor, method, "reject", {}, `browse.${method}`)
-        expect(declinedExecutor.asked, `${method} tool asks before decline`).toBe(`browse.${method}`)
-        expect(declinedExecutor.askedRequest?.resources, `${method} tool declined resource`).toEqual(["default:*"])
-        expect(declinedExecutor.preReply?.state, `${method} tool state before decline`).toEqual(beforeDecision.state)
-        expect(declinedExecutor.preReply?.attempts, `${method} tool attempts before decline`).toEqual([])
-        expect(declinedExecutor.preReply?.effects, `${method} tool effects before decline`).toEqual([])
-        expect(declinedExecutor.ok, `${method} tool declined read`).toBe(false)
-        expect(declinedExecutor.error, `${method} exact declined tool executor payload`).toBe(`Tool.Error: ${refusedMessage(method)}`)
-        const approvedExecutor = await host.attempt(askExecutor, method, "once", {}, `browse.${method}`)
-        expect(approvedExecutor.asked, `${method} tool fresh ask`).toBe(`browse.${method}`)
-        expect(approvedExecutor.askedRequest?.resources, `${method} tool resource`).toEqual(["default:*"])
-        expect(approvedExecutor.preReply?.state, `${method} tool state before approval`).toEqual(beforeDecision.state)
-        expect(approvedExecutor.preReply?.attempts, `${method} tool attempts before approval`).toEqual([])
-        expect(approvedExecutor.preReply?.effects, `${method} tool effects before approval`).toEqual([])
-        expect(approvedExecutor.ok, `${method} tool approved read`).toBe(true)
-        const expectedRead = method === "status" ? expectedPluginStatus() : expectedPluginReport()
-        expect(approvedExecutor.result, `${method} exact approved tool executor payload`).toEqual({
-          output: expectedRead,
-          content: JSON.stringify(expectedRead),
-        })
-      }
-      expect(serverAttempts(), "plugin method asks never dispatch server tools").toEqual([])
     } finally {
       await host.close()
     }
     expect(sha256(readFileSync(join(repo, "dist", "index.js")))).toBe(committedHash)
+  }, 180_000)
+
+  test("gates plugin status and report binary calls behind permission evaluation", async () => {
+    for (const method of ["status", "report"] as const) {
+      for (const door of ["rpc", "tool"] as const) {
+        resetServer()
+        const host = await startHost()
+        try {
+          await waitFor(`setup binary trace for ${method}/${door}`, async () => {
+            const trace = serverTrace()
+            return trace.some((call) => call.argv.includes("mcp")) && trace.some((call) => call.argv.includes("--version"))
+              ? true
+              : undefined
+          })
+          const askSession = await host.session([...OPEN, { action: `browse.${method}`, resource: "*", effect: "ask" }])
+          const before = serverSnapshot()
+          expect(before.state, `${method}/${door} setup leaves state initial`).toEqual(BROWSE_INITIAL_STATE)
+          expect(before.attempts, `${method}/${door} setup makes no server attempt`).toEqual([])
+          expect(before.effects, `${method}/${door} setup records no effect`).toEqual([])
+          expect(before.trace.some((call) => call.argv[0] === "status"), `${method}/${door} setup makes no status call`).toBe(false)
+          const expectedRead = method === "status" ? expectedPluginStatus() : expectedPluginReport()
+          if (door === "rpc") {
+            const declined = await host.callAnswered(method, {}, askSession, "reject")
+            expect(declined.asked, `${method} rpc asks before decline`).toBe(`browse.${method}`)
+            expect(declined.askedRequest?.resources, `${method} rpc declined resource`).toEqual(["default:*"])
+            expect(declined.preReply, `${method} rpc decline pre-reply snapshot`).toEqual(before)
+            expect(declined.result, `${method} full exact declined RPC answer`).toEqual({
+              ok: false,
+              _tag: "RpcError",
+              type: "failed",
+              message: refusedMessage(method),
+              data: { code: "PERMISSION_DENIED", next: declinedNextStep },
+            })
+            expect(serverSnapshot(), `${method} rpc declined call leaves state, attempts, effects and binary trace unchanged`).toEqual(before)
+            const approved = await host.callAnswered(method, {}, askSession, "once")
+            expect(approved.asked, `${method} rpc fresh ask before approval`).toBe(`browse.${method}`)
+            expect(approved.askedRequest?.resources, `${method} rpc approved resource`).toEqual(["default:*"])
+            expect(approved.preReply, `${method} rpc approval pre-reply snapshot`).toEqual(before)
+            expect(approved.result.ok, `${method} rpc approved call runs`).toBe(true)
+            expect(approved.result.output, `${method} rpc approved payload`).toEqual(expectedRead)
+          } else {
+            const declined = await host.attempt(askSession, method, "reject", {}, `browse.${method}`)
+            expect(declined.asked, `${method} tool asks before decline`).toBe(`browse.${method}`)
+            expect(declined.askedRequest?.resources, `${method} tool declined resource`).toEqual(["default:*"])
+            expect(declined.preReply, `${method} tool decline pre-reply snapshot`).toEqual(before)
+            expect(declined.ok, `${method} tool declined read`).toBe(false)
+            expect(declined.error, `${method} exact declined tool executor payload`).toBe(`Tool.Error: ${refusedMessage(method)}`)
+            expect(serverSnapshot(), `${method} tool declined call leaves state, attempts, effects and binary trace unchanged`).toEqual(before)
+            const approved = await host.attempt(askSession, method, "once", {}, `browse.${method}`)
+            expect(approved.asked, `${method} tool fresh ask before approval`).toBe(`browse.${method}`)
+            expect(approved.askedRequest?.resources, `${method} tool approved resource`).toEqual(["default:*"])
+            expect(approved.preReply, `${method} tool approval pre-reply snapshot`).toEqual(before)
+            expect(approved.ok, `${method} tool approved call runs`).toBe(true)
+            expect(approved.result, `${method} exact approved tool executor payload`).toEqual({
+              output: expectedRead,
+              content: JSON.stringify(expectedRead),
+            })
+          }
+          const after = serverSnapshot()
+          expect(after.state, `${method}/${door} approved call leaves state unchanged`).toEqual(before.state)
+          expect(after.attempts, `${method}/${door} approved call makes no server attempt`).toEqual(before.attempts)
+          expect(after.effects, `${method}/${door} approved call records no effect`).toEqual(before.effects)
+          expect(after.trace.slice(before.trace.length), `${method}/${door} approved call runs the binary after the reply`).toEqual([
+            { argv: ["status", "--json"] },
+          ])
+        } finally {
+          await host.close()
+        }
+      }
+    }
   }, 180_000)
 
   test("refuses stale handles and disconnected controls through the packed host without effects or state changes", async () => {

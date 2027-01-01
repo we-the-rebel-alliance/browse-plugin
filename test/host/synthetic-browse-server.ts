@@ -2,7 +2,7 @@
 // BROWSE_SYNTHETIC_STATE, records each request at the adapter boundary before validation, records effects separately,
 // and writes the complete synthetic state back after every call. It never opens a browser, socket, extension or file
 // outside the disposable test scratch root.
-import { readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
 import type { SyntheticEffectInput, SyntheticProviderContext } from "@we-the-rebel-alliance/plugin-contract/conformance"
 import { BROWSE_PLUGIN_NAME, type BrowseFixtureState } from "../conformance/synthetic-fixture-reference.js"
 import {
@@ -15,6 +15,7 @@ import {
 const statePath = process.env.BROWSE_SYNTHETIC_STATE ?? ""
 const attemptsPath = process.env.BROWSE_SYNTHETIC_ATTEMPTS ?? ""
 const effectsPath = process.env.BROWSE_SYNTHETIC_EFFECTS ?? ""
+const tracePath = process.env.BROWSE_SYNTHETIC_TRACE ?? ""
 
 const clone = <T>(value: T): T => structuredClone(value)
 
@@ -40,6 +41,9 @@ function save(path: string, value: unknown): void {
 }
 
 const args = process.argv.slice(2)
+
+// Trace every binary invocation before any branch runs, so a permission decision can be compared with all process starts.
+if (tracePath !== "") appendFileSync(tracePath, `${JSON.stringify({ argv: [...args] })}\n`)
 
 if (args.includes("--version")) {
   process.stdout.write("0.4.0\n")

@@ -38,10 +38,10 @@ export const BROWSE_TOOL_SPECS: readonly BrowseToolSpec[] = [
   },
   { name: "snapshot", class: "read", mutates: false, arguments: { tab: 1 } },
   { name: "click", class: "write", mutates: true, arguments: { tab: 1, ref: "e1" } },
-  { name: "fill", class: "write", mutates: true, arguments: { tab: 1, ref: "e1", value: "synthetic" } },
+  { name: "fill", class: "write", mutates: true, arguments: { tab: 1, ref: "e2", value: "synthetic" } },
   { name: "type", class: "write", mutates: true, arguments: { tab: 1, text: "synthetic" } },
   { name: "press", class: "write", mutates: true, arguments: { tab: 1, key: "Enter" } },
-  { name: "select", class: "write", mutates: true, arguments: { tab: 1, ref: "e1", values: ["one"] } },
+  { name: "select", class: "write", mutates: true, arguments: { tab: 1, ref: "e3", values: ["one"] } },
   { name: "hover", class: "write", mutates: true, arguments: { tab: 1, ref: "e1" } },
   { name: "drag", class: "write", mutates: true, arguments: { tab: 1, from: { ref: "e1" }, to: { ref: "e2" } } },
   { name: "scroll", class: "write", mutates: true, arguments: { tab: 1, deltaY: 10 } },
@@ -154,6 +154,7 @@ export interface BrowseFixtureState {
 const REFS_ONE: Readonly<Record<string, BrowseFixtureRef>> = {
   e1: { role: "button", name: "Continue" },
   e2: { role: "textbox", name: "Name" },
+  e3: { role: "combobox", name: "Choice" },
 }
 const REFS_TWO: Readonly<Record<string, BrowseFixtureRef>> = {
   e9: { role: "link", name: "Sibling" },
@@ -182,7 +183,7 @@ const TAB_ONE: BrowseFixtureTab = {
   lastUsed: BROWSE_FIXTURE_NOW,
   refs: REFS_ONE,
   clicked: null,
-  fields: { e1: "" },
+  fields: { e2: "" },
   typed: "",
   pressed: [],
   selected: [],
@@ -349,7 +350,7 @@ export const BROWSE_EXPECTED_EFFECTS: Readonly<Record<string, SyntheticExpectedE
     operation: "browse.fill",
     account: BROWSE_FIXTURE_ACCOUNT,
     target: "tab-1",
-    state: { path: ["browser", "tabs", "tab-1", "fields"], before: { e1: "" }, after: { e1: "synthetic" } },
+    state: { path: ["browser", "tabs", "tab-1", "fields"], before: { e2: "" }, after: { e2: "synthetic" } },
   },
   "mcp:type": {
     operation: "browse.type",
@@ -545,7 +546,7 @@ export const BROWSE_FIXTURE_RESPONSES: Readonly<Record<string, Readonly<Record<s
     tab: 1,
     url: "https://example.test/one",
     title: "Synthetic One",
-    outline: "- button \"Continue\" [ref=e1]\n- textbox \"Name\" [ref=e2]",
+    outline: "- button \"Continue\" [ref=e1]\n- textbox \"Name\" [ref=e2]\n- combobox \"Choice\" [ref=e3]",
     refs: REFS_ONE,
   },
   click: {
@@ -560,7 +561,7 @@ export const BROWSE_FIXTURE_RESPONSES: Readonly<Record<string, Readonly<Record<s
   fill: {
     synthetic: true,
     tab: 1,
-    filled: [{ ref: "e1", value: "synthetic" }],
+    filled: [{ ref: "e2", value: "synthetic" }],
     submitted: false,
     url: "https://example.test/one",
     title: "Synthetic One",
@@ -585,7 +586,7 @@ export const BROWSE_FIXTURE_RESPONSES: Readonly<Record<string, Readonly<Record<s
     synthetic: true,
     tab: 1,
     selected: ["one"],
-    target: "e1",
+    target: "e3",
     url: "https://example.test/one",
     title: "Synthetic One",
   },

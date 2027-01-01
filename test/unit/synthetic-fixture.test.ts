@@ -230,6 +230,13 @@ describe("the programmatic Browse synthetic provider fixture", () => {
       expect(BROWSE_FIXTURE_TOOL_ARGUMENTS[spec.name], spec.name).toEqual(spec.arguments)
       expect(validateBrowseArguments(spec.name, spec.arguments), spec.name).toEqual([])
     }
+    const formRefs = BROWSE_INITIAL_STATE.browser.tabs["tab-1"]!.refs
+    expect(formRefs.e1?.role).toBe("button")
+    expect(formRefs.e2).toEqual({ role: "textbox", name: "Name" })
+    expect(formRefs.e3).toEqual({ role: "combobox", name: "Choice" })
+    expect(BROWSE_FIXTURE_TOOL_ARGUMENTS.fill?.ref).toBe("e2")
+    expect(BROWSE_FIXTURE_TOOL_ARGUMENTS.select?.ref).toBe("e3")
+    expect(BROWSE_FIXTURE_TOOL_ARGUMENTS.fill?.ref).not.toBe(BROWSE_FIXTURE_TOOL_ARGUMENTS.select?.ref)
     expect(Object.keys(manifest.methods).filter((method) => !method.startsWith("mcp:")).sort()).toEqual(["report", "status"])
     expect(manifest.methods.status?.description).not.toBe(manifest.methods["mcp:status"]?.description)
     expect(manifest.methods.status?.description).toContain("state")
@@ -419,6 +426,49 @@ describe("the programmatic Browse synthetic provider fixture", () => {
           }) as never),
         pattern: /recursively frozen/,
       },
+      {
+        label: "frozen sparse accounts",
+        make: () => createFixture(frozenFactory((record) => { record.accounts = Object.freeze(new Array(1)) as unknown[] })),
+        pattern: /recursively frozen/,
+      },
+      {
+        label: "frozen decorated accounts",
+        make: () => createFixture(frozenFactory((record) => { record.accounts = Object.freeze(Object.assign([] as unknown[], { unexpected: true })) })),
+        pattern: /recursively frozen/,
+      },
+      {
+        label: "frozen hidden decorated accounts",
+        make: () =>
+          createFixture(
+            frozenFactory((record) => {
+              const accounts = [] as unknown[]
+              Object.defineProperty(accounts, "hidden", { value: true, enumerable: false })
+              record.accounts = Object.freeze(accounts)
+            }),
+          ),
+        pattern: /recursively frozen/,
+      },
+      {
+        label: "frozen nested sparse input array",
+        make: () =>
+          createFixture(
+            frozenFactory((record) => {
+              record.inputs = Object.freeze({ extra: Object.freeze(new Array(1)) }) as unknown as Record<string, Readonly<Record<string, unknown>>>
+            }),
+          ),
+        pattern: /recursively frozen/,
+      },
+      ...([
+        ["null", null],
+        ["false", false],
+        ["zero", 0],
+        ["empty", ""],
+        ["undefined", undefined],
+      ] as const).map(([label, value]) => ({
+        label: `falsy state ${label}`,
+        make: () => createFixture(frozenFactory((record) => { record.state = value })),
+        pattern: label === "undefined" ? /SYNTHETIC_FIXTURE_INVALID:.*recursively frozen/ : /^SYNTHETIC_FIXTURE_INVALID:.*\(state\)$/,
+      })),
       { label: "old plain spread", make: () => createFixture(((received: SyntheticProviderFixtureSpec) => ({ ...received })) as never), pattern: /immutable pre-factory reference/ },
     ]
     for (const fault of faults) expect(fault.make, fault.label).toThrow(fault.pattern)
@@ -738,6 +788,26 @@ describe("the programmatic Browse synthetic provider fixture", () => {
     expect(Object.keys((extra.state.browser.tabs["tab-1"]?.clicked ?? {}) as Record<string, unknown>).sort()).toEqual(["button", "clickCount", "ref"])
   })
 
+  test("starts console capture on a new tab with one effect, lists the synthetic WebMCP tool, and appends no hidden state on refusal", async () => {
+    const state = createBrowseFixtureState()
+    const tabs = await attempt("tabs", clone(BROWSE_FIXTURE_TOOL_ARGUMENTS.tabs), { state })
+    expect(tabs.ok).toBe(true)
+    const beforeConsole = clone(state)
+    const started = await attempt("console", { tab: 3, action: "start" }, { state })
+    expect(started.ok, started.error).toBe(true)
+    expect(started.result).toEqual({ synthetic: true, tab: 3, action: "start", entries: [], lastSeq: 0 })
+    expect(started.effects).toEqual([
+      { operation: "browse.console", account: "default", target: "tab-3", detail: { tool: "console" } },
+    ])
+    expect(state.browser.console["tab-3"]).toEqual({ entries: [], lastSeq: 0 })
+    expect(state.browser.tabs["tab-3"]).toEqual(beforeConsole.browser.tabs["tab-3"])
+    const listed = await attempt("webmcp", { tab: 1, action: "list" }, { state })
+    expect(listed.ok).toBe(true)
+    expect(listed.effects).toEqual([])
+    const tools = (listed.result as { readonly tools?: readonly { readonly name?: string }[] }).tools
+    expect(tools?.map((tool) => tool.name)).toEqual(["synthetic_tool"])
+  })
+
   test("rejects unknown, foreign, malformed and stale calls, recording every attempt and applying nothing", async () => {
     const cases: readonly {
       readonly label: string
@@ -758,13 +828,30 @@ describe("the programmatic Browse synthetic provider fixture", () => {
       { label: "unknown extra argument", tool: "click", args: { tab: 1, ref: "e1", __extra: "sentinel" }, pattern: /not allowed/i },
       { label: "undeclared constructor argument", tool: "click", args: { tab: 1, ref: "e1", constructor: "sentinel" }, pattern: /constructor.*not allowed/i },
       { label: "targetless click", tool: "click", args: { tab: 1 }, pattern: /click needs a non-empty/i },
+      { label: "targetless hover", tool: "hover", args: { tab: 1 }, pattern: /hover needs a non-empty/i },
+      { label: "fill missing target", tool: "fill", args: { tab: 1, value: "x" }, pattern: /fill needs a non-empty/i },
+      { label: "fill blank ref", tool: "fill", args: { tab: 1, ref: "  ", value: "x" }, pattern: /fill (?:needs|ref)/i },
+      { label: "fill fields missing target", tool: "fill", args: { tab: 1, fields: [{ value: "x" }] }, pattern: /fill needs a non-empty/i },
+      { label: "fill fields empty", tool: "fill", args: { tab: 1, fields: [] }, pattern: /at least one target/i },
+      { label: "fill button is not a form control", tool: "fill", args: { tab: 1, ref: "e1", value: "x" }, pattern: /not a valid form control/i },
+      { label: "select missing target", tool: "select", args: { tab: 1, values: ["one"] }, pattern: /select needs a non-empty/i },
+      { label: "select textbox is not a select", tool: "select", args: { tab: 1, ref: "e2", values: ["one"] }, pattern: /not a valid form control/i },
+      { label: "navigate missing url with tab", tool: "navigate", args: { tab: 1 }, pattern: /navigate needs a non-empty url/i },
+      { label: "navigate goto missing url", tool: "navigate", args: { action: "goto", tab: 1 }, pattern: /navigate goto needs a non-empty url/i },
+      { label: "navigate new tab missing url", tool: "navigate", args: { action: "goto" }, pattern: /navigate needs a non-empty url/i },
+      { label: "navigate new tab back action", tool: "navigate", args: { action: "back", url: "https://example.test/back" }, pattern: /navigate without a tab/i },
+      { label: "navigate javascript scheme", tool: "navigate", args: { tab: 1, url: "javascript:alert(1)" }, pattern: /refuses the javascript: URL scheme/i },
+      { label: "navigate mailto scheme", tool: "navigate", args: { url: "mailto:person@example.test" }, pattern: /refuses the mailto: URL scheme/i },
       { label: "nameless webmcp call", tool: "webmcp", args: { tab: 1, action: "call" }, pattern: /webmcp call needs a non-empty tool name/i },
       { label: "blank webmcp name", tool: "webmcp", args: { tab: 1, action: "call", name: "   " }, pattern: /webmcp call needs a non-empty tool name/i },
+      { label: "unknown webmcp tool", tool: "webmcp", args: { tab: 1, action: "call", name: "missing_tool" }, pattern: /webmcp call has no tool/i },
+      { label: "stale screenshot ref", tool: "screenshot", args: { tab: 1, ref: "e-stale", path: "stale.png" }, pattern: /stale/i },
+      { label: "stale wait_for ref", tool: "wait_for", args: { tab: 1, ref: "e-stale", state: "visible" }, pattern: /stale/i },
       { label: "wrong ref type", tool: "click", args: { tab: 1, ref: 7 }, pattern: /expected string/i },
       { label: "explicit null ref", tool: "click", args: { tab: 1, ref: null }, pattern: /expected string/i },
       { label: "missing required message", tool: "handoff", args: { tab: 1 }, pattern: /message.*missing/i },
       { label: "wrong enum", tool: "settings", args: { set: { humanInput: "maybe" } }, pattern: /not one of/i },
-      { label: "nested extra argument", tool: "fill", args: { tab: 1, fields: [{ ref: "e1", value: "x", unexpected: true }] }, pattern: /not allowed/i },
+      { label: "nested extra argument", tool: "fill", args: { tab: 1, fields: [{ ref: "e2", value: "x", unexpected: true }] }, pattern: /not allowed/i },
       { label: "stale tab handle", tool: "click", args: { tab: 99, ref: "e1" }, pattern: /stale tab handle/i },
       { label: "stale ref handle", tool: "click", args: { tab: 1, ref: "e-stale" }, pattern: /stale/i },
       { label: "read-only sibling tab", tool: "click", args: { tab: 2, ref: "e9" }, pattern: /read-only/i },
