@@ -96,7 +96,8 @@ if (args.includes("--version")) {
     const state = loadState()
     const attempts = loadArray<BrowseMcpObservation>(attemptsPath)
     const effects = loadArray<SyntheticEffectInput>(effectsPath)
-    const raw = clone((input ?? {}) as Record<string, unknown>)
+    // Preserve the caller's explicit raw value, including an explicit null, at the boundary before validation.
+    const raw: unknown = clone(input)
     let last: BrowseMcpObservation | undefined
     const observer = (observation: BrowseMcpObservation) => {
       last = observation
@@ -123,7 +124,7 @@ if (args.includes("--version")) {
         {
           server: BROWSE_PLUGIN_NAME,
           tool: name,
-          arguments: raw,
+          arguments: raw as Record<string, unknown>,
         },
         context,
         observer,

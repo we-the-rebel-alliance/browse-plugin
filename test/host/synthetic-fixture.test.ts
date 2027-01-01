@@ -46,6 +46,8 @@ let attemptsFile = ""
 let effectsFile = ""
 let pkgVersion = ""
 let hostCount = 0
+let originalPath: string | undefined
+let fakeFfmpeg = ""
 const savedEnv = new Map<string, string | undefined>()
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
@@ -67,14 +69,78 @@ const serverState = (): BrowseFixtureState => JSON.parse(readFileSync(stateFile,
 const serverAttempts = (): BrowseMcpObservation[] => JSON.parse(readFileSync(attemptsFile, "utf8")) as BrowseMcpObservation[]
 const serverEffects = (): unknown[] => JSON.parse(readFileSync(effectsFile, "utf8")) as unknown[]
 
+interface ServerSnapshot {
+  readonly state: BrowseFixtureState
+  readonly attempts: BrowseMcpObservation[]
+  readonly effects: unknown[]
+}
+
+const serverSnapshot = (): ServerSnapshot => ({
+  state: structuredClone(serverState()),
+  attempts: structuredClone(serverAttempts()),
+  effects: structuredClone(serverEffects()),
+})
+
+const hostNote = "OpenCode 2.6.7 is the supported target for browse, and has not been recorded as tested yet."
+
+const refusedMessage = (method: string) =>
+  `PERMISSION_DENIED: browse.${method} was refused: No reason was given. Next step: The person declined this change, or cannot be asked in this run. Do not ask again, do not try another tool for the same change, and do not look for another way. Tell the person it was not done.`
+
+const expectedPluginStatus = () => ({
+  name: "browse",
+  version: pkgVersion,
+  host: { version: "2.6.7", range: "2.6.7", tested: [], note: hostNote },
+  state: "ready",
+  accounts: [],
+  unguardedAgents: [],
+  nextStep: null,
+})
+
+// Property order matches the handler's output object so exact tool text serialization is stable and complete.
+const expectedPluginReport = () => ({
+  version: pkgVersion,
+  state: "connected",
+  mode: "real",
+  legacy: false,
+  targets: { available: ["real"], default: "real", configured: null },
+  source: { type: "plugin", command: `${join(packageDir, "bin", "mcp.mjs")} ${fakePath} mcp` },
+  host: { version: "2.6.7", range: "2.6.7", tested: false },
+  binary: {
+    path: fakePath,
+    version: "0.4.0",
+    source: "option",
+    verified: false,
+    tested: true,
+    supported: true,
+    platform: `${process.platform}-${process.arch}`,
+  },
+  relay: { running: true, version: "0.4.0", stale: false },
+  extension: { connected: true, version: "0.1.3", pairingState: "paired", compatible: true, nextStep: null },
+  recording: { ffmpeg: { found: true, path: fakeFfmpeg, version: "7.1.1" }, toolbar: { ready: true } },
+  tools: 27,
+  unknownCount: 0,
+  unknownTools: [],
+  unguardedAgents: [],
+  access: { run: 26, ask: 0, off: 0 },
+  problems: [],
+  updates: { autoUpdate: "off", available: null },
+  nextStep: "Nothing to do.",
+  accessMode: "all",
+})
+
 beforeAll(() => {
   // Other host test files import isolate.ts, which can replace TMPDIR with a removed directory. Use it when it still
   // exists, otherwise the system temporary root, and always remove this test's own scratch directory afterwards.
-  const preferred = process.env["TMPDIR"]
+  const preferred = process.env.TMPDIR
   const tempRoot = preferred !== undefined && existsSync(preferred) ? preferred : realpathSync("/tmp")
   scratch = mkdtempSync(join(tempRoot, "browse-236-host-"))
   for (const key of ENV_KEYS) savedEnv.set(key, process.env[key])
-  for (const part of ["home", "config", "cache", "data", "state", "work", "browse-home"]) mkdirSync(join(scratch, part), { recursive: true })
+  for (const part of ["home", "config", "cache", "data", "state", "work", "browse-home", "bin"]) mkdirSync(join(scratch, part), { recursive: true })
+  originalPath = process.env.PATH
+  fakeFfmpeg = join(scratch, "bin", "ffmpeg")
+  writeFileSync(fakeFfmpeg, "#!/bin/sh\necho 'ffmpeg version 7.1.1 Copyright synthetic'\n")
+  chmodSync(fakeFfmpeg, 0o755)
+  process.env.PATH = `${join(scratch, "bin")}:${originalPath ?? ""}`
   Object.assign(process.env, {
     HOME: join(scratch, "home"),
     OPENCODE_TEST_HOME: join(scratch, "home"),
@@ -137,6 +203,8 @@ afterAll(() => {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
   }
+  if (originalPath === undefined) delete process.env.PATH
+  else process.env.PATH = originalPath
   if (scratch !== "") rmSync(scratch, { recursive: true, force: true })
 })
 
@@ -160,6 +228,7 @@ interface RpcResult {
 interface AttemptOutcome {
   readonly asked?: string | undefined
   readonly askedRequest?: Record<string, unknown> | undefined
+  readonly preReply?: ServerSnapshot | undefined
   readonly ok: boolean
   readonly result?: unknown
   readonly error?: string | undefined
@@ -182,10 +251,21 @@ interface Host {
     input: Record<string, unknown>,
     sessionID: string,
     decision: "once" | "reject",
-  ): Promise<{ readonly asked?: string | undefined; readonly askedRequest?: Record<string, unknown> | undefined; readonly result: RpcResult }>
+  ): Promise<{
+    readonly asked?: string | undefined
+    readonly askedRequest?: Record<string, unknown> | undefined
+    readonly preReply?: ServerSnapshot | undefined
+    readonly result: RpcResult
+  }>
   session(rules: readonly PermissionRule[]): Promise<string>
   toolList(): Promise<readonly ToolInfo[]>
-  attempt(sessionID: string, tool: string, decision: "once" | "reject", input: Record<string, unknown>): Promise<AttemptOutcome>
+  attempt(
+    sessionID: string,
+    tool: string,
+    decision: "once" | "reject",
+    input: Record<string, unknown>,
+    action?: string,
+  ): Promise<AttemptOutcome>
   close(): Promise<void>
 }
 
@@ -315,6 +395,7 @@ async function startHost(): Promise<Host> {
       })
       let asked: string | undefined
       let askedRequest: Record<string, unknown> | undefined
+      let preReply: ServerSnapshot | undefined
       const deadline = Date.now() + 60_000
       while (!settled && Date.now() < deadline) {
         const pending = await (opencode as unknown as {
@@ -328,6 +409,7 @@ async function startHost(): Promise<Host> {
         if (request !== undefined) {
           asked = request.action as string
           askedRequest = request
+          preReply = serverSnapshot()
           await (opencode as unknown as {
             readonly permission: { reply(input: { readonly sessionID: string; readonly requestID: string; readonly decision: string }): Promise<unknown> }
           }).permission.reply({ sessionID, requestID: request.id as string, decision })
@@ -335,7 +417,7 @@ async function startHost(): Promise<Host> {
         }
         await Promise.race([resultPromise, sleep(25)])
       }
-      return { asked, askedRequest, result: await resultPromise }
+      return { asked, askedRequest, preReply, result: await resultPromise }
     },
     async session(rules) {
       const created = await opencode.sessions.create({ location, agent: "build", permissions: [...rules] })
@@ -344,7 +426,7 @@ async function startHost(): Promise<Host> {
     async toolList() {
       return (await probes.get(work)!.tool.list()) as unknown as readonly ToolInfo[]
     },
-    async attempt(sessionID, tool, decision, input) {
+    async attempt(sessionID, tool, decision, input, expectedAction = `browse_${tool}`) {
       const executor = await waitFor(`browse_${tool} is registered`, async () =>
         ((await probes.get(work)!.tool.list()) as unknown as readonly ToolInfo[]).find((item) => item.id === `browse_${tool}`),
       )
@@ -368,6 +450,7 @@ async function startHost(): Promise<Host> {
         })
       let asked: string | undefined
       let askedRequest: Record<string, unknown> | undefined
+      let preReply: ServerSnapshot | undefined
       const deadline = Date.now() + 60_000
       while (!settled && Date.now() < deadline) {
         const pending = await (opencode as unknown as {
@@ -377,10 +460,11 @@ async function startHost(): Promise<Host> {
           }
         }).permission.list({ sessionID })
         const rows = (Array.isArray(pending) ? pending : ((pending as { readonly data?: unknown[] }).data ?? [])) as readonly Record<string, unknown>[]
-        const request = rows.find((item) => item.action === `browse_${tool}`)
+        const request = rows.find((item) => item.action === expectedAction)
         if (request !== undefined) {
           asked = request.action as string
           askedRequest = request
+          preReply = serverSnapshot()
           await (opencode as unknown as {
             readonly permission: { reply(input: { readonly sessionID: string; readonly requestID: string; readonly decision: string }): Promise<unknown> }
           }).permission.reply({ sessionID, requestID: request.id as string, decision })
@@ -389,7 +473,7 @@ async function startHost(): Promise<Host> {
         await Promise.race([run, sleep(25)])
       }
       const outcome = await Promise.race([run, sleep(60_000).then(() => ({ ok: false as const, error: "the tool call did not settle in 60 s" }))])
-      return { asked, askedRequest, ...outcome }
+      return { asked, askedRequest, preReply, ...outcome }
     },
     async close() {
       controller.abort()
@@ -493,26 +577,42 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
       expect(manifest.methods.status?.description).not.toBe(manifest.methods["mcp:status"]?.description)
 
       const allow = await host.session([...OPEN])
+      let pluginReportAnswer = await host.call("report", {}, { sessionID: allow })
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const output = pluginReportAnswer.output
+        const binary = output?.binary as { readonly version?: unknown } | undefined
+        if (pluginReportAnswer.ok && binary?.version === "0.4.0" && output?.recording !== undefined) break
+        await sleep(25)
+        pluginReportAnswer = await host.call("report", {}, { sessionID: allow })
+      }
+      expect(pluginReportAnswer.ok).toBe(true)
+      expect(pluginReportAnswer.output, "exact complete report RPC payload").toEqual(expectedPluginReport())
       const pluginStatusAnswer = await host.call("status", {}, { sessionID: allow })
       expect(pluginStatusAnswer.ok).toBe(true)
-      if (pluginStatusAnswer.ok) {
-        expect(Object.keys(pluginStatusAnswer.output ?? {}).sort()).toEqual(["accounts", "host", "name", "nextStep", "state", "unguardedAgents", "version"])
-        expect(pluginStatusAnswer.output).toMatchObject({ name: "browse", version: pkgVersion, accounts: [], unguardedAgents: [] })
-        expect(pluginStatusAnswer.output).not.toHaveProperty("connected")
-        expect(pluginStatusAnswer.output).not.toHaveProperty("relay")
-        expect(pluginStatusAnswer.output).not.toHaveProperty("tabs")
-      }
-      const pluginReportAnswer = await host.call("report", {}, { sessionID: allow })
-      expect(pluginReportAnswer.ok).toBe(true)
-      if (pluginReportAnswer.ok) {
-        expect(pluginReportAnswer.output).toMatchObject({ version: pkgVersion, mode: "real", unguardedAgents: [] })
-        expect(pluginReportAnswer.output).not.toHaveProperty("connected")
-        expect(pluginReportAnswer.output).not.toHaveProperty("accounts")
-      }
+      expect(pluginStatusAnswer.output, "exact complete status RPC payload").toEqual(expectedPluginStatus())
+      expect(pluginStatusAnswer.output).not.toHaveProperty("connected")
+      expect(pluginStatusAnswer.output).not.toHaveProperty("relay")
+      expect(pluginStatusAnswer.output).not.toHaveProperty("tabs")
+
+      const statusExecutor = await host.attempt(allow, "status", "reject", {}, "browse.status")
+      expect(statusExecutor.asked).toBeUndefined()
+      expect(statusExecutor.ok).toBe(true)
+      expect(statusExecutor.result, "exact complete registered status executor payload").toEqual({
+        output: expectedPluginStatus(),
+        content: JSON.stringify(expectedPluginStatus()),
+      })
+      const reportExecutor = await host.attempt(allow, "report", "reject", {}, "browse.report")
+      expect(reportExecutor.asked).toBeUndefined()
+      expect(reportExecutor.ok).toBe(true)
+      expect(reportExecutor.result, "exact complete registered report executor payload").toEqual({
+        output: expectedPluginReport(),
+        content: JSON.stringify(expectedPluginReport()),
+      })
+
       const mcpOverRpc = await host.call("mcp:status", {}, { sessionID: allow })
-      expect(mcpOverRpc.ok).toBe(false)
+      expect(mcpOverRpc).toMatchObject({ ok: false, code: expect.any(String), message: expect.any(String) })
       const withAccount = await host.call("status", { account: "work" }, { sessionID: allow })
-      expect(withAccount.ok).toBe(false)
+      expect(withAccount).toMatchObject({ ok: false, code: expect.any(String), message: expect.any(String) })
 
       // The server's own status tool and all 26 tools are callable over the raw MCP transport through the packed wrapper.
       resetServer()
@@ -534,9 +634,23 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
         expect(serverState()).toEqual(BROWSE_INITIAL_STATE)
 
         const unknown = structured(await client.request("tools/call", { name: "not_a_method", arguments: {} }))
-        expect(unknown?.isError).toBe(true)
+        expect(unknown).toEqual({
+          content: [{ type: "text", text: "UNAVAILABLE: synthetic browse fixture has no tool not_a_method." }],
+          isError: true,
+        })
         expect(serverAttempts()).toHaveLength(2)
         expect(serverAttempts()[1]).toMatchObject({ server: "browse", tool: "not_a_method", arguments: {}, ok: false })
+        expect(serverState()).toEqual(BROWSE_INITIAL_STATE)
+
+        resetServer()
+        const explicitNull = structured(await client.request("tools/call", { name: "status", arguments: null }))
+        expect(explicitNull).toEqual({
+          content: [{ type: "text", text: "UNAVAILABLE: invalid status fixture request: $: arguments must be an object" }],
+          isError: true,
+        })
+        expect(serverAttempts()).toEqual([
+          { server: "browse", tool: "status", arguments: null, ok: false, error: expect.stringMatching(/arguments must be an object/i) },
+        ])
         expect(serverState()).toEqual(BROWSE_INITIAL_STATE)
 
         // Controlled disconnected status over the same raw MCP path.
@@ -576,7 +690,14 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
         const declined = await host.attempt(askSession, spec.name, "reject", args)
         expect(declined.asked, `${spec.name} asked before decline`).toBe(action)
         expect(declined.askedRequest?.resources, `${spec.name} declined resource`).toEqual(["*"])
+        expect(declined.preReply, `${spec.name} decline pre-reply snapshot`).toBeDefined()
+        expect(declined.preReply?.state, `${spec.name} state unchanged before decline`).toEqual(before)
+        expect(declined.preReply?.attempts, `${spec.name} exact pre-reply attempts before decline`).toEqual(
+          spec.name === "webmcp" ? [lookupAttempt] : [],
+        )
+        expect(declined.preReply?.effects, `${spec.name} no effect before decline`).toEqual([])
         expect(declined.ok, `${spec.name} declined call does not run`).toBe(false)
+        expect(declined.error, `${spec.name} exact declined tool refusal payload`).toBe("Tool.Error: ")
         const attemptsAfterDecline = serverAttempts()
         expect(attemptsAfterDecline, `${spec.name} declined only allows a read lookup`).toEqual(
           spec.name === "webmcp" ? [lookupAttempt] : [],
@@ -587,6 +708,13 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
         const approved = await host.attempt(askSession, spec.name, "once", args)
         expect(approved.asked, `${spec.name} fresh ask before approval`).toBe(action)
         expect(approved.askedRequest?.resources, `${spec.name} approved resource`).toEqual(["*"])
+        expect(approved.preReply, `${spec.name} approval pre-reply snapshot`).toBeDefined()
+        expect(approved.preReply?.state, `${spec.name} state unchanged before approval`).toEqual(before)
+        expect(approved.preReply?.attempts, `${spec.name} exact pre-reply attempts before approval`).toEqual([
+          ...attemptsAfterDecline,
+          ...(spec.name === "webmcp" ? [lookupAttempt] : []),
+        ])
+        expect(approved.preReply?.effects, `${spec.name} no effect before approval`).toEqual([])
         expect(approved.ok, `${spec.name} approved call succeeds: ${approved.ok ? "" : approved.error}`).toBe(true)
         const attemptsAfterWrite = serverAttempts()
         expect(attemptsAfterWrite, `${spec.name} exact attempts including mutation once`).toEqual([
@@ -595,6 +723,10 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
           { server: "browse", tool: spec.name, arguments: args, ok: true },
         ])
         const effectsAfterWrite = serverEffects()
+        expect(approved.result, `${spec.name} exact complete tool result payload`).toEqual({
+          output: BROWSE_FIXTURE_RESPONSES[spec.name],
+          content: [{ type: "text", text: JSON.stringify(BROWSE_FIXTURE_RESPONSES[spec.name]) }],
+        })
         if (spec.mutates) {
           expect(expected, `${spec.name} expected effect exists`).toBeDefined()
           expect(effectsAfterWrite, `${spec.name} exactly one effect`).toEqual([
@@ -603,13 +735,6 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
           const after = serverState()
           expect(sameJson(after, applyExpectedTransition(before, expected!)), `${spec.name} complete state transition`).toBe(true)
           expect(after.browser.tabs["tab-2"], `${spec.name} sibling tab unchanged`).toEqual(before.browser.tabs["tab-2"])
-          const resultStructured = (approved.result as { readonly structuredContent?: Record<string, unknown>; readonly output?: unknown } | undefined)
-          const payload =
-            resultStructured?.structuredContent ??
-            (resultStructured?.output !== undefined && typeof resultStructured.output === "object" && resultStructured.output !== null
-              ? (resultStructured.output as { readonly structuredContent?: Record<string, unknown> }).structuredContent
-              : undefined)
-          if (payload !== undefined) expect(payload, `${spec.name} complete synthetic response`).toEqual(BROWSE_FIXTURE_RESPONSES[spec.name])
         } else {
           expect(expected, `${spec.name} read has no expected effect`).toBeUndefined()
           expect(effectsAfterWrite, `${spec.name} read records no effect`).toEqual([])
@@ -620,7 +745,14 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
         const refusedAfterWrite = await host.attempt(askSession, spec.name, "reject", args)
         expect(refusedAfterWrite.asked, `${spec.name} fresh ask after applied write`).toBe(action)
         expect(refusedAfterWrite.askedRequest?.resources, `${spec.name} refused after write resource`).toEqual(["*"])
+        expect(refusedAfterWrite.preReply, `${spec.name} refusal pre-reply snapshot`).toBeDefined()
+        expect(refusedAfterWrite.preReply?.state, `${spec.name} complete state unchanged before refusal`).toEqual(afterWrite)
+        expect(refusedAfterWrite.preReply?.attempts, `${spec.name} exact pre-reply attempts before refusal`).toEqual(
+          spec.name === "webmcp" ? [...attemptsAfterWrite, lookupAttempt] : attemptsAfterWrite,
+        )
+        expect(refusedAfterWrite.preReply?.effects, `${spec.name} no effect before refusal`).toEqual(effectsAfterWrite)
         expect(refusedAfterWrite.ok, `${spec.name} refused after write does not run`).toBe(false)
+        expect(refusedAfterWrite.error, `${spec.name} exact refused-after-write tool payload`).toBe("Tool.Error: ")
         expect(serverAttempts(), `${spec.name} refused after write adds no mutation attempt`).toEqual(
           spec.name === "webmcp" ? [...attemptsAfterWrite, lookupAttempt] : attemptsAfterWrite,
         )
@@ -641,14 +773,51 @@ describe("the synthetic Browse fixture on the packed OpenCode 2.6.7 host", () =>
       expect(serverAttempts(), "plugin status and report make no server attempt").toEqual([])
       for (const method of ["status", "report"] as const) {
         const askSession = await host.session([...OPEN, { action: `browse.${method}`, resource: "*", effect: "ask" }])
+        const beforeDecision = serverSnapshot()
         const declined = await host.callAnswered(method, {}, askSession, "reject")
         expect(declined.asked, `${method} asks before decline`).toBe(`browse.${method}`)
         expect(declined.askedRequest?.resources, `${method} declined resource`).toEqual(["default:*"])
-        expect(declined.result.ok, `${method} declined call does not run`).toBe(false)
+        expect(declined.preReply, `${method} declined pre-reply snapshot`).toBeDefined()
+        expect(declined.preReply?.state, `${method} state before decline`).toEqual(beforeDecision.state)
+        expect(declined.preReply?.attempts, `${method} attempts before decline`).toEqual([])
+        expect(declined.preReply?.effects, `${method} effects before decline`).toEqual([])
+        expect(declined.result).toEqual({
+          ok: false,
+          code: "PERMISSION_DENIED",
+          message: refusedMessage(method),
+        })
         const approved = await host.callAnswered(method, {}, askSession, "once")
         expect(approved.asked, `${method} fresh ask before approval`).toBe(`browse.${method}`)
         expect(approved.askedRequest?.resources, `${method} approved resource`).toEqual(["default:*"])
+        expect(approved.preReply, `${method} approved pre-reply snapshot`).toBeDefined()
+        expect(approved.preReply?.state, `${method} state before approval`).toEqual(beforeDecision.state)
+        expect(approved.preReply?.attempts, `${method} attempts before approval`).toEqual([])
+        expect(approved.preReply?.effects, `${method} effects before approval`).toEqual([])
         expect(approved.result.ok, `${method} approved call runs`).toBe(true)
+        expect(approved.result.output, `${method} approved RPC payload`).toEqual(
+          method === "status" ? expectedPluginStatus() : expectedPluginReport(),
+        )
+        const askExecutor = await host.session([...OPEN, { action: `browse.${method}`, resource: "*", effect: "ask" }])
+        const declinedExecutor = await host.attempt(askExecutor, method, "reject", {}, `browse.${method}`)
+        expect(declinedExecutor.asked, `${method} tool asks before decline`).toBe(`browse.${method}`)
+        expect(declinedExecutor.askedRequest?.resources, `${method} tool declined resource`).toEqual(["default:*"])
+        expect(declinedExecutor.preReply?.state, `${method} tool state before decline`).toEqual(beforeDecision.state)
+        expect(declinedExecutor.preReply?.attempts, `${method} tool attempts before decline`).toEqual([])
+        expect(declinedExecutor.preReply?.effects, `${method} tool effects before decline`).toEqual([])
+        expect(declinedExecutor.ok, `${method} tool declined read`).toBe(false)
+        expect(declinedExecutor.error, `${method} exact declined tool executor payload`).toBe(`Tool.Error: ${refusedMessage(method)}`)
+        const approvedExecutor = await host.attempt(askExecutor, method, "once", {}, `browse.${method}`)
+        expect(approvedExecutor.asked, `${method} tool fresh ask`).toBe(`browse.${method}`)
+        expect(approvedExecutor.askedRequest?.resources, `${method} tool resource`).toEqual(["default:*"])
+        expect(approvedExecutor.preReply?.state, `${method} tool state before approval`).toEqual(beforeDecision.state)
+        expect(approvedExecutor.preReply?.attempts, `${method} tool attempts before approval`).toEqual([])
+        expect(approvedExecutor.preReply?.effects, `${method} tool effects before approval`).toEqual([])
+        expect(approvedExecutor.ok, `${method} tool approved read`).toBe(true)
+        const expectedRead = method === "status" ? expectedPluginStatus() : expectedPluginReport()
+        expect(approvedExecutor.result, `${method} exact approved tool executor payload`).toEqual({
+          output: expectedRead,
+          content: JSON.stringify(expectedRead),
+        })
       }
       expect(serverAttempts(), "plugin method asks never dispatch server tools").toEqual([])
     } finally {

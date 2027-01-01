@@ -16,10 +16,11 @@
  * claiming a real browser, real provider or release qualification.
  */
 import { readFileSync } from "node:fs"
-import { syntheticProviderFixture } from "@we-the-rebel-alliance/plugin-contract/conformance"
+import { isTrustedSyntheticFixture, syntheticProviderFixture } from "@we-the-rebel-alliance/plugin-contract/conformance"
 import type {
   SyntheticAsk,
   SyntheticAskDecision,
+  SyntheticExpectedEffect,
   SyntheticMcpCall,
   SyntheticProviderContext,
   SyntheticProviderFixture,
@@ -128,12 +129,17 @@ function schemaProblems(schema: Readonly<Record<string, unknown>>, value: unknow
     const properties = plain(schema.properties) ? schema.properties : {}
     const required = Array.isArray(schema.required) ? schema.required.filter((key): key is string => typeof key === "string") : []
     for (const key of required) if (!Object.hasOwn(value, key)) problems.push(`${path}.${key}: missing`)
-    for (const [key, item] of Object.entries(value)) {
-      const property = properties[key]
+    const record = value as Record<PropertyKey, unknown>
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        problems.push(`${path}: symbol key ${String(key)} not allowed`)
+        continue
+      }
+      const property = Object.hasOwn(properties, key) ? properties[key] : undefined
       if (property === undefined) {
         if (schema.additionalProperties === false) problems.push(`${path}.${key}: not allowed`)
       } else if (plain(property)) {
-        problems.push(...schemaProblems(property, item, `${path}.${key}`))
+        problems.push(...schemaProblems(property, record[key], `${path}.${key}`))
       }
     }
   }
@@ -180,7 +186,11 @@ function checkOptions(value: unknown, where: string): void {
   }
 }
 
-function checkControls(controls: BrowseFixtureControls): BrowseFixtureControls {
+function checkControls(controls: unknown): BrowseFixtureControls {
+  if (!plain(controls)) throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture controls must be an object")
+  for (const key of Object.keys(controls)) {
+    if (key !== "options" && key !== "mcpStatus") throw new Error(`SYNTHETIC_FIXTURE_INVALID: controls has unknown field ${key}`)
+  }
   if (controls.options !== undefined) checkOptions(controls.options, "options")
   if (controls.mcpStatus !== undefined) {
     if (!plain(controls.mcpStatus)) throw new Error("SYNTHETIC_FIXTURE_INVALID: mcpStatus must be a map")
@@ -206,7 +216,7 @@ function checkControls(controls: BrowseFixtureControls): BrowseFixtureControls {
       }
     }
   }
-  return controls
+  return controls as BrowseFixtureControls
 }
 
 interface ExtendedBrowseFixtureSpec extends SyntheticProviderFixtureSpec {
@@ -387,14 +397,21 @@ function executeTool(tool: string, args: Record<string, unknown>, state: BrowseF
   switch (tool) {
     case "status": {
       if (!browser.connected) {
+        // Derive the disconnected answer from the controlled state, not from the immutable response reference.
         return {
-          result: clone(BROWSE_FIXTURE_REFERENCE.disconnectedStatus as Readonly<Record<string, unknown>>),
+          result: {
+            synthetic: BROWSE_FIXTURE_SYNTHETIC,
+            connected: false,
+            pairingState: browser.pairingState,
+            nextStep: browser.nextStep,
+            tabs: [],
+          },
         }
       }
       return {
         result: {
           synthetic: BROWSE_FIXTURE_SYNTHETIC,
-          connected: browser.connected,
+          connected: true,
           pairingState: browser.pairingState,
           nextStep: browser.nextStep,
           tabs: Object.values(browser.tabs).map(tabSummary),
@@ -976,6 +993,15 @@ function semanticProblems(tool: string, args: Record<string, unknown>, state: Br
   if (tool !== "status" && browser.connected !== true) {
     return ["the synthetic browser is disconnected"]
   }
+  if (tool === "click") {
+    const hasRef = typeof args.ref === "string" && args.ref.trim() !== ""
+    const hasSelector = typeof args.selector === "string" && args.selector.trim() !== ""
+    const hasPoint = typeof args.x === "number" && Number.isFinite(args.x) && typeof args.y === "number" && Number.isFinite(args.y)
+    if (!hasRef && !hasSelector && !hasPoint) return ["click needs a non-empty ref, selector or x and y target"]
+  }
+  if (tool === "webmcp" && args.action === "call" && (typeof args.name !== "string" || args.name.trim() === "")) {
+    return ["webmcp call needs a non-empty tool name"]
+  }
   const withTab = !["status", "tabs", "settings"].includes(tool) && !(tool === "navigate" && args.tab === undefined)
   if (withTab) {
     try {
@@ -1030,12 +1056,19 @@ function semanticProblems(tool: string, args: Record<string, unknown>, state: Br
 }
 
 async function callBrowseMcp(call: SyntheticMcpCall, context: SyntheticProviderContext, observe?: (observation: BrowseMcpObservation) => void): Promise<unknown> {
-  const rawArguments = clone(call.arguments)
+  // Preserve the caller's exact raw values, including explicit nulls, in the boundary request before validation.
+  const rawArguments: unknown = call.arguments
+  let recordedArguments: unknown = rawArguments
+  try {
+    recordedArguments = clone(rawArguments)
+  } catch {
+    recordedArguments = rawArguments
+  }
   const observation: BrowseMcpObservation = {
     server: call.server,
     ...(Object.hasOwn(call, "account") ? { account: call.account } : {}),
     tool: call.tool,
-    arguments: rawArguments,
+    arguments: recordedArguments,
     ok: false,
   }
   observe?.(observation)
@@ -1084,54 +1117,181 @@ async function callBrowseMcp(call: SyntheticMcpCall, context: SyntheticProviderC
   }
 }
 
-function expectedFixtureFields() {
-  return {
-    plugin: BROWSE_FIXTURE_REFERENCE.plugin,
-    accountsJson: canonicalJson(BROWSE_FIXTURE_REFERENCE.accounts),
-    stateJson: canonicalJson(BROWSE_FIXTURE_REFERENCE.state),
-    inputsJson: canonicalJson(BROWSE_FIXTURE_REFERENCE.inputs),
-    expectedEffectsJson: canonicalJson(BROWSE_FIXTURE_REFERENCE.expectedEffects),
-    toolsJson: canonicalJson(BROWSE_FIXTURE_REFERENCE.mcpTools),
-  }
+interface FixtureExpectation {
+  readonly kind: "synthetic-provider-fixture"
+  readonly plugin: string
+  readonly accounts: readonly unknown[]
+  readonly state: Readonly<Record<string, unknown>>
+  readonly inputs: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  readonly expectedEffects: Readonly<Record<string, SyntheticExpectedEffect>>
 }
 
-function specProblems(spec: SyntheticProviderFixtureSpec, controls: BrowseFixtureControls, expected: ReturnType<typeof expectedFixtureFields>): string[] {
+const PUBLIC_FIXTURE_KEYS = ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects", "options", "mcpStatus"] as const
+const REQUIRED_FIXTURE_KEYS = ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"] as const
+
+function freezeValue<T>(value: T, seen = new WeakSet<object>()): T {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return value
+  if (typeof value === "function") return Object.freeze(value) as T
+  const objectValue = value as object
+  if (seen.has(objectValue)) return value
+  seen.add(objectValue)
+  for (const key of Reflect.ownKeys(objectValue)) {
+    const descriptor = Object.getOwnPropertyDescriptor(objectValue, key)
+    if (descriptor !== undefined && "value" in descriptor) freezeValue(descriptor.value, seen)
+  }
+  return Object.freeze(objectValue) as T
+}
+
+function deepFrozen(value: unknown, seen = new WeakSet<object>()): boolean {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return true
+  const objectValue = value as object
+  if (seen.has(objectValue)) return true
+  seen.add(objectValue)
+  if (!Object.isFrozen(objectValue)) return false
+  if (typeof value === "function") return true
+  for (const key of Reflect.ownKeys(objectValue)) {
+    if (Array.isArray(objectValue) && key === "length") continue
+    const descriptor = Object.getOwnPropertyDescriptor(objectValue, key)
+    if (
+      descriptor === undefined ||
+      !("value" in descriptor) ||
+      descriptor.enumerable !== true ||
+      descriptor.writable !== false ||
+      descriptor.configurable !== false
+    ) {
+      return false
+    }
+    if (!deepFrozen(descriptor.value, seen)) return false
+  }
+  return true
+}
+
+function ownDataFieldProblem(record: Record<string, unknown>, allowed: readonly string[]): string | undefined {
+  for (const key of Reflect.ownKeys(record)) {
+    if (typeof key !== "string") return `unexpected symbol field ${String(key)}`
+    if (!allowed.includes(key)) return `unexpected field ${key}`
+    const descriptor = Object.getOwnPropertyDescriptor(record, key)
+    if (
+      descriptor === undefined ||
+      !("value" in descriptor) ||
+      descriptor.enumerable !== true ||
+      descriptor.writable !== false ||
+      descriptor.configurable !== false
+    ) {
+      return `field ${key} must be an enumerable frozen data property`
+    }
+  }
+  return undefined
+}
+
+function specProblems(
+  spec: SyntheticProviderFixtureSpec,
+  reference: FixtureExpectation,
+  expectedOptions: Readonly<Record<string, unknown>> | undefined,
+  expectedMcpStatus: Readonly<Record<string, BrowseMcpStatus>> | undefined,
+): string[] {
   const problems: string[] = []
-  if (spec.plugin !== expected.plugin) problems.push("plugin")
-  if (canonicalJson(spec.accounts ?? []) !== expected.accountsJson) problems.push("accounts")
-  if (canonicalJson(spec.state ?? {}) !== expected.stateJson) problems.push("state")
-  if (canonicalJson(spec.inputs ?? {}) !== expected.inputsJson) problems.push("inputs")
-  if (canonicalJson(spec.expectedEffects ?? {}) !== expected.expectedEffectsJson) problems.push("expectedEffects")
-  if (canonicalJson(spec.mcp?.tools ?? []) !== expected.toolsJson) problems.push("mcp.tools")
+  if (!deepFrozen(spec)) problems.push("spec is not recursively frozen")
+  if (spec.plugin !== reference.plugin) problems.push("plugin")
+  if (canonicalJson(spec.accounts ?? []) !== canonicalJson(reference.accounts)) problems.push("accounts")
+  if (canonicalJson(spec.state ?? {}) !== canonicalJson(reference.state)) problems.push("state")
+  if (canonicalJson(spec.inputs ?? {}) !== canonicalJson(reference.inputs)) problems.push("inputs")
+  if (canonicalJson(spec.expectedEffects ?? {}) !== canonicalJson(reference.expectedEffects)) problems.push("expectedEffects")
+  if (canonicalJson(spec.mcp?.tools ?? []) !== canonicalJson(BROWSE_FIXTURE_REFERENCE.mcpTools)) problems.push("mcp.tools")
   if (spec.mcp?.call !== callBrowseMcp) problems.push("mcp.call")
   if (spec.answerAsk !== browseAnswerAsk) problems.push("answerAsk")
   if (spec.fetch !== undefined) problems.push("fetch")
   if (spec.uncertain !== undefined) problems.push("uncertain")
   const extended = spec as ExtendedBrowseFixtureSpec
-  if (canonicalJson(extended.options) !== canonicalJson(controls.options)) problems.push("options")
-  if (canonicalJson(extended.mcpStatus) !== canonicalJson(controls.mcpStatus)) problems.push("mcpStatus")
+  if (expectedOptions === undefined) {
+    if (Object.hasOwn(extended, "options")) problems.push("options")
+  } else if (extended.options === undefined || canonicalJson(extended.options) !== canonicalJson(expectedOptions)) {
+    problems.push("options")
+  }
+  if (expectedMcpStatus === undefined) {
+    if (Object.hasOwn(extended, "mcpStatus")) problems.push("mcpStatus")
+  } else if (extended.mcpStatus === undefined || canonicalJson(extended.mcpStatus) !== canonicalJson(expectedMcpStatus)) {
+    problems.push("mcpStatus")
+  }
   return problems
 }
 
-function resultProblems(result: unknown, expected: ReturnType<typeof expectedFixtureFields>): string[] {
-  if (typeof result !== "object" || result === null) return ["result is not a trusted synthetic fixture object"]
-  if (!Object.isFrozen(result)) return ["result is not frozen by a public syntheticProviderFixture factory"]
-  const fixture = result as Partial<SyntheticProviderFixture> & Record<string, unknown>
+function resultProblems(
+  result: unknown,
+  reference: FixtureExpectation,
+  expectedOptions: Readonly<Record<string, unknown>> | undefined,
+  expectedMcpStatus: Readonly<Record<string, BrowseMcpStatus>> | undefined,
+): string[] {
+  if (!plain(result)) return ["result is not an object"]
+  const record = result as Record<string, unknown>
+  if (!Object.isFrozen(record)) return ["result is not frozen"]
+  const fieldProblem = ownDataFieldProblem(record, PUBLIC_FIXTURE_KEYS)
+  if (fieldProblem !== undefined) return [fieldProblem]
+  for (const key of REQUIRED_FIXTURE_KEYS) if (!Object.hasOwn(record, key)) return [`missing field ${key}`]
+  if (record.kind !== reference.kind) return ["kind"]
+  if (record.plugin !== reference.plugin) return ["plugin"]
+  if (!Array.isArray(record.accounts) || canonicalJson(record.accounts) !== canonicalJson(reference.accounts)) return ["accounts"]
+  if (!plain(record.state) || canonicalJson(record.state) !== canonicalJson(reference.state)) return ["state"]
+  if (!plain(record.inputs) || canonicalJson(record.inputs) !== canonicalJson(reference.inputs)) return ["inputs"]
+  if (!plain(record.expectedEffects) || canonicalJson(record.expectedEffects) !== canonicalJson(reference.expectedEffects)) {
+    return ["expectedEffects"]
+  }
+  if (Object.hasOwn(record, "options")) {
+    const expected = expectedOptions ?? {}
+    if (!plain(record.options) || canonicalJson(record.options) !== canonicalJson(expected)) return ["options"]
+  }
+  if (Object.hasOwn(record, "mcpStatus")) {
+    const expected = expectedMcpStatus ?? {}
+    if (!plain(record.mcpStatus) || canonicalJson(record.mcpStatus) !== canonicalJson(expected)) return ["mcpStatus"]
+  }
+  if (!deepFrozen(record)) return ["result public contents are not recursively frozen data properties"]
+  return []
+}
+
+interface SpecSnapshot {
+  readonly plugin: string
+  readonly accounts: string
+  readonly state: string
+  readonly inputs: string
+  readonly expectedEffects: string
+  readonly tools: string
+  readonly answerAsk: unknown
+  readonly call: unknown
+  readonly options: string
+  readonly mcpStatus: string
+}
+
+function specSnapshot(spec: SyntheticProviderFixtureSpec): SpecSnapshot {
+  const extended = spec as ExtendedBrowseFixtureSpec
+  return {
+    plugin: spec.plugin,
+    accounts: canonicalJson(spec.accounts ?? []),
+    state: canonicalJson(spec.state ?? {}),
+    inputs: canonicalJson(spec.inputs ?? {}),
+    expectedEffects: canonicalJson(spec.expectedEffects ?? {}),
+    tools: canonicalJson(spec.mcp?.tools ?? []),
+    answerAsk: spec.answerAsk,
+    call: spec.mcp?.call,
+    options: Object.hasOwn(extended, "options") ? canonicalJson(extended.options) : "absent",
+    mcpStatus: Object.hasOwn(extended, "mcpStatus") ? canonicalJson(extended.mcpStatus) : "absent",
+  }
+}
+
+function snapshotProblems(before: SpecSnapshot, after: SpecSnapshot): string[] {
   const problems: string[] = []
-  if (fixture.kind !== "synthetic-provider-fixture") problems.push("kind")
-  if (fixture.plugin !== expected.plugin) problems.push("plugin")
-  if (canonicalJson(fixture.accounts ?? []) !== expected.accountsJson) problems.push("accounts")
-  if (canonicalJson(fixture.state ?? {}) !== expected.stateJson) problems.push("state")
-  if (canonicalJson(fixture.inputs ?? {}) !== expected.inputsJson) problems.push("inputs")
-  if (canonicalJson(fixture.expectedEffects ?? {}) !== expected.expectedEffectsJson) problems.push("expectedEffects")
+  for (const key of Object.keys(before) as readonly (keyof SpecSnapshot)[]) {
+    if (before[key] !== after[key]) problems.push(key)
+  }
   return problems
 }
 
 /**
- * Build the exact fixture with any matching public `syntheticProviderFixture` factory. The immutable reference is
- * captured before invoking the supplied factory, the input spec is checked before the factory sees it, and the
- * returned public fixture is compared with the captured reference including its plugin identity. Newer-kit opt-in
- * controls (`options`, `mcpStatus`) are validated and passed through without widening authority on the pinned factory.
+ * Build the exact fixture with any matching public `syntheticProviderFixture` factory. The independent complete
+ * pre-factory expectation and the supplied spec (including callbacks and opt-in controls) are cloned and deeply frozen
+ * before the factory runs; the factory receives the spec as its sole argument once. The returned public fixture is
+ * checked for exact own enumerable frozen data descriptors, exact public fields, recursive freezing, absent uncertainty
+ * and allowed `options`/`mcpStatus` values. Trust lives in the caller's matching kit verifier, never in a marker copied
+ * here; hidden adapters and tool declarations are verified through an instrumented copy of the originating kit.
  */
 export function createFixture(factory?: BrowseFixtureFactory, controls?: BrowseFixtureControls): SyntheticProviderFixture
 export function createFixture(controls: BrowseFixtureControls): SyntheticProviderFixture
@@ -1141,28 +1301,51 @@ export function createFixture(
 ): SyntheticProviderFixture {
   const factory = typeof factoryOrControls === "function" ? factoryOrControls : syntheticProviderFixture
   const controls = checkControls(typeof factoryOrControls === "function" ? maybeControls : factoryOrControls)
-  const expected = expectedFixtureFields()
-  const spec: ExtendedBrowseFixtureSpec = {
-    plugin: expected.plugin,
+  const reference = freezeValue<FixtureExpectation>({
+    kind: "synthetic-provider-fixture",
+    plugin: BROWSE_FIXTURE_REFERENCE.plugin,
+    accounts: clone(BROWSE_FIXTURE_REFERENCE.accounts) as readonly unknown[],
     state: clone(BROWSE_FIXTURE_REFERENCE.state) as unknown as Record<string, unknown>,
     inputs: clone(BROWSE_FIXTURE_REFERENCE.inputs),
     expectedEffects: clone(BROWSE_FIXTURE_REFERENCE.expectedEffects),
+  })
+  const referenceJson = canonicalJson(reference)
+  const expectedOptions = controls.options === undefined ? undefined : freezeValue(clone(controls.options))
+  const expectedMcpStatus = controls.mcpStatus === undefined ? undefined : freezeValue(clone(controls.mcpStatus))
+  const spec: ExtendedBrowseFixtureSpec = freezeValue({
+    plugin: reference.plugin,
+    accounts: clone(reference.accounts) as SyntheticProviderFixtureSpec["accounts"],
+    state: clone(reference.state),
+    inputs: clone(reference.inputs),
+    expectedEffects: clone(reference.expectedEffects) as SyntheticProviderFixtureSpec["expectedEffects"],
     answerAsk: browseAnswerAsk,
     mcp: {
       tools: clone(BROWSE_FIXTURE_REFERENCE.mcpTools),
       call: callBrowseMcp,
     },
-    ...(controls.options === undefined ? {} : { options: clone(controls.options) }),
-    ...(controls.mcpStatus === undefined ? {} : { mcpStatus: clone(controls.mcpStatus) }),
-  }
-  const beforeProblems = specProblems(spec, controls, expected)
+    ...(expectedOptions === undefined ? {} : { options: clone(expectedOptions) }),
+    ...(expectedMcpStatus === undefined ? {} : { mcpStatus: clone(expectedMcpStatus) }),
+  })
+  const beforeProblems = specProblems(spec, reference, expectedOptions, expectedMcpStatus)
   if (beforeProblems.length > 0) {
-    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the fixture spec differs from its immutable reference (${beforeProblems.join(", ")})`)
+    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the fixture spec differs from its immutable pre-factory reference (${beforeProblems.join(", ")})`)
   }
-  const result = factory(spec)
-  const afterProblems = resultProblems(result, expected)
+  const beforeSpec = specSnapshot(spec)
+  const result = factory(spec as SyntheticProviderFixtureSpec)
+  if (factory === syntheticProviderFixture && !isTrustedSyntheticFixture(result)) {
+    throw new Error("SYNTHETIC_FIXTURE_UNTRUSTED: the pinned public factory returned an untrusted fixture")
+  }
+  const afterProblems = resultProblems(result, reference, expectedOptions, expectedMcpStatus)
   if (afterProblems.length > 0) {
-    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory result differs from its immutable reference (${afterProblems.join(", ")})`)
+    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory result differs from its immutable pre-factory reference (${afterProblems.join(", ")})`)
+  }
+  if (canonicalJson(reference) !== referenceJson) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the immutable pre-factory reference changed during creation")
+  }
+  const afterSpec = specSnapshot(spec)
+  const changed = snapshotProblems(beforeSpec, afterSpec)
+  if (changed.length > 0) {
+    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied spec was changed during factory creation (${changed.join(", ")})`)
   }
   return result
 }

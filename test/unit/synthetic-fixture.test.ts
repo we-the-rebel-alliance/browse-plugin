@@ -1,11 +1,21 @@
 // The programmatic Browse synthetic fixture: independent classification, immutable reference, injected public factory,
 // full ordered boundary requests, exact responses, complete state, effects and attempted mutations including refused
 // extras, stale handles, read-only and disconnected controls, with no real browser, account or network.
-import { readFileSync } from "node:fs"
-import { describe, expect, test } from "vitest"
+import { appendFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { afterAll, describe, expect, test } from "vitest"
 import { isTrustedSyntheticFixture, syntheticProviderFixture } from "@we-the-rebel-alliance/plugin-contract/conformance"
-import type { SyntheticEffectInput, SyntheticMcpCall, SyntheticProviderContext, SyntheticProviderFixtureSpec } from "@we-the-rebel-alliance/plugin-contract/conformance"
+import type {
+  SyntheticEffectInput,
+  SyntheticMcpCall,
+  SyntheticProviderContext,
+  SyntheticProviderFixture,
+  SyntheticProviderFixtureSpec,
+} from "@we-the-rebel-alliance/plugin-contract/conformance"
 import { manifest } from "../../src/manifest.js"
+import { classifyBrowseMcpCall } from "../../src/provider/computer.js"
 import { applyExpectedTransition, effectProblems, sameJson } from "../support/synthetic-effects.js"
 import {
   BROWSE_DISCONNECTED_STATUS_RESPONSE,
@@ -36,6 +46,63 @@ import {
 
 const live = JSON.parse(readFileSync(new URL("../fixtures/live-tools.json", import.meta.url), "utf8")) as {
   readonly tools: readonly { readonly name: string; readonly inputSchema: Readonly<Record<string, unknown>> }[]
+}
+
+const scratch = mkdtempSync(join(tmpdir(), "browse-fixture-contract-"))
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+
+interface ObservedFixture {
+  readonly serialized: {
+    readonly plugin: string
+    readonly accounts: readonly unknown[]
+    readonly state: Readonly<Record<string, unknown>>
+    readonly inputs: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+    readonly expectedEffects: Readonly<Record<string, unknown>>
+    readonly mcpTools: readonly unknown[]
+    readonly hasFetch: boolean
+    readonly hasAnswerAsk: boolean
+    readonly hasMcp: boolean
+    readonly hasMcpCall: boolean
+    readonly uncertain?: unknown
+  }
+  readonly adapters: {
+    readonly fetch?: unknown
+    readonly answerAsk?: (ask: { readonly action: string; readonly resources: readonly string[]; readonly probe: string }) => string | Promise<string>
+    readonly mcpCall?: (call: SyntheticMcpCall, context: SyntheticProviderContext) => unknown | Promise<unknown>
+  }
+}
+
+interface SeparateContract {
+  readonly syntheticProviderFixture: (spec: SyntheticProviderFixtureSpec) => SyntheticProviderFixture
+  readonly isTrustedSyntheticFixture: (value: unknown) => boolean
+  readonly observeRealFixture?: (fixture: unknown) => ObservedFixture
+  readonly syntheticFixtureSpec?: (fixture: unknown) => SyntheticProviderFixtureSpec | undefined
+}
+
+/** Copy the exact public kit into an isolated directory; optionally add test-only observers to its own chunk. */
+async function loadSeparateContract(name: string, instrument: boolean): Promise<SeparateContract> {
+  const resolved = fileURLToPath(import.meta.resolve("@we-the-rebel-alliance/plugin-contract/conformance"))
+  const sourcePackage = dirname(dirname(resolved))
+  const directory = join(scratch, name)
+  cpSync(sourcePackage, directory, { recursive: true })
+  const chunks = join(directory, "dist", "chunks")
+  const entries = readdirSync(chunks)
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => join(chunks, file))
+    .filter((file) => readFileSync(file, "utf8").includes("function serializeSyntheticFixture("))
+  expect(entries).toHaveLength(1)
+  if (entries.length !== 1) throw new Error("the pinned contract exposes one synthetic fixture chunk")
+  if (instrument) {
+    appendFileSync(entries[0]!, "\nexport { serializeSyntheticFixture as observeRealFixture, syntheticFixtureSpec as observeFixtureSpec };\n")
+  }
+  const mod = (await import(pathToFileURL(join(directory, "dist", "conformance.js")).href)) as SeparateContract
+  expect(mod.syntheticProviderFixture).not.toBe(syntheticProviderFixture)
+  if (!instrument) return mod
+  const observer = (await import(pathToFileURL(entries[0]!).href)) as {
+    readonly observeRealFixture: NonNullable<SeparateContract["observeRealFixture"]>
+    readonly observeFixtureSpec: NonNullable<SeparateContract["syntheticFixtureSpec"]>
+  }
+  return { ...mod, observeRealFixture: observer.observeRealFixture, syntheticFixtureSpec: observer.observeFixtureSpec }
 }
 
 interface ObservedAttempt {
@@ -100,8 +167,52 @@ function assertDeepFrozen(value: unknown): void {
   for (const item of Object.values(value as Record<string, unknown>)) assertDeepFrozen(item)
 }
 
+function deepFrozen(value: unknown, seen = new WeakSet<object>()): boolean {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return true
+  const objectValue = value as object
+  if (seen.has(objectValue)) return true
+  seen.add(objectValue)
+  if (!Object.isFrozen(objectValue)) return false
+  if (typeof value === "function") return true
+  return Reflect.ownKeys(objectValue).every((key) => {
+    if (Array.isArray(objectValue) && key === "length") return true
+    const descriptor = Object.getOwnPropertyDescriptor(objectValue, key)
+    if (
+      descriptor === undefined ||
+      !("value" in descriptor) ||
+      descriptor.enumerable !== true ||
+      descriptor.writable !== false ||
+      descriptor.configurable !== false
+    ) {
+      return false
+    }
+    return deepFrozen(descriptor.value, seen)
+  })
+}
+
+function assertOwnDataFields(value: Record<string, unknown>, keys: readonly string[]): void {
+  expect(Object.isFrozen(value)).toBe(true)
+  expect(Reflect.ownKeys(value).sort()).toEqual([...keys].sort())
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    expect(descriptor, key).toMatchObject({ enumerable: true, writable: false, configurable: false })
+    expect(descriptor !== undefined && "value" in descriptor, key).toBe(true)
+  }
+}
+
 function clone<T>(value: T): T {
   return structuredClone(value)
+}
+
+function publicReference() {
+  return {
+    kind: "synthetic-provider-fixture" as const,
+    plugin: BROWSE_PLUGIN_NAME,
+    accounts: [] as readonly unknown[],
+    state: clone(BROWSE_INITIAL_STATE),
+    inputs: clone(BROWSE_FIXTURE_INPUTS),
+    expectedEffects: clone(BROWSE_EXPECTED_EFFECTS),
+  }
 }
 
 describe("the programmatic Browse synthetic provider fixture", () => {
@@ -125,12 +236,24 @@ describe("the programmatic Browse synthetic provider fixture", () => {
     expect(manifest.methods["mcp:status"]?.description).toContain("relay state")
 
     expect(live.tools.map((tool) => tool.name).sort()).toEqual(BROWSE_TOOL_SPECS.map((spec) => spec.name).sort())
-    const expectedKeys = BROWSE_TOOL_SPECS.filter((spec) => spec.mutates).map((spec) => `mcp:${spec.name}`).sort()
+    const mutatingSpecs = BROWSE_TOOL_SPECS.filter((spec) => spec.mutates)
+    expect(mutatingSpecs).toHaveLength(22)
+    const expectedKeys = mutatingSpecs.map((spec) => `mcp:${spec.name}`).sort()
     expect(Object.keys(BROWSE_EXPECTED_EFFECTS).sort()).toEqual(expectedKeys)
     expect(BROWSE_TOOL_SPECS.filter((spec) => !spec.mutates).map((spec) => spec.name)).toEqual(["status", "snapshot", "wait_for", "console"])
     expect(BROWSE_EXPECTED_EFFECTS).not.toHaveProperty("status")
     expect(BROWSE_EXPECTED_EFFECTS).not.toHaveProperty("report")
     expect(BROWSE_EXPECTED_EFFECTS).not.toHaveProperty("mcp:status")
+    for (const name of ["tabs", "screenshot", "recording"] as const) {
+      const spec = BROWSE_TOOL_SPECS.find((entry) => entry.name === name)!
+      expect(manifest.methods[`mcp:${name}`]?.class, name).toBe("read")
+      expect(spec.class, name).toBe("read")
+      expect(spec.mutates, name).toBe(true)
+      const classified = classifyBrowseMcpCall(spec.name, spec.arguments)
+      const dynamicClass = typeof classified === "string" ? classified : classified?.class
+      expect(dynamicClass, `${name} runtime classification`).toBeDefined()
+      expect(dynamicClass, `${name} runtime classification`).not.toBe("read")
+    }
     for (const spec of BROWSE_TOOL_SPECS) {
       const expected = BROWSE_EXPECTED_EFFECTS[`mcp:${spec.name}`]
       if (spec.mutates) {
@@ -145,9 +268,10 @@ describe("the programmatic Browse synthetic provider fixture", () => {
       expect(BROWSE_FIXTURE_RESPONSES[spec.name], spec.name).toBeDefined()
     }
     expect(BROWSE_FIXTURE_MCP_TOOLS).toHaveLength(26)
+    expect(BROWSE_FIXTURE_MCP_TOOLS.filter((tool) => tool.mutating === true)).toHaveLength(22)
     for (const tool of BROWSE_FIXTURE_MCP_TOOLS) {
       const spec = BROWSE_TOOL_SPECS.find((entry) => entry.name === tool.name)!
-      expect(tool.mutating === true, tool.name).toBe(spec.class !== "read")
+      expect(tool.mutating === true, tool.name).toBe(spec.mutates)
       expect(tool.arguments, tool.name).toEqual(spec.arguments)
     }
   })
@@ -164,6 +288,7 @@ describe("the programmatic Browse synthetic provider fixture", () => {
       ;(BROWSE_EXPECTED_EFFECTS["mcp:click"] as unknown as { target: string }).target = "wrong"
     }).toThrow()
 
+    expect(BROWSE_FIXTURE_MCP_TOOLS.filter((tool) => tool.mutating === true)).toHaveLength(22)
     expect(isTrustedSyntheticFixture(browseSyntheticFixture)).toBe(true)
     expect(browseSyntheticFixture.plugin).toBe(BROWSE_PLUGIN_NAME)
     expect(browseSyntheticFixture.accounts).toEqual([])
@@ -171,111 +296,356 @@ describe("the programmatic Browse synthetic provider fixture", () => {
     expect(browseSyntheticFixture.state).toEqual(BROWSE_INITIAL_STATE)
     expect(browseSyntheticFixture.expectedEffects).toEqual(BROWSE_EXPECTED_EFFECTS)
     expect(browseSyntheticFixture.state).not.toBe(BROWSE_INITIAL_STATE)
+    expect(deepFrozen(browseSyntheticFixture)).toBe(true)
+    expect(Object.hasOwn(browseSyntheticFixture, "uncertain")).toBe(false)
+    expect(Object.hasOwn(browseSyntheticFixture, "options")).toBe(false)
+    expect(Object.hasOwn(browseSyntheticFixture, "mcpStatus")).toBe(false)
+    assertOwnDataFields(
+      browseSyntheticFixture as unknown as Record<string, unknown>,
+      ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"],
+    )
   })
 
-  test("captures and validates the reference before a supplied factory, and catches wrong factory answers", () => {
-    let captured: SyntheticProviderFixtureSpec | undefined
-    let calls = 0
-    const custom = createFixture((spec) => {
-      calls += 1
-      expect(captured, "supplied factory runs only after the reference check").toBeUndefined()
-      captured = spec
-      expect(spec.plugin).toBe(BROWSE_PLUGIN_NAME)
-      expect(spec.accounts ?? []).toEqual([])
-      expect(canonicalJson(spec.state ?? {})).toBe(canonicalJson(BROWSE_INITIAL_STATE))
-      expect(spec.inputs ?? {}).toEqual(BROWSE_FIXTURE_INPUTS)
-      expect(spec.expectedEffects ?? {}).toEqual(BROWSE_EXPECTED_EFFECTS)
-      expect(spec.mcp?.tools ?? []).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
-      expect(spec.mcp?.call).toBe(callBrowseMcp)
+  test("captures a frozen independent pre-factory expectation and validates exact public descriptors and fields", () => {
+    const referenceSnapshot = canonicalJson(BROWSE_FIXTURE_REFERENCE)
+    const referenceBefore = clone(publicReference())
+    const capturedCalls: SyntheticProviderFixtureSpec[] = []
+    let capturedArgCount = 0
+    const custom = createFixture(((...args: unknown[]) => {
+      capturedArgCount = args.length
+      const spec = args[0] as SyntheticProviderFixtureSpec
+      capturedCalls.push(spec)
+      expect(deepFrozen(spec)).toBe(true)
       expect(spec.answerAsk).toBe(browseAnswerAsk)
-      expect("options" in spec).toBe(false)
-      expect("mcpStatus" in spec).toBe(false)
+      expect(spec.mcp?.call).toBe(callBrowseMcp)
+      expect(Object.isFrozen(spec.answerAsk)).toBe(true)
+      expect(Object.isFrozen(spec.mcp?.call)).toBe(true)
       expect(spec.fetch).toBeUndefined()
       expect(spec.uncertain).toBeUndefined()
+      expect(Object.hasOwn(spec, "options")).toBe(false)
+      expect(Object.hasOwn(spec, "mcpStatus")).toBe(false)
+      expect(spec.plugin).toBe(referenceBefore.plugin)
+      expect(spec.accounts ?? []).toEqual(referenceBefore.accounts)
+      expect(canonicalJson(spec.state ?? {})).toBe(canonicalJson(referenceBefore.state))
+      expect(spec.inputs ?? {}).toEqual(referenceBefore.inputs)
+      expect(spec.expectedEffects ?? {}).toEqual(referenceBefore.expectedEffects)
+      expect(spec.mcp?.tools ?? []).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
       return syntheticProviderFixture(spec)
-    })
-    expect(calls).toBe(1)
+    }) as never)
+    expect(capturedArgCount).toBe(1)
+    expect(capturedCalls).toHaveLength(1)
+    const spec = capturedCalls[0]!
+    assertOwnDataFields(spec as unknown as Record<string, unknown>, ["plugin", "accounts", "state", "inputs", "expectedEffects", "answerAsk", "mcp"])
+    expect(Object.keys(spec).sort()).toEqual(["accounts", "answerAsk", "expectedEffects", "inputs", "mcp", "plugin", "state"])
+    expect(deepFrozen(spec.mcp)).toBe(true)
     expect(isTrustedSyntheticFixture(custom)).toBe(true)
+    expect(deepFrozen(custom)).toBe(true)
     expect(custom.state).not.toBe(browseSyntheticFixture.state)
-    expect(custom.inputs).toEqual(browseSyntheticFixture.inputs)
-    expect(custom.expectedEffects).toEqual(browseSyntheticFixture.expectedEffects)
+    expect(canonicalJson(custom.accounts)).toBe(canonicalJson(referenceBefore.accounts))
+    expect(canonicalJson(custom.state)).toBe(canonicalJson(referenceBefore.state))
+    expect(canonicalJson(custom.inputs)).toBe(canonicalJson(referenceBefore.inputs))
+    expect(canonicalJson(custom.expectedEffects)).toBe(canonicalJson(referenceBefore.expectedEffects))
+    assertOwnDataFields(custom as unknown as Record<string, unknown>, ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"])
+    expect(spec.answerAsk).toBe(browseAnswerAsk)
+    expect(spec.mcp?.call).toBe(callBrowseMcp)
+    expect(spec.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
 
-    const copySpec = (spec: SyntheticProviderFixtureSpec): SyntheticProviderFixtureSpec => ({
-      ...spec,
-      accounts: spec.accounts === undefined ? undefined : clone(spec.accounts),
-      state: clone(spec.state ?? {}),
-      inputs: clone(spec.inputs ?? {}),
-      expectedEffects: clone(spec.expectedEffects ?? {}),
-      answerAsk: spec.answerAsk,
-      ...(spec.mcp === undefined
-        ? {}
-        : { mcp: { ...spec.mcp, tools: clone(spec.mcp.tools), call: spec.mcp.call } }),
-    })
-    const original = copySpec(captured!)
     expect(() =>
-      createFixture((spec) => {
-        ;(spec.state as Record<string, unknown>).tampered = true
-        return syntheticProviderFixture(spec)
-      }),
-    ).toThrow(/immutable reference/)
-    expect(() =>
-      createFixture((spec) => syntheticProviderFixture({ ...spec, plugin: "other" })),
-    ).toThrow(/immutable reference/)
-    expect(() =>
-      createFixture((spec) => ({ ...spec }) as never),
-    ).toThrow(/immutable reference/)
-    expect(captured).toEqual(original)
+      createFixture(((received: SyntheticProviderFixtureSpec) => {
+        ;(received.state as Record<string, unknown>).tampered = true
+        return syntheticProviderFixture(received)
+      }) as never),
+    ).toThrow()
+    expect(canonicalJson(spec.state ?? {})).toBe(canonicalJson(referenceBefore.state))
+    expect(spec.answerAsk).toBe(browseAnswerAsk)
+    expect(spec.mcp?.call).toBe(callBrowseMcp)
+    expect(spec.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+
+    const frozenFactory = (mutate: (record: Record<string, unknown>) => void) =>
+      ((received: SyntheticProviderFixtureSpec) => {
+        expect(deepFrozen(received)).toBe(true)
+        const record = clone(publicReference()) as unknown as Record<string, unknown>
+        mutate(record)
+        return deepFreeze(record) as unknown as SyntheticProviderFixture
+      }) as never
+    const faults: readonly { readonly label: string; readonly make: () => unknown; readonly pattern: RegExp }[] = [
+      { label: "extra field", make: () => createFixture(frozenFactory((record) => { record.extra = {} })), pattern: /unexpected field extra/ },
+      { label: "uncertain", make: () => createFixture(frozenFactory((record) => { record.uncertain = { method: "mcp:click" } })), pattern: /unexpected field uncertain/ },
+      {
+        label: "hidden uncertain",
+        make: () => createFixture(frozenFactory((record) => { Object.defineProperty(record, "uncertain", { value: { method: "mcp:click" }, enumerable: false }) })),
+        pattern: /unexpected field uncertain/,
+      },
+      { label: "unexpected options", make: () => createFixture(frozenFactory((record) => { record.options = { access: "all" } })), pattern: /options/ },
+      { label: "unexpected mcpStatus", make: () => createFixture(frozenFactory((record) => { record.mcpStatus = { browse: { status: "connected" } } })), pattern: /mcpStatus/ },
+      { label: "plugin", make: () => createFixture(frozenFactory((record) => { record.plugin = "other" })), pattern: /plugin/ },
+      { label: "kind", make: () => createFixture(frozenFactory((record) => { record.kind = "other" })), pattern: /kind/ },
+      { label: "accounts", make: () => createFixture(frozenFactory((record) => { record.accounts = [{ alias: "work" }] })), pattern: /accounts/ },
+      { label: "state", make: () => createFixture(frozenFactory((record) => { record.state = { unexpected: true } })), pattern: /state/ },
+      { label: "inputs", make: () => createFixture(frozenFactory((record) => { record.inputs = { extra: {} } })), pattern: /inputs/ },
+      { label: "expectedEffects", make: () => createFixture(frozenFactory((record) => { record.expectedEffects = {} })), pattern: /expectedEffects/ },
+      { label: "missing field", make: () => createFixture(frozenFactory((record) => { delete record.expectedEffects })), pattern: /missing field expectedEffects/ },
+      {
+        label: "hidden field",
+        make: () => createFixture(frozenFactory((record) => { Object.defineProperty(record, "hidden", { value: true, enumerable: false }) })),
+        pattern: /unexpected field hidden/,
+      },
+      {
+        label: "symbol field",
+        make: () => createFixture(frozenFactory((record) => { Object.defineProperty(record, Symbol("extra"), { value: true, enumerable: true }) })),
+        pattern: /symbol field/,
+      },
+      {
+        label: "accessor field",
+        make: () =>
+          createFixture(
+            frozenFactory((record) => {
+              Object.defineProperty(record, "plugin", { get: () => BROWSE_PLUGIN_NAME, enumerable: true, configurable: true })
+            }),
+          ),
+        pattern: /data property/,
+      },
+      {
+        label: "unfrozen result",
+        make: () => createFixture((() => clone(publicReference())) as never),
+        pattern: /not frozen/,
+      },
+      {
+        label: "shallow result",
+        make: () =>
+          createFixture((() => {
+            const record = { ...publicReference(), state: clone(BROWSE_INITIAL_STATE) } as unknown as SyntheticProviderFixture
+            return Object.freeze(record)
+          }) as never),
+        pattern: /recursively frozen/,
+      },
+      { label: "old plain spread", make: () => createFixture(((received: SyntheticProviderFixtureSpec) => ({ ...received })) as never), pattern: /immutable pre-factory reference/ },
+    ]
+    for (const fault of faults) expect(fault.make, fault.label).toThrow(fault.pattern)
+
+    const controls = { options: { maxTabs: 2 }, mcpStatus: { browse: { status: "connected" as const } } }
+    expect(() => createFixture(frozenFactory((record) => { record.options = { maxTabs: 3 } }), controls)).toThrow(/options/)
+    expect(() => createFixture(frozenFactory((record) => { record.mcpStatus = { browse: { status: "disabled" } } }), controls)).toThrow(/mcpStatus/)
+    const defaultOptions = createFixture(frozenFactory((record) => { record.options = {}; record.mcpStatus = {} })) as unknown as Record<string, unknown>
+    expect(defaultOptions.options).toEqual({})
+    expect(defaultOptions.mcpStatus).toEqual({})
+    expect(deepFrozen(defaultOptions)).toBe(true)
+    expect(isTrustedSyntheticFixture(defaultOptions)).toBe(false)
+    const matching = createFixture(
+      frozenFactory((record) => { record.options = { maxTabs: 2 }; record.mcpStatus = { browse: { status: "connected" } } }),
+      controls,
+    ) as unknown as Record<string, unknown>
+    expect(matching.options).toEqual({ maxTabs: 2 })
+    expect(matching.mcpStatus).toEqual({ browse: { status: "connected" } })
+    expect(isTrustedSyntheticFixture(matching)).toBe(false)
+    expect(canonicalJson(BROWSE_FIXTURE_REFERENCE)).toBe(referenceSnapshot)
+    expect(spec.answerAsk).toBe(browseAnswerAsk)
+    expect(spec.mcp?.call).toBe(callBrowseMcp)
+    expect(spec.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
   })
 
   test("keeps newer-kit options and controlled mcpStatus opt-in and refuses authority options", () => {
-    let controlledSpec: Record<string, unknown> | undefined
-    const controls: BrowseFixtureControls = {
+    let controlledSpec: SyntheticProviderFixtureSpec | undefined
+    const controlsInput = {
       options: { maxTabs: 2, nested: { mode: "fixture" } },
-      mcpStatus: { browse: { status: "needs_auth", error: "Synthetic sign-in required." } },
+      mcpStatus: { browse: { status: "needs_auth" as const, error: "Synthetic sign-in required." } },
     }
-    const controlled = createFixture(
-      (spec) => {
-        controlledSpec = spec as unknown as Record<string, unknown>
-        return syntheticProviderFixture(spec)
-      },
-      controls,
-    )
+    const controls: BrowseFixtureControls = controlsInput
+    const controlled = createFixture((spec) => {
+      controlledSpec = spec
+      expect(deepFrozen(spec)).toBe(true)
+      expect((spec as unknown as { readonly options?: unknown }).options).toEqual({ maxTabs: 2, nested: { mode: "fixture" } })
+      expect((spec as unknown as { readonly mcpStatus?: unknown }).mcpStatus).toEqual({
+        browse: { status: "needs_auth", error: "Synthetic sign-in required." },
+      })
+      return syntheticProviderFixture(spec)
+    }, controls)
     expect(isTrustedSyntheticFixture(controlled)).toBe(true)
-    expect(controlledSpec?.options).toEqual({ maxTabs: 2, nested: { mode: "fixture" } })
-    expect(controlledSpec?.mcpStatus).toEqual({ browse: { status: "needs_auth", error: "Synthetic sign-in required." } })
+    expect(deepFrozen(controlled)).toBe(true)
+    expect(Object.hasOwn(controlled, "options")).toBe(false)
+    expect(Object.hasOwn(controlled, "mcpStatus")).toBe(false)
+    controlsInput.options.nested.mode = "changed later"
+    controlsInput.mcpStatus.browse.error = "changed later"
+    expect((controlledSpec as unknown as { readonly options?: unknown }).options).toEqual({ maxTabs: 2, nested: { mode: "fixture" } })
+    expect((controlledSpec as unknown as { readonly mcpStatus?: unknown }).mcpStatus).toEqual({
+      browse: { status: "needs_auth", error: "Synthetic sign-in required." },
+    })
     expect(controlled.state).toEqual(BROWSE_INITIAL_STATE)
     expect(controlled.expectedEffects).toEqual(BROWSE_EXPECTED_EFFECTS)
-    expect(() => createFixture({ options: { access: "all" } })).toThrow(/reserved/i)
-    expect(() => createFixture({ options: { path: "/tmp/browse" } })).toThrow(/reserved/i)
-    expect(() => createFixture({ options: { browser: "device" } })).toThrow(/reserved/i)
-    expect(() => createFixture({ options: { nested: { accounts: {} } } })).toThrow(/reserved/i)
-    expect(() => createFixture({ mcpStatus: { browse: { status: "failed" } as never } })).toThrow(/error is required/i)
-    expect(() => createFixture({ mcpStatus: { browse: { status: "connected", error: "No." } as never } })).toThrow(/only status/i)
+
+    const invalidControls: readonly { readonly label: string; readonly make: () => unknown }[] = [
+      { label: "null controls", make: () => createFixture(null as never) },
+      { label: "array controls", make: () => createFixture([] as never) },
+      { label: "unknown control key", make: () => createFixture({ permission: { allow: "*" } } as never) },
+      { label: "null options", make: () => createFixture({ options: null as never }) },
+      { label: "array options", make: () => createFixture({ options: [] as never }) },
+      { label: "access option", make: () => createFixture({ options: { access: "all" } }) },
+      { label: "path option", make: () => createFixture({ options: { path: "/tmp/browse" } }) },
+      { label: "browser option", make: () => createFixture({ options: { browser: "device" } }) },
+      { label: "nested reserved option", make: () => createFixture({ options: { nested: { accounts: {} } } }) },
+      { label: "constructor option", make: () => createFixture({ options: { constructor: "x" } }) },
+      { label: "null mcpStatus", make: () => createFixture({ mcpStatus: null as never }) },
+      { label: "array mcpStatus", make: () => createFixture({ mcpStatus: [] as never }) },
+      { label: "invalid mcp status", make: () => createFixture({ mcpStatus: { browse: { status: "broken" } } as never }) },
+      { label: "failed mcp status without error", make: () => createFixture({ mcpStatus: { browse: { status: "failed" } } as never }) },
+      {
+        label: "failed mcp status with extra field",
+        make: () => createFixture({ mcpStatus: { browse: { status: "failed", error: "synthetic", extra: true } } as never }),
+      },
+      { label: "connected mcp status with extra field", make: () => createFixture({ mcpStatus: { browse: { status: "connected", error: "No." } } as never }) },
+    ]
+    for (const item of invalidControls) expect(item.make, item.label).toThrow(/SYNTHETIC_FIXTURE_INVALID/)
   })
 
-  test("exercises a separately loaded public fixture module with the same immutable reference", async () => {
-    const separateSpecifier = "../conformance/synthetic-fixture.ts?separate-instance=1"
-    const second = (await import(/* @vite-ignore */ separateSpecifier)) as typeof import("../conformance/synthetic-fixture.js")
-    expect(second.callBrowseMcp).not.toBe(callBrowseMcp)
-    expect(second.browseAnswerAsk).not.toBe(browseAnswerAsk)
-    expect(isTrustedSyntheticFixture(second.browseSyntheticFixture)).toBe(true)
-    expect(second.browseSyntheticFixture.plugin).toBe(BROWSE_PLUGIN_NAME)
-    expect(second.browseSyntheticFixture.state).toEqual(BROWSE_INITIAL_STATE)
-    expect(second.browseSyntheticFixture.inputs).toEqual(BROWSE_FIXTURE_INPUTS)
-    expect(second.browseSyntheticFixture.expectedEffects).toEqual(BROWSE_EXPECTED_EFFECTS)
+  test("exercises a genuinely separate public factory graph and verifies hidden adapters and tool declarations", async () => {
+    const referenceBefore = clone(BROWSE_FIXTURE_REFERENCE)
+    const clean = await loadSeparateContract("clean", false)
+    const observed = await loadSeparateContract("observed", true)
+    let cleanFactoryCalls = 0
+    let cleanArgCount = 0
+    const separateFixture = createFixture(((...args: unknown[]) => {
+      cleanFactoryCalls += 1
+      cleanArgCount = args.length
+      const spec = args[0] as SyntheticProviderFixtureSpec
+      expect(deepFrozen(spec)).toBe(true)
+      return clean.syntheticProviderFixture(spec)
+    }) as never)
+    expect(cleanFactoryCalls).toBe(1)
+    expect(cleanArgCount).toBe(1)
+    expect(clean.isTrustedSyntheticFixture(separateFixture)).toBe(true)
+    expect(isTrustedSyntheticFixture(separateFixture)).toBe(false)
+    expect(deepFrozen(separateFixture)).toBe(true)
+    expect(canonicalJson(separateFixture.accounts)).toBe(canonicalJson(referenceBefore.accounts))
+    expect(canonicalJson(separateFixture.state)).toBe(canonicalJson(referenceBefore.state))
+    expect(canonicalJson(separateFixture.inputs)).toBe(canonicalJson(referenceBefore.inputs))
+    expect(canonicalJson(separateFixture.expectedEffects)).toBe(canonicalJson(referenceBefore.expectedEffects))
 
-    let secondSpec: SyntheticProviderFixtureSpec | undefined
-    const secondCustom = second.createFixture((spec) => {
-      secondSpec = spec
-      expect(spec.mcp?.call).toBe(second.callBrowseMcp)
-      expect(spec.mcp?.call).not.toBe(callBrowseMcp)
-      expect(spec.answerAsk).toBe(second.browseAnswerAsk)
-      expect(canonicalJson(spec.state ?? {})).toBe(canonicalJson(BROWSE_INITIAL_STATE))
-      return syntheticProviderFixture(spec)
+    const observedFixture = createFixture(observed.syntheticProviderFixture)
+    expect(observed.isTrustedSyntheticFixture(observedFixture)).toBe(true)
+    expect(isTrustedSyntheticFixture(observedFixture)).toBe(false)
+    const hiddenSpec = observed.syntheticFixtureSpec?.(observedFixture)
+    const observedSerialized = observed.observeRealFixture?.(observedFixture)
+    expect(hiddenSpec).toBeDefined()
+    expect(observedSerialized).toBeDefined()
+    if (hiddenSpec === undefined || observedSerialized === undefined) throw new Error("the instrumented kit did not expose hidden fixture data")
+    expect(hiddenSpec.answerAsk).toBe(browseAnswerAsk)
+    expect(hiddenSpec.mcp?.call).toBe(callBrowseMcp)
+    expect(hiddenSpec.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+    expect(hiddenSpec.fetch).toBeUndefined()
+    expect(hiddenSpec.uncertain).toBeUndefined()
+    expect(observedSerialized.adapters.answerAsk).toBe(browseAnswerAsk)
+    expect(observedSerialized.adapters.mcpCall).toBe(callBrowseMcp)
+    expect(observedSerialized.adapters.fetch).toBeUndefined()
+    expect(observedSerialized.serialized).toMatchObject({
+      plugin: BROWSE_PLUGIN_NAME,
+      accounts: [],
+      state: referenceBefore.state,
+      inputs: referenceBefore.inputs,
+      expectedEffects: referenceBefore.expectedEffects,
+      mcpTools: BROWSE_FIXTURE_MCP_TOOLS,
+      hasFetch: false,
+      hasAnswerAsk: true,
+      hasMcp: true,
+      hasMcpCall: true,
     })
-    expect(secondSpec).toBeDefined()
-    expect(isTrustedSyntheticFixture(secondCustom)).toBe(true)
-    expect(secondCustom.expectedEffects).toEqual(BROWSE_EXPECTED_EFFECTS)
+    expect(Object.hasOwn(observedSerialized.serialized, "uncertain")).toBe(false)
+    expect(observedSerialized.serialized.mcpTools.filter((tool) => (tool as { mutating?: boolean }).mutating === true)).toHaveLength(22)
+
+    const callbackState = createBrowseFixtureState()
+    const callbackBefore = clone(callbackState)
+    const callbackEffects: SyntheticEffectInput[] = []
+    const callbackContext: SyntheticProviderContext = {
+      state: callbackState as unknown as Record<string, unknown>,
+      credentials: {},
+      recordEffect(input) {
+        callbackEffects.push(clone(input))
+      },
+    }
+    const mcpCall = observedSerialized.adapters.mcpCall
+    if (typeof mcpCall !== "function") throw new Error("the originating kit exposed no mcp callback")
+    const callbackResult = await mcpCall(
+      { server: BROWSE_PLUGIN_NAME, tool: "click", arguments: { tab: 1, ref: "e1" } },
+      callbackContext,
+    )
+    expect(callbackResult).toEqual(BROWSE_FIXTURE_RESPONSES.click)
+    expect(callbackEffects).toEqual([
+      { operation: "browse.click", account: "default", target: "tab-1", detail: { tool: "click" } },
+    ])
+    expect(effectProblems(callbackEffects, callbackBefore, callbackState, BROWSE_EXPECTED_EFFECTS["mcp:click"])).toEqual([])
+    expect(callbackState).toEqual(applyExpectedTransition(callbackBefore, BROWSE_EXPECTED_EFFECTS["mcp:click"]!))
+    expect(observedSerialized.adapters.answerAsk?.({ action: "browse.click", resources: ["*"], probe: "refusal" })).toBe("deny")
+    expect(observedSerialized.adapters.answerAsk?.({ action: "browse.click", resources: ["*"], probe: "approval" })).toBe("approve")
+
+    // Hidden callback/tool substitution in the factory's private spec is invisible in the public fixture, and the
+    // original spec handed to the factory stays intact. The originating kit's observation catches the substitution.
+    let substitutedSpec: SyntheticProviderFixtureSpec | undefined
+    const substituted = createFixture(((spec: SyntheticProviderFixtureSpec) => {
+      substitutedSpec = spec
+      return observed.syntheticProviderFixture({
+        ...spec,
+        answerAsk: () => "deny",
+        mcp: {
+          tools: [...(spec.mcp?.tools ?? []), { name: "extra_tool", mutating: true, arguments: {} }],
+          call: () => ({ synthetic: true, substituted: true }),
+        },
+      })
+    }) as never)
+    expect(observed.isTrustedSyntheticFixture(substituted)).toBe(true)
+    expect(substitutedSpec?.answerAsk).toBe(browseAnswerAsk)
+    expect(substitutedSpec?.mcp?.call).toBe(callBrowseMcp)
+    expect(substitutedSpec?.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+    expect(deepFrozen(substitutedSpec)).toBe(true)
+    const substitutedHidden = observed.syntheticFixtureSpec?.(substituted)
+    const substitutedObserved = observed.observeRealFixture?.(substituted)
+    expect(substitutedHidden?.answerAsk).not.toBe(browseAnswerAsk)
+    expect(substitutedHidden?.mcp?.call).not.toBe(callBrowseMcp)
+    expect(substitutedHidden?.mcp?.tools).toHaveLength(27)
+    expect(substitutedObserved?.adapters.answerAsk).not.toBe(browseAnswerAsk)
+    expect(substitutedObserved?.adapters.mcpCall).not.toBe(callBrowseMcp)
+    expect(substitutedObserved?.serialized.mcpTools).not.toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+    expect(
+      substitutedObserved?.adapters.mcpCall === callBrowseMcp &&
+        substitutedObserved?.adapters.answerAsk === browseAnswerAsk &&
+        sameJson(substitutedObserved?.serialized.mcpTools, BROWSE_FIXTURE_MCP_TOOLS),
+      "combined fixture plus originating kit rejects hidden callback and tool substitution",
+    ).toBe(false)
+    const substitutedCaller = substitutedObserved?.adapters.mcpCall
+    if (typeof substitutedCaller === "function") {
+      expect(await substitutedCaller({ server: BROWSE_PLUGIN_NAME, tool: "click", arguments: { tab: 1, ref: "e1" } }, callbackContext)).toEqual({
+        synthetic: true,
+        substituted: true,
+      })
+    }
+    expect(substitutedObserved?.adapters.answerAsk?.({ action: "browse.click", resources: ["*"], probe: "approval" })).toBe("deny")
+    expect(substitutedSpec?.answerAsk).toBe(browseAnswerAsk)
+    expect(substitutedSpec?.mcp?.call).toBe(callBrowseMcp)
+    expect(substitutedSpec?.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+
+    // Uncertainty substitution is visible as an unexpected own public field and fails before returning.
+    let uncertainSpec: SyntheticProviderFixtureSpec | undefined
+    expect(() =>
+      createFixture(((spec: SyntheticProviderFixtureSpec) => {
+        uncertainSpec = spec
+        return observed.syntheticProviderFixture({ ...spec, uncertain: { method: "mcp:click" } })
+      }) as never),
+    ).toThrow(/unexpected field uncertain/)
+    expect(uncertainSpec?.answerAsk).toBe(browseAnswerAsk)
+    expect(uncertainSpec?.mcp?.call).toBe(callBrowseMcp)
+    expect(uncertainSpec?.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+
+    // Ownership substitution: a structurally frozen copy matches the public shape but no matching verifier trusts it.
+    let ownerSpec: SyntheticProviderFixtureSpec | undefined
+    const ownedCopy = createFixture(((...args: unknown[]) => {
+      ownerSpec = args[0] as SyntheticProviderFixtureSpec
+      return deepFreeze(clone(publicReference())) as unknown as SyntheticProviderFixture
+    }) as never)
+    expect(ownerSpec?.answerAsk).toBe(browseAnswerAsk)
+    expect(ownerSpec?.mcp?.call).toBe(callBrowseMcp)
+    expect(ownerSpec?.mcp?.tools).toEqual(BROWSE_FIXTURE_MCP_TOOLS)
+    expect(observed.isTrustedSyntheticFixture(ownedCopy)).toBe(false)
+    expect(isTrustedSyntheticFixture(ownedCopy)).toBe(false)
+    expect(clean.isTrustedSyntheticFixture(ownedCopy)).toBe(false)
+    expect(canonicalJson(BROWSE_FIXTURE_REFERENCE)).toBe(canonicalJson(referenceBefore))
   })
 
   test("drives every tool on a fresh state with exact response, complete state, sibling isolation and boundary trace", async () => {
@@ -386,6 +756,10 @@ describe("the programmatic Browse synthetic provider fixture", () => {
       { label: "unknown alias", tool: "click", args: { tab: 1, ref: "e1" }, options: { account: "work" }, pattern: /no accounts/i },
       { label: "active alias", tool: "click", args: { tab: 1, ref: "e1" }, options: { contextAccount: "personal" }, pattern: /no accounts/i },
       { label: "unknown extra argument", tool: "click", args: { tab: 1, ref: "e1", __extra: "sentinel" }, pattern: /not allowed/i },
+      { label: "undeclared constructor argument", tool: "click", args: { tab: 1, ref: "e1", constructor: "sentinel" }, pattern: /constructor.*not allowed/i },
+      { label: "targetless click", tool: "click", args: { tab: 1 }, pattern: /click needs a non-empty/i },
+      { label: "nameless webmcp call", tool: "webmcp", args: { tab: 1, action: "call" }, pattern: /webmcp call needs a non-empty tool name/i },
+      { label: "blank webmcp name", tool: "webmcp", args: { tab: 1, action: "call", name: "   " }, pattern: /webmcp call needs a non-empty tool name/i },
       { label: "wrong ref type", tool: "click", args: { tab: 1, ref: 7 }, pattern: /expected string/i },
       { label: "explicit null ref", tool: "click", args: { tab: 1, ref: null }, pattern: /expected string/i },
       { label: "missing required message", tool: "handoff", args: { tab: 1 }, pattern: /message.*missing/i },
@@ -414,7 +788,19 @@ describe("the programmatic Browse synthetic provider fixture", () => {
       expect(entry.args, `${entry.label} caller arguments unchanged`).toEqual(originalArgs)
     }
     expect(validateBrowseArguments("click", { tab: 1, ref: "e1", extra: true })).not.toEqual([])
+    expect(validateBrowseArguments("click", { tab: 1, ref: "e1", constructor: "sentinel" })).not.toEqual([])
     expect(validateBrowseArguments("unknown", {})).not.toEqual([])
+
+    const nullState = createBrowseFixtureState()
+    const nullBefore = clone(nullState)
+    const nullArguments = await attempt("status", null, { state: nullState })
+    expect(nullArguments.ok).toBe(false)
+    expect(nullArguments.error).toMatch(/arguments must be an object/i)
+    expect(nullArguments.boundary).toHaveLength(1)
+    expect(nullArguments.boundary[0]?.arguments).toBeNull()
+    expect(nullArguments.observations[0]?.arguments).toBeNull()
+    expect(nullArguments.effects).toEqual([])
+    expect(nullArguments.state).toEqual(nullBefore)
   })
 
   test("preserves ordered refused-success-refused attempts, and changes nothing after an applied write", async () => {
@@ -529,6 +915,24 @@ describe("the programmatic Browse synthetic provider fixture", () => {
     expect(status.result).toEqual(BROWSE_DISCONNECTED_STATUS_RESPONSE)
     expect(status.effects).toEqual([])
     expect(status.state).toEqual(before)
+    const secondDisconnected = createBrowseFixtureState({
+      connected: false,
+      pairingState: "awaiting-pair",
+      nextStep: "Pair the synthetic extension.",
+    })
+    const secondBefore = clone(secondDisconnected)
+    const secondStatus = await attempt("status", {}, { state: secondDisconnected })
+    expect(secondStatus.ok).toBe(true)
+    expect(secondStatus.result).toEqual({
+      synthetic: true,
+      connected: false,
+      pairingState: "awaiting-pair",
+      nextStep: "Pair the synthetic extension.",
+      tabs: [],
+    })
+    expect(secondStatus.result).not.toEqual(status.result)
+    expect(secondStatus.effects).toEqual([])
+    expect(secondStatus.state).toEqual(secondBefore)
     const refused = await attempt("click", { tab: 1, ref: "e1" }, { state: disconnected })
     expect(refused.ok).toBe(false)
     expect(refused.error).toMatch(/disconnected/i)

@@ -12,9 +12,10 @@ type BrowseToolClass = "read" | "write" | "delete" | "admin" | "export"
 
 export interface BrowseToolSpec {
   readonly name: string
+  /** Static manifest class; tabs opening a URL, screenshot saving and recording start are dynamic non-read calls. */
   readonly class: BrowseToolClass
   readonly arguments: Readonly<Record<string, unknown>>
-  /** True when the positive arguments change state (including dynamic non-read cases of a read-class tool). */
+  /** True when the positive arguments change state; all 22 mutating calls are marked truthfully, including the three static-read rows. */
   readonly mutates: boolean
 }
 
@@ -285,10 +286,14 @@ export const BROWSE_FIXTURE_TOOL_ARGUMENTS: Readonly<Record<string, Readonly<Rec
   Object.fromEntries(BROWSE_TOOL_SPECS.map((spec) => [spec.name, structuredClone(spec.arguments)])),
 )
 
+// Truthful classification: all 22 positive mutations are marked mutating, including tabs opening a URL, screenshot
+// saving to a path and recording start, even though the manifest classifies those three tools statically as read
+// because their dynamic classification depends on the arguments. Pinned plugin-contract v0.8.3's generic MCP mutation
+// check reads only the static manifest class and cannot prove those three rows; this generic gap is documented.
 export const BROWSE_FIXTURE_MCP_TOOLS: readonly { readonly name: string; readonly mutating?: boolean; readonly arguments: Readonly<Record<string, unknown>> }[] = deepFreeze(
   BROWSE_TOOL_SPECS.map((spec) => ({
     name: spec.name,
-    ...(spec.class !== "read" ? { mutating: true } : {}),
+    ...(spec.mutates ? { mutating: true } : {}),
     arguments: structuredClone(spec.arguments),
   })),
 )
