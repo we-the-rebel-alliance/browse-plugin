@@ -8,7 +8,7 @@ request, and the reusable CI runs the same steps.
 | `npm run lint` | Biome over the source, tests and scripts. The extension's built files and the vendor licence are out of scope. |
 | `npm run typecheck` | TypeScript, with no emit. |
 | `npm run bundle` | esbuild writes the committed `dist/index.js` and `dist/tui.js`. |
-| `npm run test` | Unit tests on Node through Vitest: handlers, options, manifest, the two status declarations, the trusted synthetic conformance fixture and the provider's pure parts. |
+| `npm run test` | Unit tests on Node through Vitest: handlers, options, manifest, the two status declarations, the trusted synthetic fixture and its independent reference, and the provider's pure parts. |
 | `npm run test:pack` | The packed tarball and its files. |
 | `npm run test:skills` | Every `skills/*/SKILL.md` registers on the supported 2.6.7 host. |
 | `npm run test:parity` | The browser tool names the fixture records, both skills, five commands, status and report, every agent's rules and the local identity. |
@@ -41,6 +41,18 @@ then runs the typecheck, the bundle, the unit suite on Vitest, the pack test, th
   distinct through exact lookup, forward and reverse enumeration and refusal of unknown or prefix-stripped names.
 - `test/unit/conformance-fixture.test.ts` runs T1 with the trusted synthetic fixture and proves both
   `T1.mcp-mutations` and `T1.synthetic-fixture`, leaving no unproven check.
+- `test/unit/synthetic-fixture.test.ts` proves the programmatic fixture in `test/conformance/synthetic-fixture.ts`: the
+  immutable reference in `test/conformance/synthetic-fixture-reference.ts`, the injected public factory and separately
+  loaded fixture module, the independent 26-tool classification against the manifest and recorded live-tool schemas,
+  exact positive responses, complete state and sibling isolation, ordered requests recorded at the boundary before
+  validation, refused attempts before and after an applied write, explicit nulls, additional valid arguments that leave
+  state unchanged, rejected foreign servers, aliases, extra arguments and stale or disconnected controls.
+- `test/host/synthetic-fixture.test.ts` proves the byte-checked packed entry on the model-free OpenCode 2.6.7 SDK host:
+  both plugin methods over RPC, all 26 server tools over the real host and raw MCP transport, exact `status` versus
+  `mcp:status` separation, real permission decline and once approval with fresh prompts and exact action and resource,
+  complete synthetic state and attempts, refused attempts after an applied write, stale handles and disconnected
+  controls. It queues activation with `resume: false`, propagates activation errors, checks that no model turn started and
+  closes every host and temporary fixture file.
 - `test/unit/repository-style.test.ts` keeps the README's sections, the MkDocs site and the reusable CI and docs
   workflows that `ci` needs.
 - `test/unit/v2-browse.test.ts` uses safe in-memory doubles for the v2 manifest and consent hash, refusal of direct
@@ -48,6 +60,27 @@ then runs the typecheck, the bundle, the unit suite on Vitest, the pack test, th
   mid-call pre-emption, concurrency and lease release failures, separate managed and personal relay/profile modes,
   relay ownership verification, code pins and truthful skills.
 - The other unit tests cover the manifest, the options, the report builder and the provider's pure parts.
+
+## The programmatic synthetic fixture
+
+`test/conformance/synthetic-fixture.ts` exports `createFixture(factory = syntheticProviderFixture)` and the trusted
+`browseSyntheticFixture`. It keeps a separate immutable reference in `test/conformance/synthetic-fixture-reference.ts`
+for the plugin identity, the 26 tool arguments and responses, the complete in-memory browser state and one
+target-bearing before/after transition for every mutating tool. The adapter validates the server, the no-account rule,
+the tool and the full input schema before dispatch, mutates only the addressed destination, records every request at the
+boundary before validation and records one effect only when the state changed. The fixture never reads the expected
+tables. Newer-kit `options` and `mcpStatus` controls are opt-in and authority or provider-path options are refused.
+
+Browse declares no accounts, sources, actions or plans, so the fixture has no account aliases, cursors or plan replay.
+The two synthetic browser identities in the state are browser profiles, not plugin accounts. Account addition and
+removal, plan replay and cursor persistence are therefore not applicable to Browse. The WebMCP question wrapper reads
+the live tabs list to put the page URL in its permission question; that read can reach the server before the ask, while
+the WebMCP mutation itself runs only after approval.
+
+These direct tests and the packed host test do not run the pinned plugin-contract v0.8.3 `runConformance`, `t1`,
+`plugin-kit check`, `plugin-kit conformance` or generic worker. Generic integration runs separately. Every result is
+synthetic: no real browser, extension, relay, credential, account, network or provider is touched, and these proofs
+establish neither real provider behaviour nor release qualification.
 
 ## A new browser tool
 
