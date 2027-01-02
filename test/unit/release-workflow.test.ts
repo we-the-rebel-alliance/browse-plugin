@@ -143,25 +143,24 @@ describe("the release workflow", () => {
     expect(runs(workflow.jobs?.native)).not.toMatch(/sha256(sum|256SUMS)/)
   })
 
-  test("pins every organisation reusable workflow by a reviewed commit (and reusable-repository-check at master)", () => {
+  test("pins every organisation reusable workflow by a reviewed commit", () => {
     const pins: Record<string, string> = {}
     for (const file of ["ci.yml", "docs.yml", "release.yml"]) {
       const text = read(`.github/workflows/${file}`)
       for (const match of text.matchAll(/uses:\s*we-the-rebel-alliance\/\.github\/\.github\/workflows\/([^\s@]+)@(\S+)/g)) {
         const ref = match[2]!
-        if (match[1] === "reusable-repository-check.yml") {
-          expect({ file, workflow: match[1], ref }).toEqual({ file, workflow: match[1], ref: "master" })
-        } else {
-          expect({ file, pin: ref }).toMatchObject({ file, pin: expect.stringMatching(/^[0-9a-f]{40}$/) })
-        }
+        expect({ file, pin: ref }).toMatchObject({ file, pin: expect.stringMatching(/^[0-9a-f]{40}$/) })
         pins[`${file} ${match[1]}`] = ref
       }
     }
     // The release workflow names the `.github` commit that carries `extra-artifact`, the one it reviewed; the plugin CI
-    // workflow keeps the commit it reviewed, and reusable-repository-check pins @master per Decision 0058.
+    // workflow keeps the commit it reviewed, and repository check v2 pins the workflow and its scripts to one commit.
     expect(pins["release.yml reusable-plugin-release.yml"]).toBe(RELEASE_PIN)
-    expect(pins["ci.yml reusable-repository-check.yml"]).toBe("master")
-    expect(new Set(Object.values(pins).filter((pin) => pin !== RELEASE_PIN && pin !== "master"))).toEqual(new Set(["b05dc2ef3d171ecce412b4bae157f82f879744ac"]))
+    expect(pins["ci.yml reusable-repository-check-v2.yml"]).toBe("1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1")
+    expect(new Set(Object.values(pins).filter((pin) => pin !== RELEASE_PIN))).toEqual(new Set([
+      "b05dc2ef3d171ecce412b4bae157f82f879744ac",
+      "1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1",
+    ]))
   })
 })
 

@@ -109,8 +109,9 @@ jobs:
           package-manager-cache: false
       - run: node scripts/brand-guard.mjs
 
-  # The site builds with the pinned tools and `--strict` fails on a warning, and the proof below fails when the built
-  # site carries no face or asks a font host (decision 0040).
+  # The reusable workflow's `docs` job proves the OpenMono faces, the code font and that no font host is named.
+  # This job is kept because it also proves the Inter text faces, their licence and `--md-text-font: "Inter"`,
+  # which the reusable `docs` job does not check (decision 0040).
   docs:
     name: docs
     runs-on: boxd-public
@@ -145,10 +146,13 @@ jobs:
 
   repo-check:
     name: repo-check
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check-v2.yml@1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1
     with:
       runner: boxd-public
       kind: plugin
+      scripts_ref: 1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1
+      check_site_assets: true
+      check_llms: true
 
   # The one check the branch rule requires (`ci`): it passes only when every job above passed.
   ci:

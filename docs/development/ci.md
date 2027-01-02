@@ -25,8 +25,10 @@ jobs:
   organisation's own brand rule.
 - `docs` builds the site with the pinned `docs/requirements.txt` and `mkdocs build --strict`, then proves the built site
   carries its self-hosted OpenMono and Inter faces and asks no font host (decision 0040).
-- `repo-check` calls `reusable-repository-check.yml@master` (`runner: boxd-public`, `kind: plugin`) to enforce the
-  organisation's repository standards (`repo-check --local`).
+- `repo-check` calls `reusable-repository-check-v2.yml` pinned at
+  `1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1` with `runner: boxd-public`, `kind: plugin`,
+  `scripts_ref: 1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1`, `check_site_assets: true` and `check_llms: true` to enforce
+  the organisation's repository standards (`repo-check --local`).
 - `ci` is the one check the branch rule requires. It runs always, needs `plugin`, `suite`, `brand`, `docs` and
   `repo-check`, and fails unless each one succeeded. It is never the name of a calling job, because a called workflow
   would report `ci / ci` and the ruleset requires exactly `ci`.
