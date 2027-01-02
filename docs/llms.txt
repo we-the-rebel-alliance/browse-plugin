@@ -18,7 +18,7 @@
 - [Quick start](getting-started/quick-start/): Install, check status, pair the extension and read the first page.
 - [The person's browser](guides/real-browser/): Real mode over the browse extension, layer choice and hand-back.
 - [Managed browser](guides/managed-browser/): Separate Chromium with its own persistent profile, relay port and data folder.
-- [Captures and recording](guides/recording/): Traffic, video, console and screenshot exports, and what an export holds.
+- [Captures and recording](guides/recording/): Ordinary console, screenshot and recording reads, mutating recording starts and cancels, traffic, screenshot diff and demonstration exports, and what an export holds.
 - [Troubleshooting](guides/troubleshooting/): Status and doctor first steps for binary, relay, extension and managed browser problems.
 - [Contract](reference/contract/): For, Not for, Publishes, Consumes and Run by.
 - [Capabilities](capabilities/): Manifest methods, classes and access notes.
