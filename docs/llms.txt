@@ -1,0 +1,35 @@
+# browse-plugin (we-the-rebel-alliance/browse-plugin)
+
+> OpenCode plugin that gives an agent the person's own Chromium browser through the browse extension, with a managed Chromium mode and a remote device browser mode.
+
+## Core repository files
+
+- [README.md](https://github.com/we-the-rebel-alliance/browse-plugin/blob/master/README.md): Contract summary, highlights, install, capabilities and documentation index.
+- [AGENTS.md](https://github.com/we-the-rebel-alliance/browse-plugin/blob/master/AGENTS.md): Agent map, repository rules and local verification commands.
+- [CONTRIBUTING.md](https://github.com/we-the-rebel-alliance/browse-plugin/blob/master/CONTRIBUTING.md): Change rules, test commands and pull request expectations.
+- [LICENSE](https://github.com/we-the-rebel-alliance/browse-plugin/blob/master/LICENSE): MIT licence.
+- [NOTICE](https://github.com/we-the-rebel-alliance/browse-plugin/blob/master/NOTICE): Third-party notices and pin attributions.
+- [CHANGELOG.md](https://github.com/we-the-rebel-alliance/browse-plugin/blob/master/CHANGELOG.md): Release history.
+
+## Documentation
+
+- [Home](./): Overview, requirements, access levels and start paths.
+- [Installation](getting-started/installation/): Requirements, install from a release tag and first start.
+- [Quick start](getting-started/quick-start/): Install, check status, pair the extension and read the first page.
+- [The person's browser](guides/real-browser/): Real mode over the browse extension, layer choice and hand-back.
+- [Managed browser](guides/managed-browser/): Separate Chromium with its own persistent profile, relay port and data folder.
+- [Captures and recording](guides/recording/): Traffic, video, console and screenshot exports, and what an export holds.
+- [Troubleshooting](guides/troubleshooting/): Status and doctor first steps for binary, relay, extension and managed browser problems.
+- [Contract](reference/contract/): For, Not for, Publishes, Consumes and Run by.
+- [Capabilities](capabilities/): Manifest methods, classes and access notes.
+- [Configuration](configuration/): Every plugin option, type, default and behaviour.
+- [Errors](reference/errors/): Contract and plugin-specific error codes with next steps.
+- [Access and tabs](reference/access/): Access ceiling, permission rules, reading and mutating calls.
+- [Commands](reference/commands/): Five slash commands and what each reports or installs.
+- [Security](reference/security/): What leaves the machine, browser reach, relay loopback and managed profile limits.
+- [Accounts](accounts/): Local plugin with no accounts and no sign-in.
+- [Automations](automations/): No events source; scheduled work uses automations that call browse tools.
+- [Architecture](development/architecture/): Module map and plugin wiring.
+- [Testing](development/testing/): Local suites, commands and conformance gate.
+- [CI](development/ci/): Workflow jobs, runners, pins and local equivalents.
+- [Release](development/release/): Release tags, workflow and published assets.

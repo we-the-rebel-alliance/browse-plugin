@@ -189,8 +189,14 @@ describe("the repository style", () => {
     expect(workflow.concurrency).toEqual({ group: "ci-${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": "${{ github.ref != 'refs/heads/master' }}" })
     expect(workflow.jobs?.ci?.if).toBe("always()")
     expect(workflow.jobs?.ci?.needs).toEqual(expect.arrayContaining(["plugin", "suite", "brand", "docs", "repo-check"]))
-    expect(workflow.jobs?.["repo-check"]?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
-    expect(workflow.jobs?.["repo-check"]?.with).toMatchObject({ runner: "boxd-public", kind: "plugin" })
+    expect(workflow.jobs?.["repo-check"]?.uses).toBe("we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check-v2.yml@1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1")
+    expect(workflow.jobs?.["repo-check"]?.with).toEqual({
+      runner: "boxd-public",
+      kind: "plugin",
+      scripts_ref: "1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1",
+      check_site_assets: true,
+      check_llms: true,
+    })
     // The suite job has exact steps for the pack and full host suites, and their package scripts expand to the whole
     // directories, not a file filter.
     const suiteSteps = (workflow.jobs?.suite?.steps ?? []).map((step) => (step.run ?? "").trim())
